@@ -1,0 +1,82 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const DEFAULTS = {
+  lang: '', // '' = follow system language
+  wallpaper: 'petals', // petals | aurora | dusk | ocean | custom
+  customWallpaper: '',
+  uiScale: 1,
+  startFullscreen: false,
+  windowPreset: 'phone', // phone | tablet | desktop
+  flexDisplay: true,
+  imePolicy: 'hide', // hide | local | fallback
+  keepAppsOnClose: false,
+  videoCodec: 'h264', // h264 | h265
+  bitRateMbps: 8,
+  maxFps: 60,
+  mirrorMaxSize: 1600,
+  appMaxSize: 1920,
+  audioOnConnect: false,
+  audioDup: false,
+  stayAwake: true,
+  keepActive: true,
+  screenOffOnConnect: false,
+  fetchIcons: true,
+  adbPath: '',
+  serverPath: '',
+  scrcpyPath: '',
+  pinnedTaskbar: [],
+  pinnedDesktop: ['__mirror__'],
+  desktopLayout: {}, // pkg -> { x, y } as fractions of the desktop
+  widgetLayout: {}, // widget -> { x, y }
+  lastSerial: '',
+  widgets: { search: true, clock: true, media: true },
+  gameHints: true,
+  openMode: 'window', // window | native
+};
+
+class JsonStore {
+  constructor(file, defaults) {
+    this.file = file;
+    this.defaults = defaults;
+    this.data = null;
+  }
+
+  load() {
+    if (this.data) return this.data;
+    try {
+      this.data = { ...this.defaults, ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
+    } catch {
+      this.data = { ...this.defaults };
+    }
+    return this.data;
+  }
+
+  save() {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2));
+    fs.renameSync(tmp, this.file);
+  }
+
+  get() {
+    return this.load();
+  }
+
+  set(patch) {
+    this.load();
+    Object.assign(this.data, patch);
+    this.save();
+    return this.data;
+  }
+}
+
+function createStores(userDataDir) {
+  return {
+    settings: new JsonStore(path.join(userDataDir, 'settings.json'), DEFAULTS),
+    profiles: new JsonStore(path.join(userDataDir, 'game-profiles.json'), {}),
+  };
+}
+
+module.exports = { createStores, DEFAULTS, JsonStore };

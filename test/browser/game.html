@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><body><div id="host" style="position:relative;width:800px;height:450px"></div><script type="module">
+import { StreamView } from '../../src/renderer/js/stream.js';
+import { state } from '../../src/renderer/js/store.js';
+state.settings = { gameHints: true };
+const win = { aspect: null, maximized: false, bodySize: () => ({ w: 800, h: 450 }), setBodySize() {}, wm: { area: () => ({ w: 1280, h: 800 }) } };
+const view = new StreamView({ id: 't', serial: 's', mode: 'app', pkg: 'com.game', name: 'Game', win });
+document.getElementById('host').appendChild(view.el);
+view.handleEvent({ type: 'video-session', width: 1600, height: 900 });
+const out = [];
+view.send = (b) => {
+  const dv = new DataView(b.buffer, b.byteOffset);
+  if (b[0] === 2) out.push({ a: b[1], id: Number(dv.getBigUint64(2)), x: dv.getInt32(10), y: dv.getInt32(14), w: dv.getUint16(18), h: dv.getUint16(20), p: dv.getUint16(22) });
+  else out.push({ type: b[0], len: b.length });
+};
+state.profiles['com.game'] = { version: 1, lockKey: 'Backquote', controls: [
+  { id: 'a', type: 'tap', x: 0.5, y: 0.5, key: 'KeyF' },
+  { id: 'b', type: 'joystick', x: 0.2, y: 0.7, r: 0.1, keys: { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD' } },
+  { id: 'c', type: 'swipe', x: 0.5, y: 0.8, x2: 0.5, y2: 0.4, key: 'KeyQ', duration: 80 },
+] };
+await view.game.toggle(true);
+const key = (code, type) => view.el.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
+key('KeyF', 'keydown'); key('KeyF', 'keyup');
+key('KeyD', 'keydown');
+await new Promise((r) => setTimeout(r, 60));
+key('KeyD', 'keyup');
+key('KeyQ', 'keydown'); key('KeyQ', 'keyup');
+await new Promise((r) => setTimeout(r, 200));
+// unmapped key while game mode is on is still typed normally
+key('KeyZ', 'keydown');
+window.result = { out, hints: view.game.hints.children.length };
+document.title = 'done';
+</script></body></html>

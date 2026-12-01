@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><link rel="stylesheet" href="../../src/renderer/css/app.css"></head><body style="margin:0"><div id="host" style="position:relative;width:800px;height:450px"></div><script type="module">
+import { StreamView } from '../../src/renderer/js/stream.js';
+import { state } from '../../src/renderer/js/store.js';
+state.settings = { gameHints: true };
+const win = { aspect: null, maximized: false, bodySize: () => ({ w: 800, h: 450 }), setBodySize() {}, wm: { area: () => ({ w: 1280, h: 800 }) } };
+const view = new StreamView({ id: 't', serial: 's', mode: 'app', pkg: 'com.google.android.youtube', name: 'YouTube', win });
+document.getElementById('host').appendChild(view.el);
+view.handleEvent({ type: 'video-session', width: 1600, height: 900 });
+window.out = [];
+view.send = (b) => {
+  const dv = new DataView(b.buffer, b.byteOffset);
+  if (b[0] === 2) window.out.push({ a: b[1], id: dv.getBigUint64(2).toString(16), x: dv.getInt32(10), y: dv.getInt32(14), w: dv.getUint16(18), h: dv.getUint16(20), btn: dv.getUint32(28) });
+  else window.out.push({ type: b[0] });
+};
+document.title = 'ready';
+</script></body></html>

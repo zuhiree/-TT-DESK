@@ -1,0 +1,101 @@
+// Demo device used when TT Desk runs without a phone (demo mode / browser preview).
+export function createMock() {
+  const listeners = new Map();
+  const emit = (ch, p) => (listeners.get(ch) || []).forEach((cb) => cb(p));
+  let settings = {
+    lang: '', wallpaper: 'petals', uiScale: 1, startFullscreen: false, windowPreset: 'phone', flexDisplay: true,
+    imePolicy: 'hide', keepAppsOnClose: false, videoCodec: 'h264', bitRateMbps: 8, maxFps: 60, mirrorMaxSize: 1600,
+    audioOnConnect: false, audioDup: false, stayAwake: true, keepActive: true, screenOffOnConnect: false, fetchIcons: true,
+    pinnedTaskbar: ['com.android.chrome', 'com.spotify.music', 'com.whatsapp'], pinnedDesktop: ['__mirror__', 'com.android.settings', 'com.google.android.youtube', 'com.pubg.imobile'],
+    widgets: { search: true, clock: true, media: true }, gameHints: true, openMode: 'window', desktopLayout: {}, widgetLayout: {},
+  };
+  let profiles = {};
+  const now = Date.now();
+  const apps = [
+    ['Camera', 'com.sec.android.app.camera', true], ['Settings', 'com.android.settings', true], ['Clock', 'com.sec.android.app.clockpackage', true],
+    ['Calculator', 'com.sec.android.app.popupcalculator', true], ['Calendar', 'com.samsung.android.calendar', true], ['Contacts', 'com.samsung.android.app.contacts', true],
+    ['Phone', 'com.samsung.android.dialer', true], ['Messages', 'com.samsung.android.messaging', true], ['Gallery', 'com.sec.android.gallery3d', true],
+    ['My Files', 'com.sec.android.app.myfiles', true], ['Play Store', 'com.android.vending', true], ['Chrome', 'com.android.chrome', true],
+    ['YouTube', 'com.google.android.youtube', true], ['Gmail', 'com.google.android.gm', true], ['Maps', 'com.google.android.apps.maps', true],
+    ['Spotify', 'com.spotify.music', false], ['WhatsApp', 'com.whatsapp', false], ['Netflix', 'com.netflix.mediaclient', false],
+    ['Instagram', 'com.instagram.android', false], ['PUBG MOBILE', 'com.pubg.imobile', false], ['Call of Duty', 'com.activision.callofduty.shooter', false],
+    ['Kodi', 'org.xbmc.kodi', false], ['ChatGPT', 'com.openai.chatgpt', false], ['CapCut', 'com.lemon.lvoverseas', false],
+    ['Notes', 'com.samsung.android.app.notes', true], ['Weather', 'com.sec.android.daemonapp', true],
+  ].map(([name, pkg, system]) => ({ name, pkg, system, icon: null }));
+
+  const handlers = {
+    'tools:detect': () => ({ adb: '/demo/adb', adbVersion: '1.0.41', server: '/demo/scrcpy-server', serverStatus: 'ok', serverVersion: '5.0.1', scrcpy: null, scrcpyVersion: null, platform: 'demo' }),
+    'tools:download': () => ({ errors: [] }),
+    'tools:choose': () => handlers['tools:detect'](),
+    'devices:list': () => ({ adb: true, devices: [
+      { serial: 'DEMO-S24', state: 'device', model: 'Galaxy S24', product: 'demo', transport: 'usb' },
+      { serial: '192.168.1.30:5555', state: 'device', model: 'HK1 X3', product: 'demo', transport: 'wifi' },
+    ] }),
+    'device:info': (serial) => (serial.includes('192.168')
+      ? { manufacturer: 'Amlogic', model: 'HK1 X3', android: '9', sdk: 28, width: 1920, height: 1080, density: 240, isTv: true, canWindows: false, canAudio: false }
+      : { manufacturer: 'samsung', model: 'Galaxy S24', android: '15', sdk: 35, width: 1080, height: 2340, density: 450, isTv: false, canWindows: true, canAudio: true }),
+    'device:battery': () => ({ level: 72, charging: true, full: false, plugged: true, present: true }),
+    'device:notifications': () => [
+      { key: 'n1', pkg: 'com.whatsapp', title: 'Ahmed', text: 'Salam! Are you coming tonight? 🙂', when: now - 60000 },
+      { key: 'n2', pkg: 'com.google.android.gm', title: 'YouTube Studio', text: 'Your video passed 10K views', when: now - 900000 },
+      { key: 'n3', pkg: 'com.spotify.music', title: 'Blinding Lights', text: 'The Weeknd', when: now - 1800000, ongoing: true },
+    ],
+    'device:media': () => ({ current: { pkg: 'com.spotify.music', title: 'Blinding Lights', artist: 'The Weeknd', playing: true } }),
+    'device:key': () => true,
+    'device:foreground': () => 'com.pubg.imobile',
+    'device:tcpip': () => ({ serial: '192.168.1.44:5555', ip: '192.168.1.44' }),
+    'device:connect': (hp) => ({ ok: true, output: `connected to ${hp}` }),
+    'device:pair': () => ({ ok: true, output: 'Successfully paired', connected: null }),
+    'device:disconnect': () => true,
+    'device:open-url': () => true,
+    'apps:list': () => apps,
+    'apps:force-stop': () => true,
+    'apps:uninstall': () => ({ ok: true }),
+    'apps:launch-main': () => true,
+    'apps:set-icon': () => null,
+    'files:push': (s, paths) => paths.map((p) => ({ name: p, ok: true, kind: 'push' })),
+    'session:start': (id, serial, opts) => {
+      setTimeout(() => emit('session:event', { id, type: 'demo-start', opts }), 50);
+      return { deviceName: 'Demo device', displayId: 9 };
+    },
+    'session:stop': (id) => {
+      emit('session:event', { id, type: 'closed', reason: 'user' });
+      return true;
+    },
+    'native:open': () => {
+      throw new Error('scrcpy-not-found');
+    },
+    'settings:get': () => settings,
+    'settings:set': (patch) => (settings = { ...settings, ...patch }),
+    'profiles:get': () => profiles,
+    'profiles:set': (k, p) => {
+      if (p) profiles[k] = p;
+      else delete profiles[k];
+      return profiles;
+    },
+    'wallpaper:choose': () => null,
+    'clipboard:read': () => '',
+    'clipboard:write': () => true,
+    'window:fullscreen': () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => {});
+      return true;
+    },
+    'shell:external': (url) => window.open(url, '_blank'),
+    'app:info': () => ({ version: '1.0.0', platform: 'demo', electron: '-', locale: navigator.language }),
+  };
+
+  return {
+    async invoke(channel, ...args) {
+      const h = handlers[channel];
+      if (!h) throw new Error('demo: ' + channel);
+      return h(...args);
+    },
+    control() {},
+    on(channel, cb) {
+      if (!listeners.has(channel)) listeners.set(channel, []);
+      listeners.get(channel).push(cb);
+      return () => listeners.set(channel, listeners.get(channel).filter((f) => f !== cb));
+    },
+  };
+}

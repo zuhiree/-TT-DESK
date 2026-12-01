@@ -1,0 +1,9 @@
+[server] INFO: Device: [samsung] samsung SM-S918B (Android 14)
+[server] INFO: Processing Android apps... (this may take some time)
+[server] INFO: List of apps:
+ * Camera                         com.sec.android.app.camera
+ * Settings                       com.android.settings
+ * A Very Long System Application Name That Overflows
+                                  com.example.longname
+ - Spotify                        com.spotify.music
+ - WhatsApp                       com.whatsapp

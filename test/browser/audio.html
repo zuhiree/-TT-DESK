@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><body><script type="module">
+import { AudioPlayer } from '../../src/renderer/js/audio.js';
+const d = new Uint8Array(await (await fetch('../fixtures/test.opus.ogg')).arrayBuffer());
+const packets = []; let cur = []; let i = 0;
+while (i + 27 <= d.length && d[i] === 0x4f) {
+  const nseg = d[i + 26]; const lace = d.subarray(i + 27, i + 27 + nseg); let o = i + 27 + nseg;
+  for (const l of lace) { cur.push(d.subarray(o, o + l)); o += l; if (l < 255) { const len = cur.reduce((a, x) => a + x.length, 0); const p = new Uint8Array(len); let k = 0; for (const x of cur) { p.set(x, k); k += x.length; } packets.push(p); cur = []; } }
+  i = o;
+}
+const player = new AudioPlayer();
+let played = 0;
+const orig = player.play.bind(player);
+player.play = (data) => { played += data.numberOfFrames; window.fmt = data.format; orig(data); };
+player.packet({ config: true, pts: 0, data: packets[0] });
+let pts = 0;
+for (const p of packets.slice(2)) player.packet({ config: false, pts: (pts += 20000), data: p });
+await player.decoder.flush();
+window.result = { packets: packets.length, head: new TextDecoder().decode(packets[0].subarray(0, 8)), played, fmt: window.fmt, state: player.decoder.state, ctx: player.ctx.state };
+document.title = 'done';
+</script></body></html>

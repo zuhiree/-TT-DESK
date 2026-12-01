@@ -1,0 +1,116 @@
+{
+  "name": "tt-desk",
+  "productName": "TT Desk",
+  "version": "1.2.0",
+  "description": "TT Desk turns your Android phone, tablet or TV box into a desktop on your computer: apps in windows, notifications, media, audio and keyboard game controls. By Top Tutorials.",
+  "author": "Top Tutorials",
+  "license": "MIT",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "setup": "node scripts/fetch-tools.mjs",
+    "test": "node --test test/*.test.js test/*.test.mjs",
+    "dist:mac": "node scripts/fetch-tools.mjs --platform=darwin && electron-builder --mac --x64 --arm64 --publish never",
+    "dist:mac-intel": "node scripts/fetch-tools.mjs --platform=darwin && electron-builder --mac --x64 --publish never",
+    "dist:win": "node scripts/fetch-tools.mjs --platform=win32 && electron-builder --win --x64 --publish never",
+    "dist:linux": "node scripts/fetch-tools.mjs --platform=linux && electron-builder --linux --x64 --publish never",
+    "release:mac": "node scripts/fetch-tools.mjs --platform=darwin && electron-builder --mac --x64 --arm64 --publish always",
+    "release:win": "node scripts/fetch-tools.mjs --platform=win32 && electron-builder --win --x64 --publish always"
+  },
+  "dependencies": {
+    "extract-zip": "2.0.1"
+  },
+  "devDependencies": {
+    "electron": "43.8.13",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.toptutorials.ttdesk",
+    "productName": "TT Desk",
+    "copyright": "Copyright © 2026 Top Tutorials",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/tools/${platform}",
+        "to": "tools",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "resources/tools/common",
+        "to": "tools",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.icns",
+      "target": [
+        "dmg"
+      ],
+      "minimumSystemVersion": "12.0",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "TT-Desk-Mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "TT Desk",
+      "artifactName": "TT-Desk-Mac-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TT-Desk-Setup.${ext}",
+      "shortcutName": "TT Desk",
+      "createDesktopShortcut": true
+    },
+    "portable": {
+      "artifactName": "TT-Desk-Portable.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "artifactName": "TT-Desk-Linux.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "zuhiree",
+        "repo": "TT-Desk",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zuhiree/TT-Desk.git"
+  },
+  "homepage": "https://github.com/zuhiree/TT-Desk",
+  "ttdesk": {
+    "updateRepo": "zuhiree/TT-Desk"
+  }
+}

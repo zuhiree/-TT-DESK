@@ -1,0 +1,444 @@
+// Device controller: polling, app launching, sessions (windows, phone screen, audio).
+import { dd, isDemo } from './bridge.js';
+import { state, emit, appByPkg } from './store.js';
+import { t } from './i18n.js';
+import { StreamView } from './stream.js';
+import { AudioPlayer } from './audio.js';
+import { appIconHtml, fallbackIcon, icon } from './icons.js';
+import { toast } from './ui/toast.js';
+import * as Proto from './protocol.js';
+import { suggestTemplate } from './game.js';
+
+const GAME_RE = /game|pubg|bgmi|krafton|callofduty|activision|tencent|garena|freefire|supercell|roblox|mojang|minecraft|moonton|mobilelegends|asphalt|gameloft|netmarble|mihoyo|hoyoverse|genshin|rockstar|epicgames|ubisoft|konami|ea\.gp|miniclip|kiloo|subway|imangi|codm|fortnite|racing|carx/i;
+
+export function isGameApp(pkg, name = '') {
+  return GAME_RE.test(`${pkg} ${name}`) || !!suggestTemplate(pkg, name);
+}
+
+const handlers = new Map(); // session id -> fn(evt)
+let wm = null;
+let sessionCounter = 1;
+let audio = null; // { id, player }
+const timers = {};
+
+export function initController(windowManager) {
+  wm = windowManager;
+  dd.on('session:event', (evt) => {
+    const h = handlers.get(evt.id);
+    if (h) h(evt);
+  });
+  dd.on('apps:icon', ({ pkg, url }) => {
+    const a = appByPkg(pkg);
+    if (a) {
+      a.icon = url;
+      emit('app-icon', { pkg, url });
+    }
+  });
+}
+
+// ------------------------------------------------------------------ polling
+export async function refreshDevices() {
+  try {
+    const r = await dd.invoke('devices:list');
+    state.adbOk = r.adb;
+    state.devices = r.devices;
+  } catch {
+    state.devices = [];
+  }
+  emit('devices', state.devices);
+  if (state.serial && !state.devices.some((d) => d.serial === state.serial && d.state === 'device')) {
+    const name = state.device ? state.device.model : state.serial;
+    deselectDevice();
+    toast(t('sessionEnded', name), 'error');
+  }
+  return state.devices;
+}
+
+export function startDevicePolling() {
+  clearInterval(timers.devices);
+  refreshDevices();
+  timers.devices = setInterval(refreshDevices, 2500);
+}
+
+export async function selectDevice(serial) {
+  state.serial = serial;
+  state.device = await dd.invoke('device:info', serial);
+  state.apps = [];
+  state.notifications = [];
+  state.media = null;
+  state.battery = null;
+  dd.invoke('settings:set', { lastSerial: serial }).catch(() => {});
+  emit('device-selected', state.device);
+  loadApps(false);
+  pollStatus();
+  pollNotifications();
+  pollMedia();
+  clearInterval(timers.status);
+  clearInterval(timers.notif);
+  clearInterval(timers.media);
+  timers.status = setInterval(pollStatus, 30000);
+  timers.notif = setInterval(pollNotifications, 20000);
+  timers.media = setInterval(pollMedia, 4000);
+  if (state.settings.audioOnConnect && state.device.canAudio) toggleAudio(true);
+  if (!state.device.canWindows) toast(t('noWindowsTv', state.device.android), 'info', 6000);
+  if (state.device.inputMaybeBlocked) toast(t('xiaomiInput'), 'error', 15000);
+  else if (state.device.family === 'oppo') toast(t('oppoInput'), 'info', 12000);
+}
+
+export function deselectDevice() {
+  clearInterval(timers.status);
+  clearInterval(timers.notif);
+  clearInterval(timers.media);
+  for (const w of [...wm.windows]) if (w.kind === 'stream') wm.close(w);
+  if (audio) toggleAudio(false);
+  state.serial = null;
+  state.device = null;
+  state.apps = [];
+  emit('device-deselected');
+}
+
+export async function loadApps(refresh) {
+  if (!state.serial) return;
+  state.appsLoading = true;
+  emit('apps', state.apps);
+  try {
+    state.apps = await dd.invoke('apps:list', state.serial, refresh);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  state.appsLoading = false;
+  emit('apps', state.apps);
+}
+
+async function pollStatus() {
+  if (!state.serial) return;
+  try {
+    state.battery = await dd.invoke('device:battery', state.serial);
+    emit('battery', state.battery);
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function pollNotifications() {
+  if (!state.serial) return;
+  try {
+    const list = await dd.invoke('device:notifications', state.serial);
+    state.notifications = list.filter((n) => !state.dismissed.has(n.key + '|' + n.when));
+    emit('notifications', state.notifications);
+  } catch {
+    /* ignore */
+  }
+}
+
+async function pollMedia() {
+  if (!state.serial || document.hidden) return;
+  try {
+    const m = await dd.invoke('device:media', state.serial);
+    state.media = m.current;
+    emit('media', state.media);
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function mediaAction(action) {
+  const code = { toggle: 85, next: 87, prev: 88 }[action];
+  if (!state.serial || !code) return;
+  await dd.invoke('device:key', state.serial, code).catch(() => {});
+  setTimeout(pollMedia, 500);
+}
+
+// ------------------------------------------------------------------ windows
+function presetSize(forceLandscape = false) {
+  const area = wm.area();
+  const p = forceLandscape ? 'game' : state.settings.windowPreset;
+  let w;
+  let h;
+  if (p === 'game') [w, h] = [1120, 630];
+  else if (p === 'desktop') [w, h] = [1180, 700];
+  else if (p === 'tablet') [w, h] = [960, 600];
+  else [w, h] = [400, 800];
+  const f = Math.min(1, (area.w - 40) / w, (area.h - 70) / h);
+  return { w: Math.round(w * f), h: Math.round(h * f) };
+}
+
+function nextId(prefix) {
+  return `${prefix}-${Date.now().toString(36)}-${sessionCounter++}`;
+}
+
+function streamWindow({ mode, pkg, name, iconHtml, width, height, aspect, isGame = false }) {
+  const id = nextId(mode);
+  const win = wm.create({
+    title: name,
+    iconHtml,
+    width,
+    height,
+    kind: 'stream',
+    pkg,
+    aspect,
+    className: 'dwin-stream',
+    minW: 240,
+    minH: 220,
+  });
+  const view = new StreamView({ id, serial: state.serial, mode, pkg, name, win, isTv: state.device && state.device.isTv });
+  win.view = view;
+  win.sessionId = id;
+  win.body.appendChild(view.el);
+  win.opts.onFocus = () => setTimeout(() => view.el.focus({ preventScroll: true }), 0);
+  win.gameBtn = win.addTool(isGame ? `${icon('keyboard', 17)}<span>${t('keyboardBtn')}</span>` : icon('gamepad', 17), t('gameControls'), () => view.game.toggle(), isGame ? 'wtool-label' : '');
+  win.editBtn = win.addTool(icon('pencil', 15), t('editControls'), () => (view.game.editing ? view.game.closeEditor() : view.game.openEditor()));
+  if (mode === 'mirror') win.addTool(icon('rotate', 15), t('rotate'), () => view.send(Proto.simple(Proto.MSG.ROTATE_DEVICE)));
+  else {
+    // swap portrait/landscape window shape (the Android display follows the window)
+    win.addTool(icon('rotate', 15), t('rotateWindow'), () => {
+      if (win.maximized || win.fullscreen) return;
+      const b = win.bodySize();
+      win.setBodySize(b.h, b.w, { keepCenter: true });
+    });
+  }
+  win.addTool(icon('expand', 15), t('fullscreen'), () => toggleWindowFullscreen(win));
+  let userClosed = false;
+  win.onClose = () => {
+    userClosed = true;
+    handlers.delete(id);
+    view.destroy();
+    dd.invoke('session:stop', id).catch(() => {});
+  };
+  handlers.set(id, (evt) => {
+    if (evt.type === 'closed') {
+      handlers.delete(id);
+      if (!userClosed && !win.starting) {
+        toast(view.ready ? t('sessionEnded', name) : t('failedStart', name, evt.error || evt.reason), 'error', 6000);
+        wm.close(win);
+      }
+      return;
+    }
+    if (evt.type === 'log' && /INJECT_EVENTS/.test(evt.line)) showInputBlocked(view);
+    view.handleEvent(evt);
+  });
+  setTimeout(() => view.el.focus({ preventScroll: true }), 50);
+  return { id, win, view };
+}
+
+// The device refused injected input (Xiaomi "USB debugging (Security settings)" is off)
+function showInputBlocked(view) {
+  if (view.el.querySelector('.stream-banner')) return;
+  const b = document.createElement('div');
+  b.className = 'stream-banner';
+  const fam = state.device && state.device.family;
+  const msg = fam === 'xiaomi' ? t('xiaomiInput') : fam === 'oppo' ? t('oppoInput') : t('genericInput');
+  b.innerHTML = `<span>${msg}</span><button title="${t('close')}">${icon('close', 14)}</button>`;
+  b.querySelector('button').onclick = () => b.remove();
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  view.el.appendChild(b);
+  if (!state.inputBlockedWarned) {
+    state.inputBlockedWarned = true;
+    toast(msg, 'error', 15000);
+  }
+}
+
+export function toggleWindowFullscreen(win) {
+  const fs = wm.toggleFullscreen(win);
+  dd.invoke('window:fullscreen', fs).catch(() => {});
+}
+
+async function startSession(id, opts, win) {
+  win.starting = true;
+  try {
+    const r = await dd.invoke('session:start', id, state.serial, opts);
+    win.starting = false;
+    if (state.settings.screenOffOnConnect && !state.screenOff && win.view) {
+      win.view.send(Proto.setDisplayPower(false));
+      state.screenOff = true;
+      emit('screen-power', false);
+    }
+    return r;
+  } catch (e) {
+    win.starting = false;
+    let msg = e.message;
+    if (msg === 'adb-missing') msg = t('errAdbMissing');
+    if (msg === 'server-missing') msg = t('errServerMissing');
+    toast(t('failedStart', win.title, msg), 'error', 7000);
+    handlers.delete(id);
+    wm.close(win);
+    return null;
+  }
+}
+
+export function findMirror() {
+  return wm.find((w) => w.kind === 'stream' && w.view && w.view.mode === 'mirror' && !w.closed);
+}
+
+export async function openMirror(startApp) {
+  if (!state.serial) return;
+  const existing = findMirror();
+  if (existing) {
+    wm.focus(existing);
+    if (startApp) existing.view.send(Proto.startApp(startApp));
+    return;
+  }
+  const d = state.device || {};
+  const area = wm.area();
+  const portrait = !d.width || d.height >= d.width;
+  const aspect = d.width && d.height ? (portrait ? Math.min(d.width, d.height) / Math.max(d.width, d.height) : Math.max(d.width, d.height) / Math.min(d.width, d.height)) : 9 / 19.5;
+  let bh = area.h * 0.84;
+  let bw = bh * aspect;
+  if (bw > area.w * 0.85) {
+    bw = area.w * 0.85;
+    bh = bw / aspect;
+  }
+  const { id, win } = streamWindow({ mode: 'mirror', name: t('phoneScreen'), iconHtml: fallbackIcon('__mirror__'), width: bw, height: bh, aspect });
+  await startSession(id, { mode: 'mirror', startApp: startApp || null }, win);
+}
+
+export async function openApp(pkg, where = 'auto') {
+  if (!state.serial) return;
+  const app = appByPkg(pkg) || { pkg, name: pkg };
+  const d = state.device || {};
+  if (where === 'main' || (where === 'auto' && !d.canWindows)) {
+    const mirror = findMirror();
+    if (mirror) {
+      wm.focus(mirror);
+      mirror.view.send(Proto.startApp(pkg));
+    } else if (d.canWindows === false) {
+      await openMirror(pkg);
+    } else {
+      await dd.invoke('apps:launch-main', state.serial, pkg).catch((e) => toast(e.message, 'error'));
+      openMirror();
+    }
+    return;
+  }
+  if (where === 'native' || (where === 'auto' && state.settings.openMode === 'native')) {
+    try {
+      await dd.invoke('native:open', state.serial, { mode: 'app', pkg, title: app.name });
+    } catch (e) {
+      toast(e.message === 'scrcpy-not-found' ? t('compScrcpy') + ': ' + t('missing') : e.message, 'error');
+    }
+    return;
+  }
+  const restart = where === 'restart';
+  const existing = wm.find((w) => w.kind === 'stream' && w.pkg === pkg && !w.closed);
+  if (existing && !restart) {
+    wm.focus(existing);
+    return;
+  }
+  if (existing) wm.close(existing);
+  const isGame = isGameApp(pkg, app.name);
+  const size = presetSize(isGame);
+  const { id, win, view } = streamWindow({ mode: 'app', pkg, name: app.name, iconHtml: appIconHtml(app), width: size.w, height: size.h, isGame });
+  const disp = view.initialDisplay(state.settings);
+  const saved = state.profiles[pkg];
+  if (isGame && !(saved && saved.controls && saved.controls.length)) toast(t('gameTip', app.name), 'info', 7000);
+  // "+pkg" makes the server force-stop the app first, so it starts fresh inside the window
+  await startSession(id, { mode: 'app', ...disp, startApp: restart ? `+${pkg}` : pkg }, win);
+}
+
+// Opens a web page in a new Android window (virtual display) — used by the desktop search bar
+export async function openWebSearch(query) {
+  if (!state.serial) return;
+  const url = /^https?:\/\//i.test(query) ? query : `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+  if (!state.device.canWindows) {
+    await dd.invoke('device:open-url', state.serial, null, url).catch(() => {});
+    openMirror();
+    return;
+  }
+  const size = presetSize();
+  const { id, win, view } = streamWindow({ mode: 'blank', name: query, iconHtml: fallbackIcon('com.android.chrome', 'browser'), width: size.w, height: size.h });
+  const disp = view.initialDisplay(state.settings);
+  const r = await startSession(id, { mode: 'blank', ...disp }, win);
+  if (!r) return;
+  // the virtual display is created right after the connection: wait for its id (logged by the server)
+  for (let i = 0; i < 40 && r.displayId == null && view.displayId == null && !win.closed; i++) await new Promise((res) => setTimeout(res, 100));
+  const displayId = r.displayId ?? view.displayId;
+  await dd.invoke('device:open-url', state.serial, displayId ?? null, url).catch((e) => toast(e.message, 'error'));
+}
+
+// ------------------------------------------------------------------ device actions
+export function focusedStream() {
+  const w = wm.focused;
+  return w && w.kind === 'stream' && w.view && !w.closed ? w.view : null;
+}
+
+export function deviceKey(name) {
+  const v = focusedStream();
+  const codes = { back: 4, home: 3, recents: 187, volUp: 24, volDown: 25 };
+  if (name === 'back' && v) return v.back();
+  if (v && (name === 'home' || name === 'recents')) return v.key(codes[name]);
+  if (state.serial) dd.invoke('device:key', state.serial, codes[name]).catch(() => {});
+}
+
+export function toggleScreen() {
+  const views = wm.windows.filter((w) => w.kind === 'stream' && w.view && w.view.ready).map((w) => w.view);
+  if (!views.length) {
+    openMirror();
+    return;
+  }
+  state.screenOff = !state.screenOff;
+  views[0].send(Proto.setDisplayPower(!state.screenOff));
+  emit('screen-power', !state.screenOff);
+}
+
+export async function toggleAudio(force) {
+  const on = force ?? !audio;
+  if (!on) {
+    if (audio) {
+      handlers.delete(audio.id);
+      dd.invoke('session:stop', audio.id).catch(() => {});
+      audio.player.close();
+      audio = null;
+    }
+    state.audioOn = false;
+    emit('audio', false);
+    return;
+  }
+  if (audio || !state.serial) return;
+  if (!state.device.canAudio) {
+    toast(t('audioUnsupported'), 'error');
+    return;
+  }
+  const id = nextId('audio');
+  const player = new AudioPlayer();
+  audio = { id, player };
+  state.audioOn = true;
+  emit('audio', true);
+  handlers.set(id, (evt) => {
+    if (evt.type === 'audio-packet') player.packet(evt);
+    else if (evt.type === 'audio-disabled') {
+      toast(evt.reason || t('audioUnsupported'), 'error', 6000);
+      toggleAudio(false);
+    } else if (evt.type === 'closed' && audio && audio.id === id) {
+      handlers.delete(id);
+      player.close();
+      audio = null;
+      state.audioOn = false;
+      emit('audio', false);
+    }
+  });
+  if (isDemo()) return;
+  try {
+    await dd.invoke('session:start', id, state.serial, { mode: 'audio' });
+  } catch (e) {
+    toast(e.message, 'error');
+    toggleAudio(false);
+  }
+}
+
+export async function forceStop(app) {
+  await dd.invoke('apps:force-stop', state.serial, app.pkg).catch((e) => toast(e.message, 'error'));
+  for (const w of wm.windows.filter((x) => x.pkg === app.pkg)) wm.close(w);
+  toast(t('stopped', app.name));
+}
+
+export async function uninstall(app) {
+  const r = await dd.invoke('apps:uninstall', state.serial, app.pkg).catch((e) => ({ ok: false, output: e.message }));
+  if (r.ok) {
+    toast(t('uninstalled', app.name), 'ok');
+    state.apps = state.apps.filter((a) => a.pkg !== app.pkg);
+    emit('apps', state.apps);
+  } else toast(r.output || 'error', 'error');
+}
+
+export function windowManager() {
+  return wm;
+}

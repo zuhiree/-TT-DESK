@@ -1,0 +1,137 @@
+// Settings window
+import { state, emit } from '../store.js';
+import { t } from '../i18n.js';
+import { icon, escapeHtml } from '../icons.js';
+import { dd } from '../bridge.js';
+import { windowManager } from '../controller.js';
+import { renderComponents, refreshTools } from './connect.js';
+import { toast } from './toast.js';
+
+let win = null;
+
+const TABS = [
+  ['general', 'gear'], ['windowsTab', 'screen'], ['videoTab', 'speaker'], ['deviceTab', 'phone'], ['componentsTab', 'download'], ['about', 'info'],
+];
+
+export function openSettings(tab = 'general') {
+  const wm = windowManager();
+  if (win && !win.closed) {
+    wm.focus(win);
+    showTab(tab);
+    return;
+  }
+  const content = document.createElement('div');
+  content.className = 'settings';
+  content.innerHTML = `<nav class="set-nav">${TABS.map(([k, ic]) => `<button data-tab="${k}">${icon(ic, 17)}<span>${t(k === 'general' ? 'general' : k)}</span></button>`).join('')}</nav><section class="set-body"></section>`;
+  win = wm.create({
+    title: t('settings'),
+    iconHtml: `<div class="app-tile" style="background:linear-gradient(140deg,#5f6b7a,#8a97a8)">${icon('gear', 16)}</div>`,
+    width: 760,
+    height: 540,
+    content,
+    kind: 'settings',
+    className: 'dwin-settings',
+    minW: 560,
+    minH: 400,
+  });
+  win.onClose = () => {
+    win = null;
+  };
+  content.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+  showTab(tab);
+}
+
+async function save(patch, reloadUi = false) {
+  state.settings = await dd.invoke('settings:set', patch);
+  emit('settings', state.settings);
+  if (reloadUi) location.reload();
+}
+
+function check(key, label, sub) {
+  const v = sub ? (state.settings[key] || {})[sub] !== false : !!state.settings[key];
+  return `<label class="set-check"><input type="checkbox" data-key="${key}" ${sub ? `data-sub="${sub}"` : ''} ${v ? 'checked' : ''}><span class="switch"></span><span>${escapeHtml(label)}</span></label>`;
+}
+
+function select(key, label, options, hint) {
+  const cur = String(state.settings[key]);
+  return `<label class="set-field"><span>${escapeHtml(label)}</span><select data-key="${key}">${options
+    .map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(v) === cur ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</label>`;
+}
+
+function number(key, label, min, max) {
+  return `<label class="set-field"><span>${escapeHtml(label)}</span><input type="number" data-key="${key}" min="${min}" max="${max}" value="${escapeHtml(state.settings[key])}"></label>`;
+}
+
+function showTab(tab) {
+  const root = win.body.querySelector('.settings');
+  root.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  const body = root.querySelector('.set-body');
+  let html = '';
+  if (tab === 'general') {
+    html += select('lang', t('language'), [['', t('system')], ['en', 'English'], ['ar', 'العربية']]);
+    html += `<div class="set-field"><span>${t('wallpaper')}</span><div class="wall-swatches">${['petals', 'aurora', 'dusk', 'ocean']
+      .map((w) => `<button class="swatch sw-${w}${state.settings.wallpaper === w ? ' active' : ''}" data-wall="${w}"></button>`).join('')}
+      <button class="btn btn-small" data-wall="custom">${t('customImage')}</button></div></div>`;
+    html += `<div class="set-field"><span>${t('widgets')}</span>${check('widgets', t('wSearch'), 'search')}${check('widgets', t('wClock'), 'clock')}${check('widgets', t('wMedia'), 'media')}</div>`;
+    html += check('startFullscreen', t('startFullscreen'));
+  } else if (tab === 'windowsTab') {
+    html += select('openMode', t('openMode'), [['window', t('openModeWindow')], ['native', t('openModeNative')]]);
+    html += select('windowPreset', t('windowPreset'), [['phone', t('presetPhone')], ['tablet', t('presetTablet')], ['desktop', t('presetDesktop')]], t('restartNeeded'));
+    html += select('uiScale', t('uiScale'), [['0.85', t('compact')], ['1', t('normal')], ['1.2', t('large')]], t('restartNeeded'));
+    html += select('imePolicy', t('imePolicy'), [['hide', t('imeHide')], ['local', t('imeLocal')], ['fallback', t('imeDevice')]], t('restartNeeded'));
+    html += check('flexDisplay', t('flexDisplay'));
+    html += check('keepAppsOnClose', t('keepApps'));
+    html += check('gameHints', t('gameHints'));
+  } else if (tab === 'videoTab') {
+    html += select('videoCodec', t('codec'), [['h264', 'H.264'], ['h265', 'H.265 (HEVC)']], t('restartNeeded'));
+    html += number('bitRateMbps', t('bitrate'), 1, 50);
+    html += select('maxFps', t('maxFps'), [['30', '30'], ['60', '60'], ['90', '90'], ['120', '120']]);
+    html += select('mirrorMaxSize', t('mirrorSize'), [['1024', '1024'], ['1280', '1280'], ['1600', '1600'], ['1920', '1920'], ['0', 'Original']]);
+    html += check('audioOnConnect', t('audioOnConnect'));
+    html += check('audioDup', t('audioDup'));
+  } else if (tab === 'deviceTab') {
+    html += check('stayAwake', t('stayAwake'));
+    html += check('keepActive', t('keepActive'));
+    html += check('screenOffOnConnect', t('screenOffOnConnect'));
+    html += check('fetchIcons', t('fetchIcons'));
+  } else if (tab === 'componentsTab') {
+    html += `<div class="components"></div><button class="btn btn-small b-recheck">${icon('refresh', 14)} ${t('refresh')}</button>`;
+  } else if (tab === 'about') {
+    const info = state.info || {};
+    html += `<div class="about"><img src="assets/logo.svg" class="about-logo" alt=""><h2>${t('appName')}</h2><p>${t('tagline')}</p>
+      <p class="muted">${t('version')} ${escapeHtml(info.version || '')} · ${escapeHtml(info.platform || '')} · Electron ${escapeHtml(info.electron || '')}</p>
+      <p><b>${t('by')}</b></p>
+      <h4>${t('shortcuts')}</h4><p class="small">${t('shortcutsList')}</p>
+      <p class="small muted">${t('licenses')}</p></div>`;
+  }
+  body.innerHTML = html;
+  if (tab === 'componentsTab') {
+    renderComponents(body.querySelector('.components'));
+    body.querySelector('.b-recheck').onclick = async () => {
+      await refreshTools(true);
+      renderComponents(body.querySelector('.components'));
+    };
+  }
+  body.querySelectorAll('input[type=checkbox][data-key]').forEach((i) => (i.onchange = () => {
+    const key = i.dataset.key;
+    if (i.dataset.sub) save({ [key]: { ...(state.settings[key] || {}), [i.dataset.sub]: i.checked } });
+    else save({ [key]: i.checked });
+  }));
+  body.querySelectorAll('select[data-key]').forEach((s) => (s.onchange = () => {
+    const key = s.dataset.key;
+    const numeric = ['uiScale', 'maxFps', 'mirrorMaxSize'].includes(key);
+    save({ [key]: numeric ? Number(s.value) : s.value }, key === 'lang');
+  }));
+  body.querySelectorAll('input[type=number][data-key]').forEach((i) => (i.onchange = () => save({ [i.dataset.key]: Number(i.value) })));
+  body.querySelectorAll('[data-wall]').forEach((b) => (b.onclick = async () => {
+    if (b.dataset.wall === 'custom') {
+      const url = await dd.invoke('wallpaper:choose').catch(() => null);
+      if (url) {
+        state.settings = await dd.invoke('settings:get');
+        emit('settings', state.settings);
+      }
+    } else await save({ wallpaper: b.dataset.wall });
+    showTab('general');
+    toast(t('saved'), 'ok', 1200);
+  }));
+}
