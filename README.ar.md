@@ -8,9 +8,9 @@
 
 ## التحميل
 
-- **Windows 10/11:** [TT-Desk-Setup.exe](https://github.com/zuhiree/TT-Desk/releases/latest/download/TT-Desk-Setup.exe)
-- **Mac بمعالج Apple (M1–M4):** [TT-Desk-Mac-arm64.dmg](https://github.com/zuhiree/TT-Desk/releases/latest/download/TT-Desk-Mac-arm64.dmg)
-- **Mac بمعالج Intel:** [TT-Desk-Mac-x64.dmg](https://github.com/zuhiree/TT-Desk/releases/latest/download/TT-Desk-Mac-x64.dmg)
+- **Windows 10/11:** [TT-Desk-Setup.exe](https://github.com/zuhiree/-TT-DESK/releases/latest/download/TT-Desk-Setup.exe)
+- **Mac بمعالج Apple (M1–M4):** [TT-Desk-Mac-arm64.dmg](https://github.com/zuhiree/-TT-DESK/releases/latest/download/TT-Desk-Mac-arm64.dmg)
+- **Mac بمعالج Intel:** [TT-Desk-Mac-x64.dmg](https://github.com/zuhiree/-TT-DESK/releases/latest/download/TT-Desk-Mac-x64.dmg)
 
 يعمل مع أجهزة **أندرويد** فقط: الهواتف والتابلت وصناديق TV. أجهزة iPhone و iPad غير مدعومة.
 

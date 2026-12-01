@@ -10,11 +10,11 @@ TT Desk turns an Android phone, tablet or TV box into a desktop on your Mac or W
 
 | Computer | Download |
 |---|---|
-| Windows 10/11 | [**TT-Desk-Setup.exe**](https://github.com/zuhiree/TT-Desk/releases/latest/download/TT-Desk-Setup.exe) · [portable](https://github.com/zuhiree/TT-Desk/releases/latest/download/TT-Desk-Portable.exe) |
-| Mac with Apple chip (M1–M4) | [**TT-Desk-Mac-arm64.dmg**](https://github.com/zuhiree/TT-Desk/releases/latest/download/TT-Desk-Mac-arm64.dmg) |
-| Mac with Intel | [**TT-Desk-Mac-x64.dmg**](https://github.com/zuhiree/TT-Desk/releases/latest/download/TT-Desk-Mac-x64.dmg) |
+| Windows 10/11 | [**TT-Desk-Setup.exe**](https://github.com/zuhiree/-TT-DESK/releases/latest/download/TT-Desk-Setup.exe) · [portable](https://github.com/zuhiree/-TT-DESK/releases/latest/download/TT-Desk-Portable.exe) |
+| Mac with Apple chip (M1–M4) | [**TT-Desk-Mac-arm64.dmg**](https://github.com/zuhiree/-TT-DESK/releases/latest/download/TT-Desk-Mac-arm64.dmg) |
+| Mac with Intel | [**TT-Desk-Mac-x64.dmg**](https://github.com/zuhiree/-TT-DESK/releases/latest/download/TT-Desk-Mac-x64.dmg) |
 
-All versions: [Releases](https://github.com/zuhiree/TT-Desk/releases). Works with **Android** phones, tablets and TV boxes (iPhone and iPad are not supported).
+All versions: [Releases](https://github.com/zuhiree/-TT-DESK/releases). Works with **Android** phones, tablets and TV boxes (iPhone and iPad are not supported).
 
 **First launch on Mac:** if macOS says the app can't be verified, open **System Settings → Privacy & Security** and click **Open Anyway**. **Windows:** if SmartScreen appears, click **More info → Run anyway**.
 

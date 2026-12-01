@@ -100,17 +100,17 @@
       {
         "provider": "github",
         "owner": "zuhiree",
-        "repo": "TT-Desk",
+        "repo": "-TT-DESK",
         "releaseType": "release"
       }
     ]
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/zuhiree/TT-Desk.git"
+    "url": "https://github.com/zuhiree/-TT-DESK.git"
   },
-  "homepage": "https://github.com/zuhiree/TT-Desk",
+  "homepage": "https://github.com/zuhiree/-TT-DESK",
   "ttdesk": {
-    "updateRepo": "zuhiree/TT-Desk"
+    "updateRepo": "zuhiree/-TT-DESK"
   }
 }
