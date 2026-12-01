@@ -41,6 +41,10 @@ All versions: [Releases](https://github.com/zuhiree/TT-Desk/releases). Works wit
 
 TT Desk uses two free components and downloads them for you when needed: **adb** (Android platform-tools from Google) and the **scrcpy server v5.0.1** (Apache 2.0, by Genymobile). The scrcpy app itself is optional. It's only used by "Open in a separate scrcpy window".
 
+## Make the Mac app with one double-click (from this folder)
+
+Install **Node.js** from https://nodejs.org once, then double-click **`Make TT Desk App.command`** in this folder. It builds TT Desk and puts it in **Applications**, so you can open it like any app. To run it straight from the folder instead, double-click **`Start TT Desk.command`**. If macOS refuses to open the file the first time, right-click it → **Open**.
+
 ## Run it from source
 
 1. Install **Node.js 22 LTS** from https://nodejs.org.
