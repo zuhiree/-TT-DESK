@@ -23,10 +23,20 @@ const PT = {
   linux: 'https://dl.google.com/android/repository/platform-tools-latest-linux.zip',
 };
 
-async function download(url) {
-  const res = await fetch(url, { redirect: 'follow' });
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
+// GitHub's download servers sometimes answer with a transient error: try a few times.
+async function download(url, attempts = 5) {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, { redirect: 'follow' });
+      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    } catch (e) {
+      if (i >= attempts) throw e;
+      const wait = 3000 * 2 ** (i - 1);
+      console.warn(`${e.message} — retrying in ${wait / 1000}s (${i}/${attempts - 1})`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
 }
 
 const commonDir = path.join(ROOT, 'resources', 'tools', 'common');
