@@ -60,8 +60,24 @@ function registerProtocol() {
   });
 }
 
+function pkgConfig() {
+  try {
+    return require(path.join(ROOT, 'package.json')).ttdesk || {};
+  } catch {
+    return {};
+  }
+}
+
+const DEFAULT_SUPPORT_URL = 'https://www.paypal.com/paypalme/Topkodi';
+
+function supportUrl() {
+  const u = pkgConfig().supportUrl;
+  return typeof u === 'string' && /^https:\/\//.test(u) ? u : DEFAULT_SUPPORT_URL;
+}
+
 function buildMenu() {
   const isMac = process.platform === 'darwin';
+  const repo = pkgConfig().updateRepo;
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit' }] }]),
     { role: 'editMenu' },
@@ -76,6 +92,13 @@ function buildMenu() {
     },
     // No "Close Window" item on purpose: Ctrl/Cmd+W closes the focused Android window inside the desktop.
     { label: 'Window', submenu: [{ role: 'minimize' }, ...(isMac ? [{ role: 'zoom' }] : [])] },
+    {
+      role: 'help',
+      submenu: [
+        { label: 'Buy Me a Coffee (PayPal)…', click: () => shell.openExternal(supportUrl()) },
+        ...(repo ? [{ label: 'TT Desk on GitHub', click: () => shell.openExternal(`https://github.com/${repo}`) }] : []),
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -298,6 +321,7 @@ function registerIpc() {
     arch: process.arch,
     electron: process.versions.electron,
     locale: app.getLocale(),
+    supportUrl: supportUrl(),
     userData: app.getPath('userData'),
   }));
 }
@@ -343,7 +367,7 @@ function newerVersion(latest, current) {
 // Tells the user when a newer version is published on GitHub Releases
 async function checkForUpdate() {
   try {
-    const repo = (require(path.join(ROOT, 'package.json')).ttdesk || {}).updateRepo;
+    const repo = pkgConfig().updateRepo;
     if (!repo) return;
     const res = await net.fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { 'user-agent': 'TT-Desk', accept: 'application/vnd.github+json' } });
     if (!res.ok) return;

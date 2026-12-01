@@ -69,6 +69,7 @@ export function initDesktop(root) {
         { label: t('arrangeIcons'), icon: icon('grid', 16), action: () => saveSettings({ desktopLayout: {} }) },
         { label: t('resetWidgets'), icon: icon('refresh', 16), action: () => saveSettings({ widgetLayout: {} }) },
         { separator: true },
+        { label: t('supportShort'), icon: icon('coffee', 16), action: () => import('./support.js').then((m) => m.openSupport()) },
         { label: t('settings'), icon: icon('gear', 16), action: () => import('./settings.js').then((m) => m.openSettings('general')) },
       ]);
     }

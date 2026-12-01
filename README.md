@@ -18,6 +18,10 @@ All versions: [Releases](https://github.com/zuhiree/-TT-DESK/releases). Works wi
 
 **First launch on Mac:** if macOS says the app can't be verified, open **System Settings → Privacy & Security** and click **Open Anyway**. **Windows:** if SmartScreen appears, click **More info → Run anyway**.
 
+## Support TT Desk ☕
+
+TT Desk is free, with no ads. If it saves you time, you can [**buy me a coffee on PayPal**](https://www.paypal.com/paypalme/Topkodi). The coffee button is also in the app: in the taskbar, on the connect screen and in **Settings → About**.
+
 ## Features
 
 - **Desktop**: wallpapers, search bar (apps + web), clock and now-playing widgets, desktop shortcuts, taskbar with pinned and running apps, battery, clock. Drag icons and widgets anywhere. Drag apps out of the app drawer onto the desktop, or onto the taskbar to pin them. Right-click the desktop to arrange icons or reset the widgets.

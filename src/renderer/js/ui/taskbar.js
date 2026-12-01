@@ -7,6 +7,7 @@ import { toggleDrawer } from './drawer.js';
 import { appContextMenu } from './appmenu.js';
 import { contextMenu, toast } from './toast.js';
 import * as C from '../controller.js';
+import { supportButton } from './support.js';
 
 let bar;
 let notifPanel;
@@ -40,6 +41,7 @@ export function initTaskbar(root, wm) {
       <div class="tb-clock glass-chip"><div class="tb-time"></div><div class="tb-date"></div></div>
       <button class="tb-btn glass-chip tb-fs" title="${t('fullscreen')}">${icon('expand', 17)}</button>
     </div>`;
+  bar.querySelector('.tb-right').prepend(supportButton('chip'));
   bar.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => C.deviceKey(b.dataset.k)));
   bar.querySelector('.tb-screen').onclick = () => C.toggleScreen();
   bar.querySelector('.tb-start').onclick = () => toggleDrawer();

@@ -5,6 +5,7 @@ import { icon, escapeHtml } from '../icons.js';
 import { dd, enableDemo, isDemo } from '../bridge.js';
 import { toast } from './toast.js';
 import * as C from '../controller.js';
+import { supportButton } from './support.js';
 
 let el;
 
@@ -42,9 +43,10 @@ export function initConnect(root) {
           <button class="link-btn b-demo">${icon('sparkle', 14)} ${t('demo')}</button>
         </div>
       </div>
-      <div class="connect-foot">${t('by')}</div>
+      <div class="connect-foot"><span>${t('by')}</span></div>
     </div>`;
   root.appendChild(el);
+  el.querySelector('.connect-foot').appendChild(supportButton('pill-small'));
   el.querySelector('.b-connect').onclick = async () => {
     const v = el.querySelector('.in-connect').value.trim();
     if (!v) return;

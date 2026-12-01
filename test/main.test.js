@@ -72,6 +72,7 @@ test('main process boots and answers IPC', async () => {
   const info = await call('app:info');
   assert.strictEqual(info.ok, true);
   assert.strictEqual(info.value.locale, 'ar');
+  assert.strictEqual(info.value.supportUrl, 'https://www.paypal.com/paypalme/Topkodi');
 
   const tools = await call('tools:detect', true);
   assert.strictEqual(tools.ok, true);

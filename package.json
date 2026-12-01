@@ -1,7 +1,7 @@
 {
   "name": "tt-desk",
   "productName": "TT Desk",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "TT Desk turns your Android phone, tablet or TV box into a desktop on your computer: apps in windows, notifications, media, audio and keyboard game controls. By Top Tutorials.",
   "author": "Top Tutorials",
   "license": "MIT",
@@ -111,6 +111,7 @@
   },
   "homepage": "https://github.com/zuhiree/-TT-DESK",
   "ttdesk": {
-    "updateRepo": "zuhiree/-TT-DESK"
+    "updateRepo": "zuhiree/-TT-DESK",
+    "supportUrl": "https://www.paypal.com/paypalme/Topkodi"
   }
 }

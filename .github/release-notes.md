@@ -2,6 +2,10 @@
 
 Use your Android phone, tablet or TV box on your computer: every app in its own window, notifications, music controls, phone audio on the computer, and keyboard & mouse controls for games. Made by **Top Tutorials**.
 
+### New in 1.3
+
+- ☕ **Buy me a coffee:** a small coffee button in the taskbar (also on the connect screen, in Settings → About and in the Help menu) to support TT Desk on PayPal.
+
 ### Download
 
 | Computer | File |
@@ -29,6 +33,8 @@ Android 5+ for the phone screen, Android 10+ for apps in windows, Android 11+ fo
 ## TT Desk — أندرويد الخاص بك كسطح مكتب
 
 استخدم هاتفك أو التابلت أو صندوق TV بنظام أندرويد على الكمبيوتر: كل تطبيق في نافذة، والإشعارات، والتحكم بالموسيقى، وصوت الهاتف على الكمبيوتر، والتحكم بالألعاب بالكيبورد والماوس. من صنع **Top Tutorials**.
+
+**الجديد في 1.3:** ☕ زر «اشترِ لي قهوة» صغير في شريط المهام (وأيضاً في شاشة الاتصال، وفي الإعدادات ← حول، وفي قائمة Help) لدعم TT Desk عبر PayPal.
 
 **التحميل:** Windows ← `TT-Desk-Setup.exe` · Mac بمعالج Apple ← `TT-Desk-Mac-arm64.dmg` · Mac بمعالج Intel ← `TT-Desk-Mac-x64.dmg` (من قائمة **Assets** في الأسفل).
 

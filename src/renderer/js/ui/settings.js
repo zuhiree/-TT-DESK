@@ -101,10 +101,14 @@ function showTab(tab) {
     html += `<div class="about"><img src="assets/logo.svg" class="about-logo" alt=""><h2>${t('appName')}</h2><p>${t('tagline')}</p>
       <p class="muted">${t('version')} ${escapeHtml(info.version || '')} · ${escapeHtml(info.platform || '')} · Electron ${escapeHtml(info.electron || '')}</p>
       <p><b>${t('by')}</b></p>
+      <div class="support-box"><div class="sb-ico">${icon('coffee', 26)}</div>
+        <div class="sb-txt"><b>${t('supportBoxTitle')}</b><span>${t('supportBoxText')}</span></div>
+        <button class="coffee-pill b-support">${icon('heart', 15)}<span>${t('supportShort')}</span></button></div>
       <h4>${t('shortcuts')}</h4><p class="small">${t('shortcutsList')}</p>
       <p class="small muted">${t('licenses')}</p></div>`;
   }
   body.innerHTML = html;
+  if (tab === 'about') body.querySelector('.b-support').onclick = () => import('./support.js').then((m) => m.openSupport());
   if (tab === 'componentsTab') {
     renderComponents(body.querySelector('.components'));
     body.querySelector('.b-recheck').onclick = async () => {
