@@ -6,6 +6,7 @@ export const state = {
   profiles: {},
   tools: null,
   info: null, // app:info
+  skinActive: null, // active skin + skin wallpaper from the main process (skins:active)
   devices: [],
   serial: null,
   device: null, // device info of the selected device

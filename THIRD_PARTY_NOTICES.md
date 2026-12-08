@@ -9,5 +9,8 @@ TT Desk is original software. It works together with these components, which kee
 | **Android SDK Platform-Tools (adb)** — Google | Device communication. | Android Software Development Kit License |
 | **Electron** | Desktop runtime. | MIT |
 | **extract-zip** | Unpacking platform-tools. | BSD-2-Clause |
+| **yauzl** — Josh Wolfe | Reading skin packages (ZIP). TT Desk checks every entry and inflates the data itself. | MIT |
+
+The demo skins in `skins/` (wallpapers, icons, previews) were generated for TT Desk by `scripts/skin-art/make_demo_skins.py` and are released under CC0 1.0. External wallpaper sites listed in the Skin Store are only links: their images keep their own licenses.
 
 App icons shown inside TT Desk are downloaded from Google Play only when the "Download app icons" setting is on; they belong to their respective owners.

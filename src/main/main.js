@@ -8,6 +8,7 @@ const { Adb } = require('./adb');
 const { AppService } = require('./apps');
 const { Session } = require('./session');
 const { NativeScrcpy } = require('./native');
+const { createSkinStore } = require('./skins');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -20,6 +21,7 @@ let tools;
 let adb;
 let apps;
 let nativeScrcpy;
+let skins;
 const sessions = new Map();
 
 function settings() {
@@ -45,9 +47,16 @@ function wallpaperPath() {
 }
 
 function registerProtocol() {
-  protocol.handle('ddicon', (req) => {
+  protocol.handle('ddicon', async (req) => {
     try {
       const u = new URL(req.url);
+      // Skin images: ddicon://skin/<id>/<folder>/<file>, only real images inside an installed skin
+      if (u.host === 'skin' || u.host === 'skinpreview') {
+        const parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+        const img = u.host === 'skin' ? skins.asset(parts[0], parts.slice(1).join('/')) : await skins.preview(parts[0]).catch(() => null);
+        if (!img) return new Response('not found', { status: 404 });
+        return new Response(img.buf, { headers: { 'content-type': img.type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
+      }
       let file = null;
       if (u.host === 'app') file = apps.iconPath(decodeURIComponent(u.pathname.slice(1)));
       else if (u.host === 'wallpaper') file = wallpaperPath();
@@ -304,6 +313,27 @@ function registerIpc() {
     return `ddicon://wallpaper/current?v=${Date.now()}`;
   });
 
+  // Skin store (see src/main/skins and SKINS.md)
+  const progress = (p) => send('skins:progress', p);
+  handle('skins:catalog', (force) => skins.catalog(!!force));
+  handle('skins:installed', () => skins.installed());
+  handle('skins:install', (id) => skins.install(String(id), progress));
+  handle('skins:install-file', async () => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], title: 'Install a skin package', filters: [{ name: 'TT Desk skin', extensions: ['ttskin', 'zip'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return skins.installFile(r.filePaths[0]);
+  });
+  handle('skins:apply', (id) => skins.apply(String(id)));
+  handle('skins:apply-wallpaper', (id, file) => skins.applyWallpaper(String(id), String(file)));
+  handle('skins:default', () => skins.useDefault());
+  handle('skins:restore', () => skins.restore());
+  handle('skins:remove', (id) => skins.remove(String(id)));
+  handle('skins:details', (id) => skins.details(String(id)));
+  handle('skins:active', () => skins.active());
+  handle('skins:sources', () => skins.sources());
+  handle('skins:add-source', (url) => skins.addSource(String(url || '')));
+  handle('skins:remove-source', (url) => skins.removeSource(String(url || '')));
+
   handle('clipboard:read', () => clipboard.readText());
   handle('clipboard:write', (text) => clipboard.writeText(String(text || '')));
   handle('window:fullscreen', (value) => {
@@ -402,6 +432,16 @@ app.whenReady().then(async () => {
     onIcon: (pkg, url) => send('apps:icon', { pkg, url }),
   });
   nativeScrcpy = new NativeScrcpy(() => tools.detect(), () => (tools.cache ? tools.cache.adb : null));
+  const bundledCatalog = path.join(ROOT, 'skins', 'catalog.json');
+  skins = createSkinStore({
+    userData,
+    appVersion: app.getVersion(),
+    fetcher: (url, init) => net.fetch(url, init),
+    settings: { get: settings, set: (patch) => stores.settings.set(patch) },
+    officialCatalogUrl: pkgConfig().skinCatalog || 'https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/catalog.json',
+    bundledCatalogFile: fs.existsSync(bundledCatalog) ? bundledCatalog : null,
+  });
+  await skins.init().catch(() => {});
   registerProtocol();
   registerIpc();
   buildMenu();

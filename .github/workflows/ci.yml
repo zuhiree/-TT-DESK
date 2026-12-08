@@ -1,0 +1,60 @@
+name: CI
+
+# Tests on every branch except main (main is built by "Build TT Desk"), and on pull requests.
+# Nothing is published from this workflow.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: All tests
+        if: runner.os != 'Windows'
+        run: npm test
+      # The adb tests use a shell-script fake device; the skin store tests run everywhere (Windows paths)
+      - name: Skin store tests
+        if: runner.os == 'Windows'
+        run: node --test test/skins-schema.test.js test/skins-zip.test.js test/skins-download.test.js test/skins-install.test.js test/skins-repo.test.js test/support.test.mjs
+      - name: Skin packages match the catalog
+        run: npm run skins:check
+
+  package:
+    # Builds the app (unpacked, nothing published) and checks the skin store made it into the package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/fetch-tools.mjs --platform=linux
+      - run: npx electron-builder --linux dir --x64 --publish never
+      - name: Check the packaged files
+        run: |
+          node -e "
+            const asar = require('@electron/asar');
+            const files = asar.listPackage('dist/linux-unpacked/resources/app.asar').map((f) => f.split(require('path').sep).join('/'));
+            const need = ['/skins/catalog.json', '/src/main/skins/index.js', '/src/renderer/js/ui/skinstore.js', '/src/renderer/js/theme.js', '/node_modules/yauzl/index.js'];
+            const missing = need.filter((n) => !files.includes(n));
+            const leaked = files.filter((f) => f.startsWith('/skins/packages/') || f.startsWith('/skins/src/'));
+            if (missing.length || leaked.length) { console.error({ missing, leaked }); process.exit(1); }
+            console.log('package ok:', files.length, 'files');
+          "

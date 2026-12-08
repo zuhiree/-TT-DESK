@@ -15,10 +15,14 @@ export function initDrawer(root) {
   el.className = 'drawer';
   el.innerHTML = `<div class="drawer-panel glass">
       <div class="drawer-grid"></div>
-      <div class="drawer-search"><span>${icon('search', 18)}</span><input type="text" spellcheck="false" autocomplete="off"></div>
+      <div class="drawer-search"><span>${icon('search', 18)}</span><input type="text" spellcheck="false" autocomplete="off"><button class="drawer-skins" title="${t('skinStore')}">${icon('palette', 16)}<span>${t('skinStore')}</span></button></div>
     </div>`;
   root.appendChild(el);
   input = el.querySelector('input');
+  el.querySelector('.drawer-skins').onclick = () => {
+    toggleDrawer(false);
+    import('./skinstore.js').then((m) => m.openSkinStore());
+  };
   grid = el.querySelector('.drawer-grid');
   el.addEventListener('pointerdown', (e) => {
     if (e.target === el) toggleDrawer(false);

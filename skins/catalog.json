@@ -1,0 +1,327 @@
+{
+  "catalogVersion": 1,
+  "name": "TT Desk Official",
+  "updated": "2026-12-08",
+  "skins": [
+    {
+      "id": "tt.aurora-glass",
+      "type": "skin",
+      "name": {
+        "en": "Aurora Glass",
+        "ar": "زجاج الشفق"
+      },
+      "description": {
+        "en": "Frosted glass panels floating over a northern-lights sky. A floating taskbar, custom icons for Settings and your phone screen, and two wallpapers (Night and Dawn).",
+        "ar": "لوحات زجاجية فوق سماء الشفق القطبي. شريط مهام عائم، وأيقونات خاصة للإعدادات ولشاشة الهاتف، وخلفيتان (ليل وفجر)."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "1.0.0",
+      "category": "futuristic",
+      "tags": [
+        "glass",
+        "dark",
+        "aurora",
+        "blur"
+      ],
+      "featured": true,
+      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.aurora-glass.jpg",
+      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.aurora-glass-1.0.0.ttskin",
+      "sha256": "67cb5f3170180d1240fed109c7ebfa9fcdcf34da1efdc024dedc815fa7049798",
+      "size": 351306,
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "minAppVersion": "1.4.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.breeze-dock",
+      "type": "skin",
+      "name": {
+        "en": "Breeze Dock",
+        "ar": "نسيم الرصيف"
+      },
+      "description": {
+        "en": "A floating, centered dock, soft rounded windows, a rounded font and warm sunset dunes.",
+        "ar": "شريط عائم في الوسط، ونوافذ بزوايا ناعمة، وخط دائري، وكثبان الغروب الدافئة."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "1.0.0",
+      "category": "macos",
+      "tags": [
+        "dock",
+        "sunset",
+        "rounded",
+        "warm"
+      ],
+      "featured": true,
+      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.breeze-dock.jpg",
+      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.breeze-dock-1.0.0.ttskin",
+      "sha256": "0edb5adb33244b6f5eb0630adb7bfce43227de943507deaa8a98e4367e41cbe5",
+      "size": 226143,
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "minAppVersion": "1.4.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.glacier-tiles",
+      "type": "skin",
+      "name": {
+        "en": "Glacier Tiles",
+        "ar": "بلاطات الجليد"
+      },
+      "description": {
+        "en": "A solid taskbar with the apps on the left, crisp corners and an icy blue wallpaper: feels right at home on a PC.",
+        "ar": "شريط مهام ثابت والتطبيقات على اليسار، وزوايا حادة، وخلفية زرقاء جليدية: إحساس الكمبيوتر المألوف."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "1.0.0",
+      "category": "windows",
+      "tags": [
+        "blue",
+        "ice",
+        "classic"
+      ],
+      "featured": true,
+      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.glacier-tiles.jpg",
+      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.glacier-tiles-1.0.0.ttskin",
+      "sha256": "c497566af7100ff3ae35537fa4cf400f04bb32786dc673d8c83bb23e9ddbd8fd",
+      "size": 151571,
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "minAppVersion": "1.4.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.neon-arena",
+      "type": "skin",
+      "name": {
+        "en": "Neon Arena",
+        "ar": "ساحة النيون"
+      },
+      "description": {
+        "en": "Hot pink neon, a retro sunset grid and round icons. Made for game nights.",
+        "ar": "نيون وردي، وشبكة غروب كلاسيكية، وأيقونات دائرية. لليالي الألعاب."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "1.0.0",
+      "category": "gaming",
+      "tags": [
+        "neon",
+        "dark",
+        "retro",
+        "games"
+      ],
+      "featured": true,
+      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.neon-arena.jpg",
+      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.neon-arena-1.0.0.ttskin",
+      "sha256": "f10009a3744ca8fae99cbadc8e0e2b39525963f01eb49ec4ec2b147877848c08",
+      "size": 442784,
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "minAppVersion": "1.4.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.paper-calm",
+      "type": "skin",
+      "name": {
+        "en": "Paper Calm",
+        "ar": "ورق هادئ"
+      },
+      "description": {
+        "en": "Warm paper tones, soft shapes and a quiet serif font. Less noise, more focus.",
+        "ar": "ألوان ورق دافئة، وأشكال ناعمة، وخط هادئ. تشتيت أقل وتركيز أكثر."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "1.0.0",
+      "category": "minimal",
+      "tags": [
+        "light",
+        "calm",
+        "serif"
+      ],
+      "featured": false,
+      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.paper-calm.jpg",
+      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.paper-calm-1.0.0.ttskin",
+      "sha256": "f81150a2b255673dbde8a2aa3f895b7dd9efc662201e5a1673f82467d133f8ed",
+      "size": 240550,
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "minAppVersion": "1.4.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.midnight-gold",
+      "type": "skin",
+      "name": {
+        "en": "Midnight Gold",
+        "ar": "ذهب منتصف الليل"
+      },
+      "description": {
+        "en": "Black glass and gold constellations. A Pro skin: it will come with TT Desk Pro.",
+        "ar": "زجاج أسود ونجوم ذهبية. سكن Pro سيأتي مع TT Desk Pro."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "1.0.0",
+      "category": "futuristic",
+      "tags": [
+        "gold",
+        "dark",
+        "premium"
+      ],
+      "featured": false,
+      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.midnight-gold.jpg",
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "minAppVersion": "1.4.0",
+      "tier": "pro",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.horizons-wallpapers",
+      "type": "wallpapers",
+      "name": {
+        "en": "Horizons",
+        "ar": "آفاق"
+      },
+      "description": {
+        "en": "Five calm landscapes for every time of day: Dawn, Noon, Dusk, Night and Mist. Wallpapers only: your skin stays the same.",
+        "ar": "خمسة مناظر هادئة لكل وقت من اليوم: فجر، ظهيرة، غسق، ليل، ضباب. خلفيات فقط: يبقى السكن كما هو."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "1.0.0",
+      "category": "minimal",
+      "tags": [
+        "wallpapers",
+        "landscape",
+        "gradient"
+      ],
+      "featured": false,
+      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.horizons-wallpapers.jpg",
+      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.horizons-wallpapers-1.0.0.ttskin",
+      "sha256": "8605900db61f3e736e6cd535b7354603f7b54dc8207c0d9e9f7b9ce2f4cdca3c",
+      "size": 685482,
+      "license": {
+        "name": "CC0 1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "minAppVersion": "1.4.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    }
+  ],
+  "externalSources": [
+    {
+      "id": "unsplash-wallpapers",
+      "type": "wallpapers",
+      "name": {
+        "en": "Unsplash wallpapers",
+        "ar": "خلفيات Unsplash"
+      },
+      "description": {
+        "en": "Free high-resolution photos. Check each photo’s license on the site.",
+        "ar": "صور مجانية عالية الدقة. تحقّق من ترخيص كل صورة على الموقع."
+      },
+      "url": "https://unsplash.com/wallpapers"
+    },
+    {
+      "id": "pexels-wallpapers",
+      "type": "wallpapers",
+      "name": {
+        "en": "Pexels wallpapers",
+        "ar": "خلفيات Pexels"
+      },
+      "description": {
+        "en": "Free stock photos and wallpapers.",
+        "ar": "صور وخلفيات مجانية."
+      },
+      "url": "https://www.pexels.com/search/wallpaper/"
+    },
+    {
+      "id": "wikimedia-featured",
+      "type": "wallpapers",
+      "name": {
+        "en": "Wikimedia Commons featured pictures",
+        "ar": "الصور المختارة في ويكيميديا كومنز"
+      },
+      "description": {
+        "en": "Freely licensed photos chosen by the community.",
+        "ar": "صور بتراخيص حرة يختارها المجتمع."
+      },
+      "url": "https://commons.wikimedia.org/wiki/Commons:Featured_pictures"
+    },
+    {
+      "id": "github-tt-desk-skins",
+      "type": "skins",
+      "name": {
+        "en": "Community skins on GitHub",
+        "ar": "سكنات المجتمع على GitHub"
+      },
+      "description": {
+        "en": "Repositories tagged tt-desk-skin. Add a catalog in Sources to install from one.",
+        "ar": "مستودعات بوسم tt-desk-skin. أضف الكتالوج من «المصادر» للتثبيت منه."
+      },
+      "url": "https://github.com/topics/tt-desk-skin"
+    }
+  ]
+}

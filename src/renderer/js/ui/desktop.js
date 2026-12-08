@@ -4,6 +4,7 @@ import { dd } from '../bridge.js';
 import { t } from '../i18n.js';
 import { icon, appIconHtml, fallbackIcon, escapeHtml } from '../icons.js';
 import { renderWallpaper, wallpaperIsDark } from './wallpaper.js';
+import { skinWallpaper } from '../theme.js';
 import { openApp, openMirror, openWebSearch, mediaAction } from '../controller.js';
 import { appContextMenu, togglePin } from './appmenu.js';
 import { contextMenu } from './toast.js';
@@ -69,6 +70,7 @@ export function initDesktop(root) {
         { label: t('arrangeIcons'), icon: icon('grid', 16), action: () => saveSettings({ desktopLayout: {} }) },
         { label: t('resetWidgets'), icon: icon('refresh', 16), action: () => saveSettings({ widgetLayout: {} }) },
         { separator: true },
+        { label: t('skinStore'), icon: icon('palette', 16), action: () => import('./skinstore.js').then((m) => m.openSkinStore()) },
         { label: t('supportShort'), icon: icon('coffee', 16), action: () => import('./support.js').then((m) => m.openSupport()) },
         { label: t('settings'), icon: icon('gear', 16), action: () => import('./settings.js').then((m) => m.openSettings('general')) },
       ]);
@@ -97,8 +99,16 @@ export function initDesktop(root) {
 
 export function applyWallpaper() {
   const s = state.settings;
-  renderWallpaper(els.wall, s.wallpaper, s.wallpaper === 'custom' ? `ddicon://wallpaper/current?v=${encodeURIComponent(s.customWallpaper || '')}` : null);
-  document.body.classList.toggle('dark-wall', wallpaperIsDark(s.wallpaper));
+  // A wallpaper from a skin or wallpaper pack; if its file is missing the default wallpaper is drawn
+  const sw = s.wallpaper === 'skin' ? skinWallpaper(state.skinActive) : null;
+  if (sw) {
+    renderWallpaper(els.wall, 'custom', sw.url);
+    document.body.classList.toggle('dark-wall', sw.dark);
+    return;
+  }
+  const name = s.wallpaper === 'skin' ? 'petals' : s.wallpaper;
+  renderWallpaper(els.wall, name, name === 'custom' ? `ddicon://wallpaper/current?v=${encodeURIComponent(s.customWallpaper || '')}` : null);
+  document.body.classList.toggle('dark-wall', wallpaperIsDark(name));
 }
 
 function applyWidgets() {

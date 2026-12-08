@@ -1,0 +1,149 @@
+'use strict';
+// Skin store formats: catalog parsing, theme.json validation, package path rules.
+const test = require('node:test');
+const assert = require('node:assert');
+const S = require('../src/main/skins/schema');
+const f = require('./helpers/skin-fixtures');
+
+const code = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    return e.code;
+  }
+  return null;
+};
+
+test('catalog: valid entries are normalised', () => {
+  const cat = S.parseCatalog(JSON.stringify({ catalogVersion: 1, name: 'Official', skins: [f.catalogEntry(null)] }));
+  assert.strictEqual(cat.skins.length, 1);
+  const s = cat.skins[0];
+  assert.deepStrictEqual(s.name, { en: 'Ocean', ar: 'المحيط' });
+  assert.deepStrictEqual(s.tags, ['blue', 'calm']);
+  assert.strictEqual(s.tier, 'free');
+  assert.strictEqual(s.sha256, '0'.repeat(64));
+  assert.strictEqual(s.source.name, 'Test catalog');
+  assert.strictEqual(s.minAppVersion, '1.0.0');
+});
+
+test('catalog: one bad entry is skipped, the others stay', () => {
+  const good = f.catalogEntry(null);
+  const bad = [
+    { ...good, id: 'Bad Id' },
+    { ...good, id: 'x.http', download: 'http://cdn.example.com/x.ttskin' },
+    { ...good, id: 'x.nosha', sha256: undefined },
+    { ...good, id: 'x.cat', category: 'anime' },
+    { ...good, id: 'x.free', download: undefined },
+    { ...good, id: 'x.big', size: 500 * 1024 * 1024 },
+    { ...good, id: 'x.prev', preview: 'javascript:alert(1)' },
+    { ...good, id: 'x.user', download: 'https://user:pw@cdn.example.com/x.ttskin' },
+    { ...good }, // duplicate id
+    'not an object',
+  ];
+  const cat = S.parseCatalog({ catalogVersion: 1, skins: [good, ...bad] });
+  assert.deepStrictEqual(cat.skins.map((s) => s.id), ['test.ocean']);
+  assert.strictEqual(cat.rejected.length, bad.length);
+});
+
+test('catalog: Pro entries may come without a download', () => {
+  const pro = { ...f.catalogEntry(null), id: 'test.pro', tier: 'pro', download: undefined, sha256: undefined };
+  const cat = S.parseCatalog({ catalogVersion: 1, skins: [pro] });
+  assert.strictEqual(cat.skins[0].tier, 'pro');
+  assert.strictEqual(cat.skins[0].download, null);
+});
+
+test('catalog: wrong or newer formats are errors', () => {
+  assert.strictEqual(code(() => S.parseCatalog('{nope')), 'catalog-invalid');
+  assert.strictEqual(code(() => S.parseCatalog({ skins: [] })), 'catalog-invalid');
+  assert.strictEqual(code(() => S.parseCatalog({ catalogVersion: 2, skins: [] })), 'catalog-newer');
+  assert.strictEqual(code(() => S.parseCatalog('x'.repeat(S.LIMITS.catalogBytes + 1))), 'too-large');
+});
+
+test('catalog: text is cleaned (control and bidi characters)', () => {
+  const e = { ...f.catalogEntry(null), name: { en: 'Ocean\u202e\u0007 Blue   ', ar: 'محيط' } };
+  const s = S.parseCatalog({ catalogVersion: 1, skins: [e] }).skins[0];
+  assert.strictEqual(s.name.en, 'Ocean Blue');
+});
+
+test('theme: a valid theme is normalised', () => {
+  const t = S.validateTheme(JSON.stringify(f.theme()));
+  assert.strictEqual(t.appearance.colors.taskbar, 'rgba(10, 20, 30, 0.6)');
+  assert.strictEqual(t.appearance.taskbar.height, 60);
+  assert.deepStrictEqual(S.themeFiles(t).sort(), ['icons/settings.png', 'icons/start.png', 'preview/preview.png', 'wallpapers/main.png']);
+});
+
+test('theme: only documented properties are accepted', () => {
+  assert.strictEqual(code(() => S.validateTheme(f.theme({ script: 'alert(1)' }))), 'theme-invalid');
+  assert.strictEqual(code(() => S.validateTheme(f.theme({ appearance: { css: 'body{}' } }))), 'theme-invalid');
+  assert.strictEqual(code(() => S.validateTheme(f.theme({ appearance: { colors: { background: '#fff' } } }))), 'theme-invalid');
+  assert.strictEqual(code(() => S.validateTheme(f.theme({ appearance: { taskbar: { style: 'glass' } } }))), 'theme-invalid');
+  assert.strictEqual(code(() => S.validateTheme(f.theme({ schemaVersion: 2 }))), 'theme-invalid');
+});
+
+test('theme: colors cannot carry CSS', () => {
+  for (const bad of ['red; background:url(https://x)', 'url(x)', 'expression(alert(1))', '#12345', 'rgb(300, 0, 0)', 'var(--x)', '#fff}body{']) {
+    assert.strictEqual(code(() => S.validateTheme(f.theme({ appearance: { colors: { accent: bad } } }))), 'theme-invalid', bad);
+  }
+  const ok = S.validateTheme(f.theme({ appearance: { colors: { accent: '#ABCDEF', text: 'rgba(1,2,3,0.5)' } } }));
+  assert.deepStrictEqual(ok.appearance.colors, { accent: '#abcdef', text: 'rgba(1, 2, 3, 0.5)' });
+});
+
+test('theme: numbers are clamped', () => {
+  const t = S.validateTheme(f.theme({ appearance: { radius: { window: 500 }, blur: -5, taskbar: { height: 10 } } }));
+  assert.deepStrictEqual([t.appearance.radius.window, t.appearance.blur, t.appearance.taskbar.height], [28, 0, 48]);
+});
+
+test('theme: file references stay inside their folder and are images', () => {
+  for (const p of ['../theme.json', 'wallpapers/../../x.png', '/etc/passwd', 'wallpapers\\x.png', 'icons/x.png', 'wallpapers/x.svg', 'wallpapers/x.js', 'wallpapers/']) {
+    assert.ok(['theme-invalid', 'type-not-allowed'].includes(code(() => S.validateTheme(f.theme({ wallpaper: { file: p } })))), p);
+  }
+  assert.strictEqual(code(() => S.validateTheme(f.theme({ appearance: { icons: { apps: { 'bad pkg!': 'icons/a.png' } } } }))), 'theme-invalid');
+});
+
+test('theme: wallpaper packs cannot change the appearance', () => {
+  const pack = f.theme({ type: 'wallpapers', wallpapers: [{ file: 'wallpapers/a.jpg', name: 'A' }] });
+  delete pack.wallpaper;
+  assert.strictEqual(code(() => S.validateTheme(pack)), 'theme-invalid');
+  delete pack.appearance;
+  assert.strictEqual(S.validateTheme(pack).wallpapers[0].file, 'wallpapers/a.jpg');
+  assert.strictEqual(code(() => S.validateTheme({ ...pack, wallpapers: [] })), 'theme-invalid');
+});
+
+test('package paths: what is allowed, skipped or refused', () => {
+  const action = (n) => {
+    try {
+      return S.classifyPackagePath(n).action;
+    } catch (e) {
+      return e.code;
+    }
+  };
+  assert.strictEqual(action('theme.json'), 'file');
+  assert.strictEqual(action('LICENSE.txt'), 'file');
+  assert.strictEqual(action('wallpapers/'), 'dir');
+  assert.strictEqual(action('wallpapers/night/a.jpg'), 'file');
+  assert.strictEqual(action('__MACOSX/x'), 'skip');
+  assert.strictEqual(action('icons/.DS_Store'), 'skip');
+  assert.strictEqual(action('../evil.png'), 'zip-unsafe');
+  assert.strictEqual(action('wallpapers/../../evil.png'), 'zip-unsafe');
+  assert.strictEqual(action('/abs.png'), 'zip-unsafe');
+  assert.strictEqual(action('C:/x.png'), 'zip-unsafe');
+  assert.strictEqual(action('wallpapers\\x.png'), 'zip-unsafe');
+  assert.strictEqual(action('wallpapers/con.png'), 'zip-unsafe');
+  assert.strictEqual(action('wallpapers/x.png.'), 'zip-unsafe');
+  for (const bad of ['wallpapers/run.exe', 'icons/x.dll', 'assets/a.js', 'assets/a.sh', 'preview/a.html', 'icons/a.svg', 'run.bat']) {
+    assert.strictEqual(action(bad), 'type-not-allowed', bad);
+  }
+  assert.strictEqual(action('wallpapers/a.gif'), 'type-not-allowed');
+  assert.strictEqual(action('scripts/a.png'), 'type-not-allowed');
+  assert.strictEqual(action('notes.txt'), 'type-not-allowed');
+});
+
+test('versions and image sniffing', () => {
+  assert.strictEqual(S.compareVersions('1.4.0', '1.3.9'), 1);
+  assert.strictEqual(S.compareVersions('1.4.0', '1.10.0'), -1);
+  assert.strictEqual(S.compareVersions('v2.0.0', '2.0.0'), 0);
+  assert.strictEqual(S.imageType(f.png()), 'image/png');
+  assert.strictEqual(S.imageType(Buffer.from('MZ\x90\x00 this is an exe file')), null);
+  assert.ok(S.typeMatchesExt('image/png', 'a/b.png'));
+  assert.ok(!S.typeMatchesExt('image/png', 'a/b.jpg'));
+});

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "tt.paper-calm",
+  "type": "skin",
+  "name": {
+    "en": "Paper Calm",
+    "ar": "ورق هادئ"
+  },
+  "version": "1.0.0",
+  "author": "Top Tutorials",
+  "description": {
+    "en": "Warm paper tones, soft shapes and a quiet serif font. Less noise, more focus.",
+    "ar": "ألوان ورق دافئة وأشكال ناعمة وخط هادئ. تشتيت أقل وتركيز أكثر."
+  },
+  "license": "CC0-1.0",
+  "minAppVersion": "1.4.0",
+  "appearance": {
+    "colors": {
+      "accent": "#3f7d5c",
+      "accent2": "#8fb39a",
+      "glassDark": "rgba(48, 44, 40, 0.58)",
+      "taskbarPanel": "rgba(48, 44, 40, 0.6)",
+      "windowBar": "rgba(52, 48, 44, 0.96)",
+      "windowBarText": "#f6f1ea",
+      "clockAccent": "#c46b4f"
+    },
+    "radius": {
+      "window": 12
+    },
+    "blur": 22,
+    "font": "serif",
+    "taskbar": {
+      "style": "transparent",
+      "layout": "center",
+      "height": 60
+    },
+    "icons": {
+      "shape": "rounded",
+      "start": "icons/start.png"
+    }
+  },
+  "wallpaper": {
+    "file": "wallpapers/paper.jpg",
+    "dark": false
+  },
+  "preview": "preview/preview.jpg"
+}

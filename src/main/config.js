@@ -4,7 +4,7 @@ const path = require('path');
 
 const DEFAULTS = {
   lang: '', // '' = follow system language
-  wallpaper: 'petals', // petals | aurora | dusk | ocean | custom
+  wallpaper: 'petals', // petals | aurora | dusk | ocean | custom | skin
   customWallpaper: '',
   uiScale: 1,
   startFullscreen: false,
@@ -34,6 +34,9 @@ const DEFAULTS = {
   widgets: { search: true, clock: true, media: true },
   gameHints: true,
   openMode: 'window', // window | native
+  skin: '', // active skin id ('' = TT Desk default look)
+  skinWallpaper: null, // { id, file, dark } when wallpaper === 'skin'
+  skinSources: [], // community catalogs added by the user: [{ url, addedAt }]
 };
 
 class JsonStore {

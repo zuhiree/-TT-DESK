@@ -23,7 +23,110 @@ export function createMock() {
     ['Notes', 'com.samsung.android.app.notes', true], ['Weather', 'com.sec.android.daemonapp', true],
   ].map(([name, pkg, system]) => ({ name, pkg, system, icon: null }));
 
+  // Skin store demo: reads the repository's skins/ folder (browser preview served from the repo root)
+  const SKIN_BASE = '../../skins';
+  let skinCatalog = null;
+  const skinInstalled = {};
+  let skinBackup = null;
+  const APPEARANCE = ['skin', 'wallpaper', 'customWallpaper', 'skinWallpaper'];
+  const look = () => Object.fromEntries(APPEARANCE.map((k) => [k, settings[k] ?? null]));
+  const skinFile = (id, f) => (f ? `${SKIN_BASE}/src/${id}/${f}` : null);
+  const loadCatalog = async () => {
+    if (!skinCatalog) {
+      const r = await fetch(`${SKIN_BASE}/catalog.json`).catch(() => null);
+      skinCatalog = r && r.ok ? await r.json() : { skins: [], externalSources: [] };
+    }
+    return skinCatalog;
+  };
+  const loadTheme = async (id) => (await fetch(`${SKIN_BASE}/src/${id}/theme.json`)).json();
+  const resolveTheme = (th) => {
+    const a = JSON.parse(JSON.stringify(th.appearance || {}));
+    if (a.icons && a.icons.start) a.icons.start = skinFile(th.id, a.icons.start);
+    if (a.icons && a.icons.apps) for (const k of Object.keys(a.icons.apps)) a.icons.apps[k] = skinFile(th.id, a.icons.apps[k]);
+    const w = (x) => ({ url: skinFile(th.id, x.file), file: x.file, dark: !!x.dark, name: x.name || {} });
+    return { id: th.id, type: th.type || 'skin', name: th.name, version: th.version, appearance: a, wallpaper: th.wallpaper ? w(th.wallpaper) : null, wallpapers: (th.wallpapers || []).map(w), preview: skinFile(th.id, th.preview) };
+  };
+  const activeSkin = async () => {
+    const out = { skin: null, wallpaper: null, errors: [] };
+    if (settings.skin && skinInstalled[settings.skin]) out.skin = resolveTheme(await loadTheme(settings.skin));
+    if (settings.wallpaper === 'skin' && settings.skinWallpaper) out.wallpaper = { url: skinFile(settings.skinWallpaper.id, settings.skinWallpaper.file), dark: !!settings.skinWallpaper.dark };
+    return out;
+  };
+  const skinState = async () => ({ settings, active: await activeSkin(), hasBackup: !!skinBackup });
+  const change = async (patch) => {
+    skinBackup = look();
+    settings = { ...settings, ...patch };
+    return skinState();
+  };
+
   const handlers = {
+    'skins:catalog': async () => {
+      const c = await loadCatalog();
+      return {
+        skins: c.skins.map((e) => ({
+          ...e,
+          type: e.type || 'skin',
+          tier: e.tier || 'free',
+          tags: e.tags || [],
+          author: typeof e.author === 'object' ? e.author : { name: e.author },
+          source: e.source || { name: 'TT Desk' },
+          previewUrl: `${SKIN_BASE}/previews/${e.id}.jpg`,
+          provider: { id: 'official', name: 'TT Desk', official: true },
+          compatible: true,
+          locked: e.tier === 'pro',
+          installed: skinInstalled[e.id] ? { version: skinInstalled[e.id].version } : null,
+          updateAvailable: false,
+        })),
+        external: c.externalSources || [],
+        sources: [{ id: 'official', name: c.name, url: 'https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/catalog.json', official: true, state: 'online', count: c.skins.length, rejected: [], updated: c.updated }],
+        entitlement: { provider: 'none', signedIn: false, plan: null, verified: false },
+      };
+    },
+    'skins:installed': () => ({ skins: Object.values(skinInstalled), hasBackup: !!skinBackup }),
+    'skins:install': async (id) => {
+      const e = (await loadCatalog()).skins.find((x) => x.id === id);
+      if (!e) throw new Error('[not-found] not in the catalog');
+      if (e.tier === 'pro') throw new Error('[locked] this is a Pro skin, which is not available yet');
+      for (let i = 0; i <= 10; i++) {
+        emit('skins:progress', { id, phase: 'download', received: (e.size || 1) * (i / 10), total: e.size || 1 });
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      emit('skins:progress', { id, phase: 'install' });
+      skinInstalled[id] = { id, type: e.type || 'skin', version: e.version, name: e.name, tier: e.tier || 'free', source: { name: 'TT Desk', official: true } };
+      return { record: skinInstalled[id], ...(await skinState()), reapply: false };
+    },
+    'skins:install-file': () => null,
+    'skins:apply': async (id) => {
+      const th = await loadTheme(id);
+      return change({ skin: id, ...(th.wallpaper ? { wallpaper: 'skin', skinWallpaper: { id, file: th.wallpaper.file, dark: !!th.wallpaper.dark } } : {}) });
+    },
+    'skins:apply-wallpaper': async (id, file) => {
+      const th = resolveTheme(await loadTheme(id));
+      const w = [th.wallpaper, ...th.wallpapers].find((x) => x && x.file === file);
+      return change({ wallpaper: 'skin', skinWallpaper: { id, file, dark: !!(w && w.dark) } });
+    },
+    'skins:default': () => change({ skin: '', ...(settings.wallpaper === 'skin' ? { wallpaper: 'petals', skinWallpaper: null } : {}) }),
+    'skins:restore': async () => {
+      if (!skinBackup) throw new Error('[no-backup] there is no previous look to restore');
+      const prev = skinBackup;
+      skinBackup = look();
+      settings = { ...settings, ...prev };
+      return skinState();
+    },
+    'skins:remove': async (id) => {
+      delete skinInstalled[id];
+      const patch = {};
+      if (settings.skin === id) patch.skin = '';
+      if (settings.skinWallpaper && settings.skinWallpaper.id === id) Object.assign(patch, { wallpaper: 'petals', skinWallpaper: null });
+      return Object.keys(patch).length ? change(patch) : skinState();
+    },
+    'skins:details': async (id) => resolveTheme(await loadTheme(id)),
+    'skins:active': () => activeSkin(),
+    'skins:sources': () => [],
+    'skins:add-source': () => {
+      throw new Error('[network] community catalogs cannot be added in demo mode');
+    },
+    'skins:remove-source': () => [],
     'tools:detect': () => ({ adb: '/demo/adb', adbVersion: '1.0.41', server: '/demo/scrcpy-server', serverStatus: 'ok', serverVersion: '5.0.1', scrcpy: null, scrcpyVersion: null, platform: 'demo' }),
     'tools:download': () => ({ errors: [] }),
     'tools:choose': () => handlers['tools:detect'](),

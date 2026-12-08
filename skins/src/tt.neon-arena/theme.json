@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "tt.neon-arena",
+  "type": "skin",
+  "name": {
+    "en": "Neon Arena",
+    "ar": "ساحة النيون"
+  },
+  "version": "1.0.0",
+  "author": "Top Tutorials",
+  "description": {
+    "en": "Hot pink neon, a retro sunset grid and round icons. Made for game nights.",
+    "ar": "نيون وردي وشبكة غروب كلاسيكية وأيقونات دائرية. لليالي الألعاب."
+  },
+  "license": "CC0-1.0",
+  "minAppVersion": "1.4.0",
+  "appearance": {
+    "colors": {
+      "accent": "#ff2e88",
+      "accent2": "#8a2cff",
+      "glassDark": "rgba(24, 6, 40, 0.62)",
+      "glassDarkBorder": "rgba(255, 46, 136, 0.3)",
+      "taskbar": "rgba(14, 4, 26, 0.88)",
+      "taskbarPanel": "rgba(255, 46, 136, 0.1)",
+      "windowBar": "rgba(24, 8, 40, 0.98)",
+      "windowBarText": "#ffd6ec",
+      "clockAccent": "#ff2e88"
+    },
+    "radius": {
+      "window": 10
+    },
+    "blur": 16,
+    "font": "system",
+    "taskbar": {
+      "style": "solid",
+      "layout": "center",
+      "height": 60
+    },
+    "icons": {
+      "shape": "circle",
+      "start": "icons/start.png",
+      "apps": {
+        "com.android.settings": "icons/settings.png",
+        "__mirror__": "icons/phone.png"
+      }
+    }
+  },
+  "wallpaper": {
+    "file": "wallpapers/synthwave.jpg",
+    "dark": true
+  },
+  "preview": "preview/preview.jpg"
+}

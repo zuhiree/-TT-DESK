@@ -9,6 +9,7 @@ import { initDrawer, toggleDrawer, isOpen as drawerOpen } from './ui/drawer.js';
 import { initConnect, showConnect, refreshTools } from './ui/connect.js';
 import { closeMenu, toast } from './ui/toast.js';
 import { t } from './i18n.js';
+import { applyTheme } from './theme.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -20,6 +21,9 @@ async function boot() {
   const sysLang = String(state.info.locale || navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
   setLang(params.get('lang') || state.settings.lang || sysLang);
   document.body.classList.toggle('mac', dd.platform === 'darwin');
+  // Active skin: a missing or damaged skin falls back to the default look (and says so)
+  state.skinActive = await dd.invoke('skins:active').catch(() => null);
+  if (state.skinActive) applyTheme(state.skinActive.skin);
 
   const app = document.getElementById('app');
   app.innerHTML = '<div id="desktop"></div><div class="taskbar"></div>';
@@ -51,11 +55,13 @@ async function boot() {
       if (what === 'drawer') toggleDrawer(true);
       else if (what === 'notifications') toggleNotifications(true);
       else if (what === 'settings') import('./ui/settings.js').then((m) => m.openSettings('general'));
+      else if (what.startsWith('skins')) await import('./ui/skinstore.js').then((m) => m.openSkinStore(what.split(':').slice(1).join(':') || 'discover'));
       else if (what === '__mirror__') await C.openMirror();
       else await C.openApp(what);
     }
   }
   installShortcuts(wm);
+  for (const e of (state.skinActive && state.skinActive.errors) || []) toast(t('skSkinError', e.id || ''), 'error', 8000);
   dd.on('app:update', ({ version, url }) => {
     toast(t('updateAvailable', version), 'ok', 20000, { label: t('downloadUpdate'), onClick: () => dd.invoke('shell:external', url) });
   });

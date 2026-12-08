@@ -33,7 +33,12 @@ TT Desk is free, with no ads. If it saves you time, you can [**buy me a coffee o
 - **Game controls**: tap spots (with turbo), WASD joystick, mouse aim with pointer lock, swipes and macros. Ready-made layouts for shooters, MOBA, racing and runner games (the right one is suggested for the game). Games open in landscape windows with a **Keyboard** button, and saved controls switch on automatically.
 - **Files**: drop files on a window to send them to the device's Download folder. APK files are installed.
 - **Wi-Fi**: switch a USB device to Wi-Fi with one click, or pair with a code (Android 11+).
+- **Skin Store**: change the whole look in one click: Windows-style, macOS-style, gaming, minimal and futuristic skins, plus wallpaper packs. Every skin is checked before it is installed, your previous look is saved before every change, and you can make and publish your own skins ([SKINS.md](SKINS.md)).
 - English and Arabic interface (RTL).
+
+## Skins
+
+Open the **Skin Store** from the app drawer (the *Skin Store* button next to the search field), from the desktop right-click menu, or in **Settings → General → Skins**. Pick a skin, press **Install**, then **Apply**. **Installed → Restore previous look** undoes the last change, and **TT Desk default** goes back to the original look. Skins only change colors, shapes, icons and wallpapers: they can't contain programs. To make your own skin or add one to the official catalog, see **[SKINS.md](SKINS.md)**.
 
 ## Requirements
 

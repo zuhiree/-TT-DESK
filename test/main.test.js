@@ -122,3 +122,21 @@ test('session through IPC with the fake device', async () => {
   dev.close();
   assert.deepStrictEqual(got[0], { width: 720, height: 1280, clientResized: false });
 });
+
+test('skin store over IPC: bundled catalog when offline, every preload channel has a handler', async () => {
+  const cat = await call('skins:catalog', true);
+  assert.strictEqual(cat.ok, true, cat.error);
+  assert.strictEqual(cat.value.sources[0].state, 'bundled'); // net.fetch is offline in this test
+  assert.ok(cat.value.skins.length >= 6);
+  assert.ok(cat.value.skins.every((s) => s.compatible === false)); // the stub app says it is 1.0.0
+  assert.deepStrictEqual((await call('skins:installed')).value.skins, []);
+  assert.strictEqual((await call('skins:active')).value.skin, null);
+  const r = await call('skins:install', 'tt.aurora-glass');
+  assert.strictEqual(r.ok, false);
+  assert.match(r.error, /^\[incompatible\]/);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'preload.js'), 'utf8');
+  const invoke = src.slice(src.indexOf('const INVOKE'), src.indexOf('const EVENTS'));
+  const channels = [...invoke.matchAll(/'([a-z-]+:[a-z-]+)'/g)].map((m) => m[1]);
+  assert.ok(channels.length > 40);
+  for (const ch of channels) assert.ok(handlers.has(ch), `no handler for ${ch}`);
+});

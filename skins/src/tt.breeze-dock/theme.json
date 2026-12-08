@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "tt.breeze-dock",
+  "type": "skin",
+  "name": {
+    "en": "Breeze Dock",
+    "ar": "نسيم الرصيف"
+  },
+  "version": "1.0.0",
+  "author": "Top Tutorials",
+  "description": {
+    "en": "A floating, centered dock, soft rounded windows and warm sunset dunes.",
+    "ar": "شريط عائم في الوسط ونوافذ ناعمة وكثبان الغروب الدافئة."
+  },
+  "license": "CC0-1.0",
+  "minAppVersion": "1.4.0",
+  "appearance": {
+    "colors": {
+      "accent": "#ff7a59",
+      "accent2": "#ffb36b",
+      "taskbar": "rgba(52, 30, 60, 0.42)",
+      "taskbarPanel": "rgba(255, 255, 255, 0)",
+      "windowBar": "rgba(44, 32, 52, 0.95)",
+      "windowBarText": "#fff1e8",
+      "clockAccent": "#ff7a59"
+    },
+    "radius": {
+      "window": 14
+    },
+    "blur": 34,
+    "font": "rounded",
+    "taskbar": {
+      "style": "floating",
+      "layout": "center",
+      "height": 68
+    },
+    "icons": {
+      "shape": "squircle",
+      "start": "icons/start.png"
+    }
+  },
+  "wallpaper": {
+    "file": "wallpapers/dunes.jpg",
+    "dark": false
+  },
+  "preview": "preview/preview.jpg"
+}

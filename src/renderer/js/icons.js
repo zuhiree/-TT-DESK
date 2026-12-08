@@ -55,7 +55,23 @@ const P = {
   heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   external: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.6-1.9l-.4-1.1c-.4-1.1.4-2 1.5-2h2.2c2.1 0 3.6-1.6 3.6-3.6C20.5 7 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11" r="1.2"/><circle cx="10" cy="7.4" r="1.2"/><circle cx="14.4" cy="7.4" r="1.2"/><circle cx="17" cy="10.6" r="1.2"/>',
+  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4 4 3 3-2 4 3"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  star: '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
+  file: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/>',
 };
+
+// Icons replaced by the active skin: pkg -> image address (set by theme.js)
+let OVERRIDES = {};
+export function setIconOverrides(map) {
+  OVERRIDES = map && typeof map === 'object' ? map : {};
+}
+function overrideHtml(pkg) {
+  const url = pkg && OVERRIDES[pkg];
+  return url ? `<img class="app-img skin-icon" src="${escapeAttr(url)}" alt="" draggable="false">` : null;
+}
 
 export function icon(name, size = 20, extra = '') {
   return `<svg class="ico ${extra}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -113,6 +129,8 @@ function hashColor(s) {
 }
 
 export function fallbackIcon(pkg, name = '') {
+  const o = overrideHtml(pkg);
+  if (o) return o;
   if (pkg === '__mirror__') return iconTile('mirror', '#0f9bd7', '#5b6cff');
   const key = (pkg + ' ' + name).toLowerCase();
   for (const [re, glyph, c1, c2] of RULES) if (re.test(key)) return iconTile(glyph, c1, c2);
@@ -126,6 +144,8 @@ function iconTile(glyph, c1, c2) {
 }
 
 export function appIconHtml(app) {
+  const o = app ? overrideHtml(app.pkg) : null;
+  if (o) return o;
   if (app && app.icon) return `<img class="app-img" src="${escapeAttr(app.icon)}" alt="" draggable="false">`;
   return fallbackIcon(app ? app.pkg : '', app ? app.name : '');
 }

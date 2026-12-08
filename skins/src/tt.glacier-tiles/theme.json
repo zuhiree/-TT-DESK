@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "tt.glacier-tiles",
+  "type": "skin",
+  "name": {
+    "en": "Glacier Tiles",
+    "ar": "بلاطات الجليد"
+  },
+  "version": "1.0.0",
+  "author": "Top Tutorials",
+  "description": {
+    "en": "A solid taskbar on the left and crisp corners: feels right at home on a PC.",
+    "ar": "شريط مهام ثابت على اليسار وزوايا حادة: إحساس الكمبيوتر المألوف."
+  },
+  "license": "CC0-1.0",
+  "minAppVersion": "1.4.0",
+  "appearance": {
+    "colors": {
+      "accent": "#2f7cf6",
+      "accent2": "#5cc8ff",
+      "taskbar": "rgba(12, 22, 40, 0.86)",
+      "windowBar": "rgba(22, 34, 56, 0.98)",
+      "windowBarText": "#e8f0ff",
+      "clockAccent": "#5cc8ff"
+    },
+    "radius": {
+      "window": 6
+    },
+    "blur": 18,
+    "font": "system",
+    "taskbar": {
+      "style": "solid",
+      "layout": "start",
+      "height": 56
+    },
+    "icons": {
+      "shape": "rounded",
+      "start": "icons/start.png"
+    }
+  },
+  "wallpaper": {
+    "file": "wallpapers/glacier.jpg",
+    "dark": true
+  },
+  "preview": "preview/preview.jpg"
+}

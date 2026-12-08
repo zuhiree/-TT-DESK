@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "tt.horizons-wallpapers",
+  "type": "wallpapers",
+  "name": {
+    "en": "Horizons",
+    "ar": "آفاق"
+  },
+  "version": "1.0.0",
+  "author": "Top Tutorials",
+  "description": {
+    "en": "Five calm landscapes for every time of day. Wallpapers only: your skin stays the same.",
+    "ar": "خمسة مناظر هادئة لكل وقت من اليوم. خلفيات فقط: يبقى السكن كما هو."
+  },
+  "license": "CC0-1.0",
+  "minAppVersion": "1.4.0",
+  "wallpapers": [
+    {
+      "file": "wallpapers/horizon-dawn.jpg",
+      "dark": false,
+      "name": {
+        "en": "Dawn",
+        "ar": "فجر"
+      }
+    },
+    {
+      "file": "wallpapers/horizon-noon.jpg",
+      "dark": false,
+      "name": {
+        "en": "Noon",
+        "ar": "ظهيرة"
+      }
+    },
+    {
+      "file": "wallpapers/horizon-dusk.jpg",
+      "dark": true,
+      "name": {
+        "en": "Dusk",
+        "ar": "غسق"
+      }
+    },
+    {
+      "file": "wallpapers/horizon-night.jpg",
+      "dark": true,
+      "name": {
+        "en": "Night",
+        "ar": "ليل"
+      }
+    },
+    {
+      "file": "wallpapers/horizon-mist.jpg",
+      "dark": false,
+      "name": {
+        "en": "Mist",
+        "ar": "ضباب"
+      }
+    }
+  ],
+  "preview": "preview/preview.jpg"
+}

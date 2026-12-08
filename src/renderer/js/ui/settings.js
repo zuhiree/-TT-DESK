@@ -72,6 +72,7 @@ function showTab(tab) {
     html += `<div class="set-field"><span>${t('wallpaper')}</span><div class="wall-swatches">${['petals', 'aurora', 'dusk', 'ocean']
       .map((w) => `<button class="swatch sw-${w}${state.settings.wallpaper === w ? ' active' : ''}" data-wall="${w}"></button>`).join('')}
       <button class="btn btn-small" data-wall="custom">${t('customImage')}</button></div></div>`;
+    html += `<div class="set-field"><span>${t('skinsSetting')}</span><div class="set-skins"><button class="btn btn-small btn-primary b-skins">${icon('palette', 15)}<span>${t('openSkinStore')}</span></button><button class="btn btn-small b-skins-installed">${t('skInstalled')}</button></div></div>`;
     html += `<div class="set-field"><span>${t('widgets')}</span>${check('widgets', t('wSearch'), 'search')}${check('widgets', t('wClock'), 'clock')}${check('widgets', t('wMedia'), 'media')}</div>`;
     html += check('startFullscreen', t('startFullscreen'));
   } else if (tab === 'windowsTab') {
@@ -108,6 +109,10 @@ function showTab(tab) {
       <p class="small muted">${t('licenses')}</p></div>`;
   }
   body.innerHTML = html;
+  if (tab === 'general') {
+    body.querySelector('.b-skins').onclick = () => import('./skinstore.js').then((m) => m.openSkinStore());
+    body.querySelector('.b-skins-installed').onclick = () => import('./skinstore.js').then((m) => m.openSkinStore('installed'));
+  }
   if (tab === 'about') body.querySelector('.b-support').onclick = () => import('./support.js').then((m) => m.openSupport());
   if (tab === 'componentsTab') {
     renderComponents(body.querySelector('.components'));

@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "id": "tt.aurora-glass",
+  "type": "skin",
+  "name": {
+    "en": "Aurora Glass",
+    "ar": "زجاج الشفق"
+  },
+  "version": "1.0.0",
+  "author": "Top Tutorials",
+  "description": {
+    "en": "Frosted glass panels floating over a northern-lights sky.",
+    "ar": "لوحات زجاجية فوق سماء الشفق القطبي."
+  },
+  "license": "CC0-1.0",
+  "minAppVersion": "1.4.0",
+  "appearance": {
+    "colors": {
+      "accent": "#2bd4bd",
+      "accent2": "#7b6cff",
+      "glassDark": "rgba(10, 18, 34, 0.55)",
+      "glassDarkBorder": "rgba(120, 220, 255, 0.18)",
+      "taskbar": "rgba(8, 14, 28, 0.5)",
+      "taskbarPanel": "rgba(255, 255, 255, 0.06)",
+      "windowBar": "rgba(12, 20, 38, 0.96)",
+      "windowBarText": "#d8f6ff",
+      "clockAccent": "#2bd4bd"
+    },
+    "radius": {
+      "window": 16
+    },
+    "blur": 30,
+    "font": "system",
+    "taskbar": {
+      "style": "floating",
+      "layout": "center",
+      "height": 66
+    },
+    "icons": {
+      "shape": "squircle",
+      "start": "icons/start.png",
+      "apps": {
+        "com.android.settings": "icons/settings.png",
+        "__mirror__": "icons/phone.png"
+      }
+    }
+  },
+  "wallpaper": {
+    "file": "wallpapers/aurora-night.jpg",
+    "dark": true
+  },
+  "wallpapers": [
+    {
+      "file": "wallpapers/aurora-night.jpg",
+      "dark": true,
+      "name": {
+        "en": "Night",
+        "ar": "ليل"
+      }
+    },
+    {
+      "file": "wallpapers/aurora-dawn.jpg",
+      "dark": true,
+      "name": {
+        "en": "Dawn",
+        "ar": "فجر"
+      }
+    }
+  ],
+  "preview": "preview/preview.jpg"
+}
