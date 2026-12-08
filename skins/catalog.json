@@ -27,8 +27,8 @@
         "blur"
       ],
       "featured": true,
-      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.aurora-glass.jpg",
-      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.aurora-glass-1.0.0.ttskin",
+      "preview": "previews/tt.aurora-glass.jpg",
+      "download": "packages/tt.aurora-glass-1.0.0.ttskin",
       "sha256": "67cb5f3170180d1240fed109c7ebfa9fcdcf34da1efdc024dedc815fa7049798",
       "size": 351306,
       "license": {
@@ -66,8 +66,8 @@
         "warm"
       ],
       "featured": true,
-      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.breeze-dock.jpg",
-      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.breeze-dock-1.0.0.ttskin",
+      "preview": "previews/tt.breeze-dock.jpg",
+      "download": "packages/tt.breeze-dock-1.0.0.ttskin",
       "sha256": "0edb5adb33244b6f5eb0630adb7bfce43227de943507deaa8a98e4367e41cbe5",
       "size": 226143,
       "license": {
@@ -104,8 +104,8 @@
         "classic"
       ],
       "featured": true,
-      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.glacier-tiles.jpg",
-      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.glacier-tiles-1.0.0.ttskin",
+      "preview": "previews/tt.glacier-tiles.jpg",
+      "download": "packages/tt.glacier-tiles-1.0.0.ttskin",
       "sha256": "c497566af7100ff3ae35537fa4cf400f04bb32786dc673d8c83bb23e9ddbd8fd",
       "size": 151571,
       "license": {
@@ -143,8 +143,8 @@
         "games"
       ],
       "featured": true,
-      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.neon-arena.jpg",
-      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.neon-arena-1.0.0.ttskin",
+      "preview": "previews/tt.neon-arena.jpg",
+      "download": "packages/tt.neon-arena-1.0.0.ttskin",
       "sha256": "f10009a3744ca8fae99cbadc8e0e2b39525963f01eb49ec4ec2b147877848c08",
       "size": 442784,
       "license": {
@@ -181,8 +181,8 @@
         "serif"
       ],
       "featured": false,
-      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.paper-calm.jpg",
-      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.paper-calm-1.0.0.ttskin",
+      "preview": "previews/tt.paper-calm.jpg",
+      "download": "packages/tt.paper-calm-1.0.0.ttskin",
       "sha256": "f81150a2b255673dbde8a2aa3f895b7dd9efc662201e5a1673f82467d133f8ed",
       "size": 240550,
       "license": {
@@ -219,7 +219,7 @@
         "premium"
       ],
       "featured": false,
-      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.midnight-gold.jpg",
+      "preview": "previews/tt.midnight-gold.jpg",
       "license": {
         "name": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -254,8 +254,8 @@
         "gradient"
       ],
       "featured": false,
-      "preview": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/previews/tt.horizons-wallpapers.jpg",
-      "download": "https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/packages/tt.horizons-wallpapers-1.0.0.ttskin",
+      "preview": "previews/tt.horizons-wallpapers.jpg",
+      "download": "packages/tt.horizons-wallpapers-1.0.0.ttskin",
       "sha256": "8605900db61f3e736e6cd535b7354603f7b54dc8207c0d9e9f7b9ce2f4cdca3c",
       "size": 685482,
       "license": {

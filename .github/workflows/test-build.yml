@@ -1,0 +1,68 @@
+name: Test build (no release)
+
+# Builds the Mac and Windows installers from a feature branch so they can be tried before a release.
+# Nothing is published: the installers stay attached to this run as artifacts for 14 days
+# (Actions tab → this run → Artifacts). The release workflow (build.yml) is not touched.
+#
+# In these builds the Skin Store reads the catalog, previews and packages from the exact commit
+# that was built, so skins on the branch can be installed from the store before they reach main.
+on:
+  push:
+    branches: ['feature/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: mac
+            build: node scripts/fetch-tools.mjs --platform=darwin && npx electron-builder --mac --x64 --arm64 --publish never
+          - os: windows-latest
+            target: win
+            build: node scripts/fetch-tools.mjs --platform=win32 && npx electron-builder --win nsis --x64 --publish never
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Point the Skin Store at this commit
+        shell: bash
+        run: |
+          URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/skins/catalog.json"
+          npm pkg set "ttdesk.skinCatalog=$URL"
+          node -p "require('./package.json').ttdesk.skinCatalog"
+      - name: Build the installers (not published)
+        shell: bash
+        run: ${{ matrix.build }}
+        env:
+          EP_GH_IGNORE_TIME: 'true'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Mark the files as a test build
+        shell: bash
+        run: |
+          cd dist
+          for f in TT-Desk-*.dmg TT-Desk-*.exe; do
+            [ -e "$f" ] && mv "$f" "TT-Desk-TEST-${GITHUB_SHA::7}-${f#TT-Desk-}"
+          done
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TT-Desk-test-${{ matrix.target }}
+          path: |
+            dist/TT-Desk-TEST-*.dmg
+            dist/TT-Desk-TEST-*.exe
+          if-no-files-found: error
+          retention-days: 14

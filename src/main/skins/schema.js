@@ -107,6 +107,23 @@ function httpsUrl(v, what, code = 'not-https') {
   return u.href;
 }
 
+// A catalog may give a package or preview as a path relative to the catalog itself
+// ("packages/x.ttskin"), so the same catalog works from main, a branch, a commit or a fork.
+// Relative paths must stay inside the catalog's folder: no leading "/", no "." or ".." segments,
+// no query, fragment or escapes. Anything with a scheme is checked as a full address.
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+const REL_PATH_RE = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]*(\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*$/;
+function catalogUrl(v, what, baseUrl) {
+  if (typeof v === 'string' && !SCHEME_RE.test(v)) {
+    if (!baseUrl) fail('catalog-invalid', `${what} is a relative path but the catalog has no address`);
+    if (v.length > 512 || !REL_PATH_RE.test(v) || v.split('/').some((seg) => /^\.+$/.test(seg))) {
+      fail('catalog-invalid', `${what} must be a plain path inside the catalog folder`);
+    }
+    return httpsUrl(new URL(v, httpsUrl(baseUrl, 'catalog address')).href, what);
+  }
+  return httpsUrl(v, what);
+}
+
 function compareVersions(a, b) {
   const pa = String(a || '0').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
   const pb = String(b || '0').replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -138,7 +155,7 @@ function parseCatalogEntry(e, defaults = {}) {
   let download = null;
   let sha256 = null;
   if (e.download !== undefined && e.download !== null) {
-    download = httpsUrl(e.download, 'download');
+    download = catalogUrl(e.download, 'download', defaults.baseUrl);
     if (typeof e.sha256 !== 'string' || !SHA_RE.test(e.sha256.toLowerCase())) fail('catalog-invalid', 'missing or invalid sha256');
     sha256 = e.sha256.toLowerCase();
   } else if (tier === 'free') fail('catalog-invalid', 'free skin without a download');
@@ -163,7 +180,7 @@ function parseCatalogEntry(e, defaults = {}) {
     category: e.category,
     tags,
     featured: e.featured === true,
-    preview: httpsUrl(e.preview, 'preview'),
+    preview: catalogUrl(e.preview, 'preview', defaults.baseUrl),
     download,
     sha256,
     size,
@@ -201,7 +218,9 @@ function parseExternalSource(s) {
 
 // Parses a catalog. Invalid entries are skipped (and reported in `rejected`) so one bad skin never
 // hides the others; a catalog that is not a TT Desk catalog at all is an error.
-function parseCatalog(json, { sourceName = '', sourceUrl = null } = {}) {
+// `baseUrl` is the address the catalog was read from: relative package and preview paths resolve
+// against it (a copy read from disk passes the address it was originally downloaded from).
+function parseCatalog(json, { sourceName = '', sourceUrl = null, baseUrl = null } = {}) {
   let data = json;
   if (typeof json === 'string' || Buffer.isBuffer(json)) {
     if (json.length > LIMITS.catalogBytes) fail('too-large', 'catalog is too large');
@@ -216,7 +235,7 @@ function parseCatalog(json, { sourceName = '', sourceUrl = null } = {}) {
   if (data.catalogVersion < 1) fail('catalog-invalid', 'unknown catalog version');
   if (!Array.isArray(data.skins)) fail('catalog-invalid', 'catalog has no skins list');
   const name = cleanText(data.name, 60) || sourceName;
-  const defaults = { sourceName: name, sourceUrl };
+  const defaults = { sourceName: name, sourceUrl, baseUrl };
   const skins = [];
   const rejected = [];
   const seen = new Set();

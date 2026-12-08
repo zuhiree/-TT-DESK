@@ -69,7 +69,8 @@ class GitHubCatalogProvider extends SkinSourceProvider {
   }
 
   parse(buf) {
-    const cat = parseCatalog(buf, { sourceName: this.name, sourceUrl: null });
+    // The cached and bundled copies are copies of this same address, so they resolve the same way
+    const cat = parseCatalog(buf, { sourceName: this.name, sourceUrl: null, baseUrl: this.url });
     // Every address in the catalog must also be on GitHub
     const skins = [];
     for (const s of cat.skins) {

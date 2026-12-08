@@ -59,6 +59,25 @@ test('catalog: wrong or newer formats are errors', () => {
   assert.strictEqual(code(() => S.parseCatalog('x'.repeat(S.LIMITS.catalogBytes + 1))), 'too-large');
 });
 
+test('catalog: relative paths resolve against the catalog address and stay inside its folder', () => {
+  const base = 'https://raw.githubusercontent.com/tt/skins/0123abcd/skins/catalog.json';
+  const e = f.catalogEntry(null, { preview: 'previews/ocean.jpg', download: 'packages/ocean-1.0.0.ttskin' });
+  const s = S.parseCatalog({ catalogVersion: 1, skins: [e] }, { baseUrl: base }).skins[0];
+  assert.strictEqual(s.preview, 'https://raw.githubusercontent.com/tt/skins/0123abcd/skins/previews/ocean.jpg');
+  assert.strictEqual(s.download, 'https://raw.githubusercontent.com/tt/skins/0123abcd/skins/packages/ocean-1.0.0.ttskin');
+  // full addresses still work next to relative ones
+  const full = f.catalogEntry(null, { id: 'test.full' });
+  assert.strictEqual(S.parseCatalog({ catalogVersion: 1, skins: [full] }, { baseUrl: base }).skins[0].preview, 'https://cdn.example.com/ocean.png');
+  // without the catalog address a relative path cannot be used
+  assert.strictEqual(S.parseCatalog({ catalogVersion: 1, skins: [e] }).rejected.length, 1);
+  const bad = ['../other/x.ttskin', 'packages/../../x.ttskin', './x.ttskin', '/tt/other/x.ttskin', '//evil.example.com/x.ttskin', 'packages//x.ttskin',
+    'packages/x.ttskin?raw=1', 'packages/x.ttskin#a', 'packages/%2e%2e/x.ttskin', 'packages\\x.ttskin', 'packages/ x.ttskin', 'http://raw.githubusercontent.com/x.ttskin'];
+  for (const d of bad) {
+    const r = S.parseCatalog({ catalogVersion: 1, skins: [{ ...e, download: d }] }, { baseUrl: base });
+    assert.strictEqual(r.skins.length, 0, `accepted ${d}`);
+  }
+});
+
 test('catalog: text is cleaned (control and bidi characters)', () => {
   const e = { ...f.catalogEntry(null), name: { en: 'Ocean\u202e\u0007 Blue   ', ar: 'محيط' } };
   const s = S.parseCatalog({ catalogVersion: 1, skins: [e] }).skins[0];

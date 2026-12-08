@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Packages every skin folder in skins/src/<id>/ into skins/packages/<id>-<version>.ttskin, copies its
-// preview to skins/previews/<id>.<ext>, and writes the download/preview addresses, SHA-256 and size
-// into skins/catalog.json. Each package is unpacked and checked with exactly the same code the app
+// preview to skins/previews/<id>.<ext>, and writes the download/preview paths (relative to the
+// catalog, so it works from main, a branch, a commit or a fork), SHA-256 and size into skins/catalog.json. Each package is unpacked and checked with exactly the same code the app
 // uses before anything is written, so a skin that passes here installs in TT Desk.
 //
 //   npm run skins:build            build packages and update the catalog
 //   npm run skins:check            verify only (CI): packages match the catalog, nothing is written
-//   --base-url=https://…/skins     where skins/ is published (default: from package.json)
+//   --base-url=https://…/skins     where skins/ is published, used for the final check (default: package.json)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -91,12 +91,13 @@ for (const entry of catalog.skins) {
         if (entry.size !== buf.length) throw new Error('size in catalog.json is out of date');
         const onDisk = path.join(SKINS, 'packages', name);
         if (!fs.existsSync(onDisk) || sha256(fs.readFileSync(onDisk)) !== digest) throw new Error(`skins/packages/${name} is missing or out of date`);
+        if (entry.download !== `packages/${name}` || entry.preview !== `previews/${previewName}`) throw new Error('download/preview paths in catalog.json are out of date (run npm run skins:build)');
       } else {
         fs.mkdirSync(path.join(SKINS, 'packages'), { recursive: true });
         fs.mkdirSync(path.join(SKINS, 'previews'), { recursive: true });
         fs.writeFileSync(path.join(SKINS, 'packages', name), buf);
         fs.copyFileSync(path.join(src, ...theme.preview.split('/')), path.join(SKINS, 'previews', previewName));
-        Object.assign(entry, { download: `${BASE}/packages/${name}`, sha256: digest, size: buf.length, preview: `${BASE}/previews/${previewName}` });
+        Object.assign(entry, { download: `packages/${name}`, sha256: digest, size: buf.length, preview: `previews/${previewName}` });
       }
       console.log(`${CHECK ? 'ok   ' : 'built'} ${name}  ${(buf.length / 1024).toFixed(0)} KB  ${digest.slice(0, 12)}…`);
     } else if (entry.tier === 'pro') {
@@ -104,7 +105,8 @@ for (const entry of catalog.skins) {
       if (entry.download) throw new Error('a Pro skin must not have a public download');
       const preview = fs.readdirSync(path.join(SKINS, 'previews')).find((f) => f.startsWith(`${entry.id}.`));
       if (!preview) throw new Error(`skins/previews/${entry.id}.jpg is missing`);
-      if (!CHECK) entry.preview = `${BASE}/previews/${preview}`;
+      if (!CHECK) entry.preview = `previews/${preview}`;
+      else if (entry.preview !== `previews/${preview}`) throw new Error('preview path in catalog.json is out of date (run npm run skins:build)');
       console.log(`${CHECK ? 'ok   ' : 'listed'} ${entry.id} (Pro, preview only)`);
     } else {
       throw new Error(`skins/src/${entry.id}/theme.json not found`);
@@ -114,7 +116,7 @@ for (const entry of catalog.skins) {
   }
 }
 
-const parsed = schema.parseCatalog(JSON.stringify(catalog));
+const parsed = schema.parseCatalog(JSON.stringify(catalog), { baseUrl: `${BASE}/catalog.json` });
 for (const r of parsed.rejected) problems.push(`${r.id}: ${r.reason}`);
 if (problems.length) {
   console.error('\nProblems:\n  ' + problems.join('\n  '));

@@ -221,6 +221,37 @@ test('offline: last good copy, then the copy bundled with the app', async () => 
   assert.deepStrictEqual(n.skins, []);
 });
 
+test('relative paths: a catalog read from a commit installs from that commit, online or bundled', async () => {
+  const AT = 'https://raw.githubusercontent.com/tt/skins/9f8e7d6c';
+  const pkg = f.makePackage();
+  const entry = f.catalogEntry(pkg, { preview: 'previews/ocean.png', download: 'packages/ocean-1.0.0.ttskin' });
+  const bundledDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sk-rel-'));
+  fs.writeFileSync(path.join(bundledDir, 'catalog.json'), JSON.stringify({ catalogVersion: 1, skins: [entry] }));
+  const routes = { [`${AT}/catalog.json`]: JSON.stringify({ catalogVersion: 1, skins: [entry] }), [`${AT}/packages/ocean-1.0.0.ttskin`]: pkg, [`${AT}/previews/ocean.png`]: f.png(8, 5) };
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'sk-ud-'));
+  const log = [];
+  let st = { skin: '', wallpaper: 'petals' };
+  const store = createSkinStore({
+    userData, appVersion: '1.4.0', fetcher: f.fakeFetch(routes, log),
+    settings: { get: () => st, set: (p) => (st = { ...st, ...p }) },
+    officialCatalogUrl: `${AT}/catalog.json`, bundledCatalogFile: path.join(bundledDir, 'catalog.json'),
+  });
+  await store.init();
+  const cat = await store.catalog(true);
+  assert.strictEqual(cat.sources[0].state, 'online');
+  assert.ok(await store.preview(new URL(cat.skins[0].previewUrl).pathname.slice(1)), 'preview from the commit');
+  await store.install('test.ocean');
+  assert.ok(log.includes(`${AT}/packages/ocean-1.0.0.ttskin`), 'package downloaded from the same commit');
+  await store.remove('test.ocean');
+  // offline: the bundled copy resolves against the same address
+  delete routes[`${AT}/catalog.json`];
+  fs.rmSync(path.join(userData, 'skins', 'cache', 'catalog-official.json'));
+  const b = await store.catalog(true);
+  assert.strictEqual(b.sources[0].state, 'bundled');
+  await store.install('test.ocean');
+  assert.strictEqual(log.filter((u) => u === `${AT}/packages/ocean-1.0.0.ttskin`).length, 2);
+});
+
 test('only GitHub-hosted catalogs and files are used', async () => {
   const s = setup();
   const offsite = { ...s.entry1, id: 'test.offsite', download: 'https://evil.example.com/x.ttskin' };
