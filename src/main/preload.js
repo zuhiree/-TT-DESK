@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const INVOKE = new Set([
   'tools:detect', 'tools:download', 'tools:choose',
-  'devices:list', 'device:info', 'device:foreground', 'device:battery', 'device:notifications', 'device:media', 'device:key',
+  'devices:list', 'device:info', 'device:foreground', 'device:battery', 'device:power', 'device:set-power', 'device:notifications', 'device:media', 'device:key',
   'device:tcpip', 'device:connect', 'device:pair', 'device:disconnect', 'device:open-url',
   'apps:list', 'apps:force-stop', 'apps:uninstall', 'apps:launch-main', 'apps:set-icon',
   'files:push', 'session:start', 'session:stop', 'native:open',

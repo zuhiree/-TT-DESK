@@ -19,6 +19,7 @@ export function appContextMenu(x, y, app) {
   const d = state.device || {};
   const inTaskbar = (state.settings.pinnedTaskbar || []).includes(app.pkg);
   const onDesktop = (state.settings.pinnedDesktop || []).includes(app.pkg);
+  const inList = (state.settings.drawerPinned || []).includes(app.pkg);
   contextMenu(x, y, [
     d.canWindows ? { label: t('openWindow'), icon: icon('screen', 16), action: () => openApp(app.pkg, 'window') } : null,
     d.canWindows ? { label: t('restartWindow'), icon: icon('refresh', 16), action: () => openApp(app.pkg, 'restart') } : null,
@@ -27,6 +28,7 @@ export function appContextMenu(x, y, app) {
     { separator: true },
     { label: inTaskbar ? t('unpinTaskbar') : t('pinTaskbar'), icon: icon('pin', 16), action: () => togglePin('pinnedTaskbar', app.pkg) },
     { label: onDesktop ? t('removeDesktop') : t('addDesktop'), icon: icon('monitor', 16), action: () => togglePin('pinnedDesktop', app.pkg) },
+    { label: inList ? t('unpinList') : t('pinList'), icon: icon('star', 16), action: () => togglePin('drawerPinned', app.pkg) },
     {
       label: t('setIcon'),
       icon: icon('pencil', 16),

@@ -6,7 +6,7 @@
     "en": "Breeze Dock",
     "ar": "نسيم الرصيف"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Top Tutorials",
   "description": {
     "en": "A floating, centered dock, soft rounded windows and warm sunset dunes.",
@@ -31,12 +31,46 @@
     "font": "rounded",
     "taskbar": {
       "style": "floating",
-      "layout": "center",
-      "height": 68
+      "layout": "dock",
+      "height": 68,
+      "position": "bottom"
     },
     "icons": {
       "shape": "squircle",
-      "start": "icons/start.png"
+      "style": "plate",
+      "start": "icons/start.png",
+      "roles": {
+        "phone": "icons/role-phone.png",
+        "contacts": "icons/role-contacts.png",
+        "messages": "icons/role-messages.png",
+        "camera": "icons/role-camera.png",
+        "gallery": "icons/role-gallery.png",
+        "settings": "icons/role-settings.png",
+        "files": "icons/role-files.png",
+        "browser": "icons/role-browser.png",
+        "store": "icons/role-store.png",
+        "music": "icons/role-music.png",
+        "video": "icons/role-video.png",
+        "clock": "icons/role-clock.png",
+        "calculator": "icons/role-calculator.png",
+        "calendar": "icons/role-calendar.png",
+        "mail": "icons/role-mail.png",
+        "maps": "icons/role-maps.png",
+        "notes": "icons/role-notes.png",
+        "weather": "icons/role-weather.png",
+        "downloads": "icons/role-downloads.png",
+        "security": "icons/role-security.png"
+      }
+    },
+    "launcher": {
+      "style": "fullscreen"
+    },
+    "windows": {
+      "buttons": "mac",
+      "title": "center"
+    },
+    "widgets": {
+      "clock": "analog"
     }
   },
   "wallpaper": {

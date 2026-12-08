@@ -61,15 +61,64 @@ const P = {
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   star: '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
   file: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/>',
+  leaf: '<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15z"/><path d="M5 19c3-4 6-7 10-9"/>',
+  balance: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="M5 8l-2.5 6a2.5 2.5 0 0 0 5 0zM19 8l-2.5 6a2.5 2.5 0 0 0 5 0z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.6 6.7A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.3-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  taskbar: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 16h18M7 18h2M11 18h2"/>',
+  move: '<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
+  resize: '<path d="M20 14v6h-6M20 20l-7-7M4 10V4h6M4 4l7 7"/>',
 };
 
-// Icons replaced by the active skin: pkg -> image address (set by theme.js)
+// Drawn icons from the active skin (set by theme.js): one app by package name, or every app that
+// fills a role. A role covers the system apps of the common phone brands (Google, Xiaomi, Samsung,
+// OPPO/OnePlus, Huawei), so one "camera" drawing replaces the camera app on any phone.
+export const ICON_ROLES = [
+  'phone', 'contacts', 'messages', 'camera', 'gallery', 'settings', 'files', 'browser', 'store', 'music',
+  'video', 'clock', 'calculator', 'calendar', 'mail', 'maps', 'notes', 'weather', 'downloads', 'security',
+];
+const ROLE_PKGS = {
+  phone: ['com.android.dialer', 'com.google.android.dialer', 'com.samsung.android.dialer', 'com.oneplus.dialer', 'com.huawei.contacts'],
+  contacts: ['com.android.contacts', 'com.google.android.contacts', 'com.samsung.android.app.contacts', 'com.oneplus.contacts'],
+  messages: ['com.google.android.apps.messaging', 'com.android.mms', 'com.samsung.android.messaging', 'com.android.messaging', 'com.oneplus.mms', 'com.huawei.message'],
+  camera: ['com.android.camera', 'com.android.camera2', 'com.google.android.GoogleCamera', 'com.sec.android.app.camera', 'com.oplus.camera', 'com.oneplus.camera', 'com.huawei.camera'],
+  gallery: ['com.miui.gallery', 'com.google.android.apps.photos', 'com.sec.android.gallery3d', 'com.android.gallery3d', 'com.coloros.gallery3d', 'com.oneplus.gallery', 'com.huawei.photos'],
+  settings: ['com.android.settings', 'com.android.tv.settings'],
+  files: ['com.mi.android.globalFileexplorer', 'com.android.fileexplorer', 'com.google.android.apps.nbu.files', 'com.google.android.documentsui', 'com.android.documentsui', 'com.sec.android.app.myfiles', 'com.coloros.filemanager', 'com.huawei.filemanager'],
+  browser: ['com.android.chrome', 'com.mi.globalbrowser', 'com.android.browser', 'com.sec.android.app.sbrowser', 'org.mozilla.firefox', 'com.opera.browser', 'com.brave.browser', 'com.microsoft.emmx', 'com.heytap.browser', 'com.huawei.browser'],
+  store: ['com.android.vending', 'com.xiaomi.mipicks', 'com.xiaomi.market', 'com.sec.android.app.samsungapps', 'com.heytap.market', 'com.huawei.appmarket'],
+  music: ['com.miui.player', 'com.android.music', 'com.sec.android.app.music', 'com.google.android.music', 'com.heytap.music', 'com.huawei.music'],
+  video: ['com.miui.videoplayer', 'com.samsung.android.video', 'com.coloros.video', 'com.huawei.himovie'],
+  clock: ['com.android.deskclock', 'com.google.android.deskclock', 'com.sec.android.app.clockpackage', 'com.coloros.alarmclock', 'com.huawei.deskclock'],
+  calculator: ['com.miui.calculator', 'com.google.android.calculator', 'com.android.calculator2', 'com.sec.android.app.popupcalculator', 'com.coloros.calculator', 'com.oneplus.calculator'],
+  calendar: ['com.google.android.calendar', 'com.android.calendar', 'com.xiaomi.calendar', 'com.samsung.android.calendar', 'com.coloros.calendar', 'com.huawei.calendar'],
+  mail: ['com.google.android.gm', 'com.android.email', 'com.samsung.android.email.provider', 'com.huawei.email'],
+  maps: ['com.google.android.apps.maps', 'com.huawei.maps.app'],
+  notes: ['com.miui.notes', 'com.google.android.keep', 'com.samsung.android.app.notes', 'com.coloros.note', 'com.huawei.notepad'],
+  weather: ['com.miui.weather2', 'com.sec.android.daemonapp', 'com.coloros.weather2', 'com.huawei.android.totemweather'],
+  downloads: ['com.android.providers.downloads.ui'],
+  security: ['com.miui.securitycenter', 'com.samsung.android.lool', 'com.coloros.safecenter', 'com.huawei.systemmanager'],
+};
+const PKG_ROLE = new Map(Object.entries(ROLE_PKGS).flatMap(([role, pkgs]) => pkgs.map((p) => [p, role])));
+export function roleForPkg(pkg) {
+  return PKG_ROLE.get(pkg) || null;
+}
+
 let OVERRIDES = {};
-export function setIconOverrides(map) {
+let ROLE_ICONS = {};
+export function setIconOverrides(map, roles = {}) {
   OVERRIDES = map && typeof map === 'object' ? map : {};
+  ROLE_ICONS = roles && typeof roles === 'object' ? roles : {};
+}
+export function skinIconUrl(pkg) {
+  if (!pkg) return null;
+  if (OVERRIDES[pkg]) return OVERRIDES[pkg];
+  const role = roleForPkg(pkg);
+  return (role && ROLE_ICONS[role]) || null;
 }
 function overrideHtml(pkg) {
-  const url = pkg && OVERRIDES[pkg];
+  const url = skinIconUrl(pkg);
   return url ? `<img class="app-img skin-icon" src="${escapeAttr(url)}" alt="" draggable="false">` : null;
 }
 
@@ -97,7 +146,11 @@ const GLYPH = {
   weather: '<circle cx="9" cy="9" r="3"/><path d="M9 3v1.5M3 9h1.5M4.8 4.8l1 1"/><path d="M8 19h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.5 1.5A2.8 2.8 0 0 0 8 19z"/>',
   game: P.gamepad, tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
   mirror: P.phone, generic: '<rect x="6" y="6" width="12" height="12" rx="3"/>',
+  downloads: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
+  security: '<path d="M12 3.2l7 2.8v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="M9 12.2l2.2 2.2L15.2 10"/>',
 };
+// The line drawings above, for tools that draw skin icon packs (scripts/skin-art/make_role_icons.py)
+export const GLYPHS = GLYPH;
 
 const RULES = [
   [/settings|setting/, 'settings', '#5f6b7a', '#8a97a8'],

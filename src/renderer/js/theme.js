@@ -19,6 +19,10 @@ const COLOR_VARS = {
   windowBarText: '--skin-wbar-text',
   desktopText: '--skin-desk-text',
   clockAccent: '--skin-clock',
+  iconPlate: '--skin-icon-plate',
+  iconGlow: '--skin-icon-glow',
+  iconTint: '--skin-icon-tint',
+  launcher: '--skin-launcher',
 };
 const FONT_STACKS = {
   rounded: '"SF Pro Rounded", ui-rounded, "Nunito", "Varela Round", system-ui, -apple-system, "Segoe UI", Roboto, "SF Arabic", "Geeza Pro", Tahoma, sans-serif',
@@ -26,7 +30,19 @@ const FONT_STACKS = {
   mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", "SF Arabic", "Geeza Pro", monospace',
 };
 const ICON_RADIUS = { squircle: '24%', rounded: '16%', circle: '50%', square: '9%' };
-const ENUMS = { style: ['transparent', 'solid', 'floating'], layout: ['center', 'start'], shape: Object.keys(ICON_RADIUS) };
+const ENUMS = {
+  style: ['transparent', 'solid', 'floating'],
+  layout: ['center', 'start', 'dock'],
+  position: ['bottom', 'top', 'left', 'right'],
+  shape: Object.keys(ICON_RADIUS),
+  iconStyle: ['tile', 'plate', 'neon', 'mono', 'glass'], // 'plain' adds nothing
+  launcher: ['panel', 'menu', 'fullscreen'],
+  buttons: ['windows', 'mac'],
+  title: ['start', 'center'],
+  clock: ['analog', 'digital'],
+};
+const ROLE_KEYS = ['phone', 'contacts', 'messages', 'camera', 'gallery', 'settings', 'files', 'browser', 'store', 'music',
+  'video', 'clock', 'calculator', 'calendar', 'mail', 'maps', 'notes', 'weather', 'downloads', 'security'];
 const COLOR_RE = /^(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d{1,3}|1\.0{1,3}))?\s*\))$/i;
 // ddicon://skin/... in the app; a same-origin relative path in the browser demo
 const URL_RE = /^(ddicon:\/\/skin\/[A-Za-z0-9%._\-/]+(\?v=[A-Za-z0-9%._-]*)?|(\.\.\/)*skins\/[A-Za-z0-9._\-/]+)$/;
@@ -52,7 +68,7 @@ export function resetTheme() {
   for (const v of applied.vars) document.documentElement.style.removeProperty(v);
   for (const c of applied.classes) document.body.classList.remove(c);
   applied = { vars: [], classes: [] };
-  setIconOverrides({});
+  setIconOverrides({}, {});
   current = null;
 }
 
@@ -72,7 +88,7 @@ export function applyTheme(skin) {
   if (FONT_STACKS[a.font]) setVar('--skin-font', FONT_STACKS[a.font]);
   const tb = a.taskbar || {};
   if (ENUMS.style.includes(tb.style)) addClass(`skin-tb-${tb.style}`);
-  if (ENUMS.layout.includes(tb.layout)) addClass(`skin-tb-${tb.layout}`);
+  if (ENUMS.layout.includes(tb.layout) && tb.layout !== 'dock') addClass(`skin-tb-${tb.layout}`);
   const h = num(tb.height, 48, 76);
   if (h !== null) setVar('--tb-h', `${h}px`);
   const ic = a.icons || {};
@@ -82,13 +98,31 @@ export function applyTheme(skin) {
     setVar('--skin-start-icon', `url("${new URL(ic.start, document.baseURI).href}")`);
     addClass('skin-has-start');
   }
+  if (ENUMS.iconStyle.includes(ic.style)) addClass(`skin-ic-${ic.style}`);
   const overrides = {};
   for (const [pkg, url] of Object.entries(ic.apps || {})) if (okUrl(url)) overrides[pkg] = url;
-  setIconOverrides(overrides);
+  const roles = {};
+  for (const [role, url] of Object.entries(ic.roles || {})) if (ROLE_KEYS.includes(role) && okUrl(url)) roles[role] = url;
+  setIconOverrides(overrides, roles);
+  const ln = a.launcher || {};
+  if (ENUMS.launcher.includes(ln.style) && ln.style !== 'panel') addClass(`skin-launcher-${ln.style}`);
+  const wn = a.windows || {};
+  if (ENUMS.buttons.includes(wn.buttons)) addClass(`skin-win-${wn.buttons}`);
+  if (wn.title === 'center') addClass('skin-wtitle-center');
 }
 
 export function currentSkin() {
   return current;
+}
+
+// What the skin chose for things the user can also set (taskbar position, desktop clock): the user's
+// own choice wins, then the skin's, then TT Desk's default
+export function skinChoice(key) {
+  const a = (current && current.appearance) || {};
+  if (key === 'taskbarPosition') return ENUMS.position.includes(a.taskbar?.position) ? a.taskbar.position : null;
+  if (key === 'taskbarLayout') return ENUMS.layout.includes(a.taskbar?.layout) ? a.taskbar.layout : null;
+  if (key === 'clockWidget') return ENUMS.clock.includes(a.widgets?.clock) ? a.widgets.clock : null;
+  return null;
 }
 
 // Wallpaper chosen from a skin or a wallpaper pack: { url, dark } or null

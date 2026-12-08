@@ -294,6 +294,7 @@ export async function openMirror(startApp) {
 
 export async function openApp(pkg, where = 'auto') {
   if (!state.serial) return;
+  emit('app-opened', pkg);
   const app = appByPkg(pkg) || { pkg, name: pkg };
   const d = state.device || {};
   if (where === 'main' || (where === 'auto' && !d.canWindows)) {

@@ -276,7 +276,89 @@ function parsePlayStoreIcon(html) {
   return url;
 }
 
+// ------------------------------------------------------------------ power (battery panel)
+// Only documented Android settings and shell commands, with fixed values:
+//   battery saver   settings put global low_power 0|1   (developer.android.com/topic/performance/power/test-power)
+//   screen timeout  settings put system screen_off_timeout <ms>   (Settings.System.SCREEN_OFF_TIMEOUT)
+//   stay on         svc power stayon true|false          (Settings.Global.STAY_ON_WHILE_PLUGGED_IN)
+//   game mode       cmd game mode standard|performance|battery <pkg>   (Game Mode API, Android 12+)
+const SCREEN_TIMEOUTS = [15000, 30000, 60000, 120000, 300000, 600000, 1800000];
+const GAME_MODES = ['standard', 'performance', 'battery'];
+const POWER_PKG_RE = /^[A-Za-z][\w]*(\.[\w]+)+$/;
+
+function powerStateCommand() {
+  return ['settings get global low_power', `echo ${SEP}`, 'settings get system screen_off_timeout', `echo ${SEP}`, 'settings get global stay_on_while_plugged_in'].join('; ');
+}
+
+function parsePowerState(stdout) {
+  const parts = String(stdout).split(SEP).map((x) => x.trim());
+  const n = (v) => (/^-?\d+$/.test(v || '') ? parseInt(v, 10) : null);
+  const lp = n(parts[0]);
+  const stay = n(parts[2]);
+  return { saver: lp === 1, timeoutMs: n(parts[1]), stayOn: stay !== null && stay > 0 };
+}
+
+// Turns a validated change into shell commands; anything unexpected is refused, never passed through
+function powerCommands(patch) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('invalid power setting');
+  const cmds = [];
+  for (const k of Object.keys(patch)) if (!['saver', 'timeoutMs', 'stayOn', 'game'].includes(k)) throw new Error('invalid power setting');
+  if ('saver' in patch) {
+    if (typeof patch.saver !== 'boolean') throw new Error('invalid power setting');
+    cmds.push(`settings put global low_power ${patch.saver ? 1 : 0}`);
+  }
+  if ('timeoutMs' in patch) {
+    // the list offered in the panel, or the phone's own earlier value when gaming mode puts it back
+    const v = patch.timeoutMs;
+    if (!Number.isInteger(v) || v < 5000 || v > 2147483647) throw new Error('invalid screen timeout');
+    cmds.push(`settings put system screen_off_timeout ${patch.timeoutMs}`);
+  }
+  if ('stayOn' in patch) {
+    if (typeof patch.stayOn !== 'boolean') throw new Error('invalid power setting');
+    cmds.push(`svc power stayon ${patch.stayOn ? 'true' : 'false'}`);
+  }
+  if ('game' in patch) {
+    const g = patch.game;
+    if (!g || !GAME_MODES.includes(g.mode) || !POWER_PKG_RE.test(String(g.pkg)) || String(g.pkg).length > 200) throw new Error('invalid game mode');
+    cmds.push(`cmd game mode ${g.mode} ${g.pkg}`);
+  }
+  return cmds;
+}
+
+// `cmd game` prints nothing on success; anything that reads like an error means the phone or the game
+// does not take Android game modes
+function gameModeResult(stdout) {
+  const s = String(stdout || '').trim();
+  if (!s) return { ok: true, message: '' };
+  const bad = /(error|exception|unknown|not supported|unsupported|can't find|cannot|invalid|failed|not a game|permission)/i.test(s);
+  return { ok: !bad, message: s.split('\n')[0].slice(0, 200) };
+}
+
+// `cmd game list-modes <pkg>`: "<pkg> current mode: performance, available game modes: [standard, performance]"
+// (older Android prints only "has available game modes: [...]")
+const GAME_MODE_NUM = { 1: 'standard', 2: 'performance', 3: 'battery', 4: 'custom' };
+function parseGameModes(stdout) {
+  const s = String(stdout || '');
+  const name = (v) => {
+    const x = String(v).trim().toLowerCase();
+    return GAME_MODE_NUM[x] || x;
+  };
+  const cur = s.match(/current mode:\s*([A-Za-z0-9_]+)/i);
+  const av = s.match(/available game modes:\s*\[([^\]]*)\]/i);
+  return {
+    current: cur ? name(cur[1]) : null,
+    available: av ? av[1].split(',').map(name).filter(Boolean) : null,
+  };
+}
+
 module.exports = {
+  SCREEN_TIMEOUTS,
+  parseGameModes,
+  GAME_MODES,
+  powerStateCommand,
+  parsePowerState,
+  powerCommands,
+  gameModeResult,
   parseDevices,
   deviceInfoCommand,
   parseDeviceInfo,

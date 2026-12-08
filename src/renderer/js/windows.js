@@ -42,6 +42,7 @@ export class DWindow {
       <div class="dwin-body"></div>
       ${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => `<div class="rs rs-${d}" data-d="${d}"></div>`).join('')}`;
     this.el = el;
+    if (this.pkg) el.dataset.pkg = this.pkg;
     this.bar = el.querySelector('.dwin-bar');
     this.body = el.querySelector('.dwin-body');
     this.tools = el.querySelector('.dwin-tools');

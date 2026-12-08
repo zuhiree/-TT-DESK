@@ -74,17 +74,23 @@ Rules:
       "taskbar": "rgba(8, 14, 28, 0.55)",
       "windowBar": "rgba(12, 20, 38, 0.96)",
       "windowBarText": "#e8f0ff",
-      "clockAccent": "#5cc8ff"
+      "clockAccent": "#5cc8ff",
+      "iconPlate": "#0f5fc9"
     },
     "radius": { "window": 14 },
     "blur": 28,
     "font": "rounded",
-    "taskbar": { "style": "floating", "layout": "center", "height": 64 },
+    "taskbar": { "style": "floating", "layout": "center", "height": 64, "position": "bottom" },
     "icons": {
       "shape": "squircle",
+      "style": "tile",
       "start": "icons/start.png",
-      "apps": { "com.android.settings": "icons/settings.png", "__mirror__": "icons/phone.png" }
-    }
+      "roles": { "phone": "icons/role-phone.png", "camera": "icons/role-camera.png", "browser": "icons/role-browser.png" },
+      "apps": { "com.whatsapp": "icons/whatsapp.png", "__mirror__": "icons/phone.png" }
+    },
+    "launcher": { "style": "menu" },
+    "windows": { "buttons": "windows", "title": "start" },
+    "widgets": { "clock": "digital" }
   },
   "wallpaper": { "file": "wallpapers/main.jpg", "dark": true },
   "wallpapers": [
@@ -104,21 +110,32 @@ Rules:
 | `version` | `"major.minor.patch"` | Required. Must match the catalog entry. |
 | `author`, `license` | text | 60 characters max. |
 | `minAppVersion` | `"1.4.0"` | Oldest TT Desk that can use the skin. |
-| `appearance.colors.*` | color | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` or `rgba(r, g, b, a)` only. Keys: `accent`, `accent2`, `text`, `textSoft`, `glass`, `glassBorder`, `glassDark`, `glassDarkBorder`, `taskbar`, `taskbarPanel`, `windowBar`, `windowBarText`, `desktopText`, `clockAccent`. |
+| `appearance.colors.*` | color | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` or `rgba(r, g, b, a)` only. Keys: `accent`, `accent2`, `text`, `textSoft`, `glass`, `glassBorder`, `glassDark`, `glassDarkBorder`, `taskbar`, `taskbarPanel`, `windowBar`, `windowBarText`, `desktopText`, `clockAccent`, `iconPlate` (plate behind icons in the `tile` and `mono` styles), `iconGlow` (`neon` outline), `iconTint` (`mono` colour), `launcher` (background of the Start menu). |
 | `appearance.radius.window` | number 0–28 | Window corner radius in pixels. |
 | `appearance.blur` | number 0–40 | Glass blur in pixels. |
 | `appearance.font` | `system`, `rounded`, `serif`, `mono` | Uses fonts already on the computer, with Arabic fallbacks. Skins cannot bring their own fonts. |
 | `appearance.taskbar.style` | `transparent`, `solid`, `floating` | |
-| `appearance.taskbar.layout` | `center`, `start` | `start` puts the apps next to the device button. |
+| `appearance.taskbar.layout` | `center`, `start`, `dock` | `start` puts the apps next to the device button. `dock` splits the taskbar like a Mac: a thin bar at the top for the controls, battery and clock, and a dock at the bottom for the apps (only while the taskbar is at the bottom). |
 | `appearance.taskbar.height` | number 48–76 | |
+| `appearance.taskbar.position` | `bottom`, `top`, `left`, `right` | Where the taskbar starts. The user can still move it (*right-click the taskbar*); their choice wins. |
 | `appearance.icons.shape` | `squircle`, `rounded`, `circle`, `square` | Shape of every app icon. |
+| `appearance.icons.style` | `plain`, `tile`, `plate`, `neon`, `mono`, `glass` | How **every** app icon is drawn, including apps the skin has no picture for: `tile` puts it on a coloured square (Windows tiles), `plate` raises it with a shadow and gloss (Mac), `neon` gives it a glowing outline on a dark plate, `mono` turns it into one colour on a paper plate, `glass` puts it on frosted glass. |
 | `appearance.icons.start` | path in `icons/` | Picture for the start (apps) button. |
-| `appearance.icons.apps` | `{ "package.name": "icons/…" }` | Up to 64 app icons. `__mirror__` is the *Phone Screen* icon. |
+| `appearance.icons.roles` | `{ "role": "icons/…" }` | Drawn icons by **role**, so one drawing replaces that app on any phone brand. Roles: `phone`, `contacts`, `messages`, `camera`, `gallery`, `settings`, `files`, `browser`, `store`, `music`, `video`, `clock`, `calculator`, `calendar`, `mail`, `maps`, `notes`, `weather`, `downloads`, `security`. TT Desk knows the system apps of Google, Xiaomi, Samsung, OPPO/OnePlus and Huawei for each role (`ROLE_PKGS` in `src/renderer/js/icons.js`). Brand apps (YouTube, WhatsApp…) are never replaced by a role; give them an `apps` entry if you drew your own. |
+| `appearance.icons.apps` | `{ "package.name": "icons/…" }` | Up to 64 app icons by package name; they win over `roles`. `__mirror__` is the *Phone Screen* icon. |
+| `appearance.launcher.style` | `panel`, `menu`, `fullscreen` | The app list: a centred panel, a Start menu next to the start button (with the device and power buttons at the bottom), or full screen like Launchpad. |
+| `appearance.windows.buttons` | `default`, `windows`, `mac` | Window buttons: TT Desk's own, square Windows buttons on the right with a red close button, or the three Mac dots on the left. |
+| `appearance.windows.title` | `start`, `center` | Where window titles sit. |
+| `appearance.widgets.clock` | `analog`, `digital` | The desktop clock. The user can choose another one in the clock settings. |
 | `wallpaper` | `{ file, dark }` | Set when the skin is applied. `dark: true` gives desktop labels a stronger shadow. |
 | `wallpapers` | list of `{ file, dark, name }` | Extra wallpapers the user can choose in the skin's page (40 max). |
 | `preview` | path in `preview/` | Shown in the store for installed skins. |
 
 Any other property is refused with a clear message, so a typo never fails silently. Numbers outside their range are clamped.
+
+**Making a skin look completely different.** Colours alone only tint TT Desk. For a full makeover, set `icons.style` (every app icon changes), draw `icons.roles` (the system apps get your own icons), and pick `taskbar.layout`/`position`, `launcher.style`, `windows.buttons` and `widgets.clock`. The demo skins show the five looks: Glacier Tiles (Windows: tiles, Start menu, square window buttons), Breeze Dock (Mac: top bar, dock, Launchpad, three dots), Neon Arena (gaming: neon icons, taskbar on the left), Paper Calm (minimal: one-colour icons) and Aurora Glass (futuristic: glass icons, taskbar at the top). Their icon packs are drawn by `scripts/skin-art/make_role_icons.py`.
+
+Draw role icons as square PNG/WebP pictures (192×192 is plenty) with a transparent background around the shape. TT Desk shows them as they are, without adding the icon style on top.
 
 ## The catalog (`catalog.json`)
 

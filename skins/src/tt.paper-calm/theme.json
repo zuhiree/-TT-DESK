@@ -6,7 +6,7 @@
     "en": "Paper Calm",
     "ar": "ورق هادئ"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Top Tutorials",
   "description": {
     "en": "Warm paper tones, soft shapes and a quiet serif font. Less noise, more focus.",
@@ -22,7 +22,9 @@
       "taskbarPanel": "rgba(48, 44, 40, 0.6)",
       "windowBar": "rgba(52, 48, 44, 0.96)",
       "windowBarText": "#f6f1ea",
-      "clockAccent": "#c46b4f"
+      "clockAccent": "#c46b4f",
+      "iconPlate": "#f3efe7",
+      "iconTint": "#3f5d4c"
     },
     "radius": {
       "window": 12
@@ -32,11 +34,45 @@
     "taskbar": {
       "style": "transparent",
       "layout": "center",
-      "height": 60
+      "height": 60,
+      "position": "bottom"
     },
     "icons": {
       "shape": "rounded",
-      "start": "icons/start.png"
+      "style": "mono",
+      "start": "icons/start.png",
+      "roles": {
+        "phone": "icons/role-phone.png",
+        "contacts": "icons/role-contacts.png",
+        "messages": "icons/role-messages.png",
+        "camera": "icons/role-camera.png",
+        "gallery": "icons/role-gallery.png",
+        "settings": "icons/role-settings.png",
+        "files": "icons/role-files.png",
+        "browser": "icons/role-browser.png",
+        "store": "icons/role-store.png",
+        "music": "icons/role-music.png",
+        "video": "icons/role-video.png",
+        "clock": "icons/role-clock.png",
+        "calculator": "icons/role-calculator.png",
+        "calendar": "icons/role-calendar.png",
+        "mail": "icons/role-mail.png",
+        "maps": "icons/role-maps.png",
+        "notes": "icons/role-notes.png",
+        "weather": "icons/role-weather.png",
+        "downloads": "icons/role-downloads.png",
+        "security": "icons/role-security.png"
+      }
+    },
+    "launcher": {
+      "style": "panel"
+    },
+    "windows": {
+      "buttons": "mac",
+      "title": "center"
+    },
+    "widgets": {
+      "clock": "digital"
     }
   },
   "wallpaper": {

@@ -100,3 +100,43 @@ test('parseWlanIp / mdns / version / play icon', () => {
     'https://play-lh.googleusercontent.com/AbC_d=s192');
   assert.strictEqual(P.parsePlayStoreIcon('<meta property="og:image" content="https://evil.example.com/x.png">'), null);
 });
+
+test('power: state is read from documented settings', () => {
+  const S = '__DD_SEP__';
+  assert.deepStrictEqual(P.parsePowerState(`1\n${S}\n60000\n${S}\n0\n`), { saver: true, timeoutMs: 60000, stayOn: false });
+  assert.deepStrictEqual(P.parsePowerState(`null\n${S}\n30000\n${S}\n7`), { saver: false, timeoutMs: 30000, stayOn: true });
+  assert.deepStrictEqual(P.parsePowerState(''), { saver: false, timeoutMs: null, stayOn: false });
+  assert.match(P.powerStateCommand(), /^settings get global low_power; .*settings get system screen_off_timeout; .*settings get global stay_on_while_plugged_in$/);
+});
+
+test('power: only fixed, validated commands reach the phone', () => {
+  assert.deepStrictEqual(P.powerCommands({ saver: true, timeoutMs: 600000, stayOn: true, game: { pkg: 'com.tencent.ig', mode: 'performance' } }), [
+    'settings put global low_power 1',
+    'settings put system screen_off_timeout 600000',
+    'svc power stayon true',
+    'cmd game mode performance com.tencent.ig',
+  ]);
+  assert.deepStrictEqual(P.powerCommands({ saver: false }), ['settings put global low_power 0']);
+  assert.deepStrictEqual(P.powerCommands({ game: { pkg: 'com.mojang.minecraftpe', mode: 'standard' } }), ['cmd game mode standard com.mojang.minecraftpe']);
+  const bad = [
+    null, [], 'saver', { saver: 1 }, { saver: 'true' }, { timeoutMs: 5 }, { timeoutMs: '60000' }, { timeoutMs: 60000.5 },
+    { stayOn: 'usb' }, { reboot: true }, { game: { pkg: 'com.x.y', mode: 'turbo' } }, { game: { pkg: 'com.x.y; reboot', mode: 'battery' } },
+    { game: { pkg: '$(reboot)', mode: 'battery' } }, { game: { pkg: 'nodots', mode: 'battery' } }, { game: null },
+  ];
+  for (const b of bad) assert.throws(() => P.powerCommands(b), /invalid/, JSON.stringify(b));
+});
+
+test('power: game mode result', () => {
+  assert.deepStrictEqual(P.gameModeResult(''), { ok: true, message: '' });
+  assert.strictEqual(P.gameModeResult("cmd: Can't find service: game").ok, false);
+  assert.strictEqual(P.gameModeResult('Exception occurred while executing \'mode\': java.lang.IllegalArgumentException').ok, false);
+  assert.strictEqual(P.gameModeResult('Game mode: performance for com.x.y').ok, true);
+});
+
+test('power: game modes reported by the phone', () => {
+  assert.deepStrictEqual(P.parseGameModes('com.tencent.ig current mode: performance, available game modes: [standard, performance, battery]'),
+    { current: 'performance', available: ['standard', 'performance', 'battery'] });
+  assert.deepStrictEqual(P.parseGameModes('com.x.y has available game modes: [standard]'), { current: null, available: ['standard'] });
+  assert.deepStrictEqual(P.parseGameModes('com.x.y current mode: 2, available game modes: [1, 2, 3]'), { current: 'performance', available: ['standard', 'performance', 'battery'] });
+  assert.deepStrictEqual(P.parseGameModes(''), { current: null, available: null });
+});

@@ -90,6 +90,28 @@ class Adb {
     return m ? m[1] : null;
   }
 
+  async powerState(serial) {
+    return P.parsePowerState(await this.shell(serial, P.powerStateCommand(), { timeout: 8000 }));
+  }
+
+  // patch: { saver?, timeoutMs?, stayOn?, game?: { pkg, mode } }; returns the new state and the game mode result
+  async setPower(serial, patch) {
+    const cmds = P.powerCommands(patch);
+    let game = null;
+    for (const c of cmds) {
+      const out = await this.shell(serial, c, { timeout: 8000 });
+      if (c.startsWith('cmd game ')) game = P.gameModeResult(out);
+    }
+    if (game && game.ok) {
+      // Check what the phone reports back instead of assuming it worked (pkg was validated above)
+      const modes = P.parseGameModes(await this.shell(serial, `cmd game list-modes ${patch.game.pkg}`, { timeout: 8000 }));
+      game = { ...game, ...modes };
+      if (modes.available && !modes.available.includes(patch.game.mode)) game.ok = false;
+      if (modes.current && modes.current !== patch.game.mode) game.ok = false;
+    }
+    return { state: await this.powerState(serial), game };
+  }
+
   async keyevent(serial, code) {
     return this.shell(serial, `input keyevent ${parseInt(code, 10)}`, { timeout: 8000 });
   }

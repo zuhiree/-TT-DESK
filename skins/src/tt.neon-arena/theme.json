@@ -6,7 +6,7 @@
     "en": "Neon Arena",
     "ar": "ساحة النيون"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Top Tutorials",
   "description": {
     "en": "Hot pink neon, a retro sunset grid and round icons. Made for game nights.",
@@ -24,7 +24,8 @@
       "taskbarPanel": "rgba(255, 46, 136, 0.1)",
       "windowBar": "rgba(24, 8, 40, 0.98)",
       "windowBarText": "#ffd6ec",
-      "clockAccent": "#ff2e88"
+      "clockAccent": "#ff2e88",
+      "iconGlow": "#ff2e88"
     },
     "radius": {
       "window": 10
@@ -34,15 +35,47 @@
     "taskbar": {
       "style": "solid",
       "layout": "center",
-      "height": 60
+      "height": 64,
+      "position": "left"
     },
     "icons": {
       "shape": "circle",
+      "style": "neon",
       "start": "icons/start.png",
       "apps": {
-        "com.android.settings": "icons/settings.png",
         "__mirror__": "icons/phone.png"
+      },
+      "roles": {
+        "phone": "icons/role-phone.png",
+        "contacts": "icons/role-contacts.png",
+        "messages": "icons/role-messages.png",
+        "camera": "icons/role-camera.png",
+        "gallery": "icons/role-gallery.png",
+        "settings": "icons/role-settings.png",
+        "files": "icons/role-files.png",
+        "browser": "icons/role-browser.png",
+        "store": "icons/role-store.png",
+        "music": "icons/role-music.png",
+        "video": "icons/role-video.png",
+        "clock": "icons/role-clock.png",
+        "calculator": "icons/role-calculator.png",
+        "calendar": "icons/role-calendar.png",
+        "mail": "icons/role-mail.png",
+        "maps": "icons/role-maps.png",
+        "notes": "icons/role-notes.png",
+        "weather": "icons/role-weather.png",
+        "downloads": "icons/role-downloads.png",
+        "security": "icons/role-security.png"
       }
+    },
+    "launcher": {
+      "style": "fullscreen"
+    },
+    "windows": {
+      "buttons": "default"
+    },
+    "widgets": {
+      "clock": "digital"
     }
   },
   "wallpaper": {

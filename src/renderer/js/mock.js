@@ -1,4 +1,32 @@
 // Demo device used when TT Desk runs without a phone (demo mode / browser preview).
+
+// Picture icons for the demo's third-party apps, drawn here (like the square images a phone sends),
+// so skins' icon styles can be seen on real pictures. System apps keep TT Desk's drawn icons.
+const DEMO_ICONS = {
+  'com.spotify.music': ['#1ed760', '#169c46', '♫'], 'com.whatsapp': ['#25d366', '#128c7e', '✆'], 'com.netflix.mediaclient': ['#141414', '#000', 'N', '#e50914'],
+  'com.instagram.android': ['#f58529', '#dd2a7b', '◎'], 'com.pubg.imobile': ['#f2a900', '#8a5a00', 'P'], 'com.activision.callofduty.shooter': ['#3a3a3a', '#0d0d0d', 'C'],
+  'org.xbmc.kodi': ['#17b2e7', '#0b6fa4', 'K'], 'com.openai.chatgpt': ['#10a37f', '#0b6e56', '✳'], 'com.lemon.lvoverseas': ['#111', '#333', '✂'],
+  'com.google.android.youtube': ['#ff0000', '#c00', '▶'],
+};
+function demoIcon(pkg) {
+  const d = DEMO_ICONS[pkg];
+  if (!d || typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 96;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 96, 96);
+  grad.addColorStop(0, d[0]);
+  grad.addColorStop(1, d[1]);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 96, 96);
+  g.fillStyle = d[3] || '#fff';
+  g.font = 'bold 50px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(d[2], 48, 52);
+  return c.toDataURL('image/png');
+}
+
 export function createMock() {
   const listeners = new Map();
   const emit = (ch, p) => (listeners.get(ch) || []).forEach((cb) => cb(p));
@@ -10,6 +38,7 @@ export function createMock() {
     widgets: { search: true, clock: true, media: true }, gameHints: true, openMode: 'window', desktopLayout: {}, widgetLayout: {},
   };
   let profiles = {};
+  const power = { saver: false, timeoutMs: 60000, stayOn: false };
   const now = Date.now();
   const apps = [
     ['Camera', 'com.sec.android.app.camera', true], ['Settings', 'com.android.settings', true], ['Clock', 'com.sec.android.app.clockpackage', true],
@@ -21,7 +50,7 @@ export function createMock() {
     ['Instagram', 'com.instagram.android', false], ['PUBG MOBILE', 'com.pubg.imobile', false], ['Call of Duty', 'com.activision.callofduty.shooter', false],
     ['Kodi', 'org.xbmc.kodi', false], ['ChatGPT', 'com.openai.chatgpt', false], ['CapCut', 'com.lemon.lvoverseas', false],
     ['Notes', 'com.samsung.android.app.notes', true], ['Weather', 'com.sec.android.daemonapp', true],
-  ].map(([name, pkg, system]) => ({ name, pkg, system, icon: null }));
+  ].map(([name, pkg, system]) => ({ name, pkg, system, icon: demoIcon(pkg) }));
 
   // Skin store demo: reads the repository's skins/ folder (browser preview served from the repo root)
   const SKIN_BASE = '../../skins';
@@ -43,12 +72,21 @@ export function createMock() {
     const a = JSON.parse(JSON.stringify(th.appearance || {}));
     if (a.icons && a.icons.start) a.icons.start = skinFile(th.id, a.icons.start);
     if (a.icons && a.icons.apps) for (const k of Object.keys(a.icons.apps)) a.icons.apps[k] = skinFile(th.id, a.icons.apps[k]);
+    if (a.icons && a.icons.roles) for (const k of Object.keys(a.icons.roles)) a.icons.roles[k] = skinFile(th.id, a.icons.roles[k]);
     const w = (x) => ({ url: skinFile(th.id, x.file), file: x.file, dark: !!x.dark, name: x.name || {} });
     return { id: th.id, type: th.type || 'skin', name: th.name, version: th.version, appearance: a, wallpaper: th.wallpaper ? w(th.wallpaper) : null, wallpapers: (th.wallpapers || []).map(w), preview: skinFile(th.id, th.preview) };
   };
   const activeSkin = async () => {
     const out = { skin: null, wallpaper: null, errors: [] };
-    if (settings.skin && skinInstalled[settings.skin]) out.skin = resolveTheme(await loadTheme(settings.skin));
+    // a skin named in ?settings= counts as installed, so screenshots can start with it
+    if (settings.skin) {
+      try {
+        out.skin = resolveTheme(await loadTheme(settings.skin));
+        if (!skinInstalled[settings.skin]) skinInstalled[settings.skin] = { id: out.skin.id, type: out.skin.type, version: out.skin.version, name: out.skin.name, tier: 'free', source: { name: 'TT Desk', official: true } };
+      } catch {
+        /* not in this repository */
+      }
+    }
     if (settings.wallpaper === 'skin' && settings.skinWallpaper) out.wallpaper = { url: skinFile(settings.skinWallpaper.id, settings.skinWallpaper.file), dark: !!settings.skinWallpaper.dark };
     return out;
   };
@@ -145,6 +183,16 @@ export function createMock() {
     ],
     'device:media': () => ({ current: { pkg: 'com.spotify.music', title: 'Blinding Lights', artist: 'The Weeknd', playing: true } }),
     'device:key': () => true,
+    'device:power': () => ({ ...power }),
+    'device:set-power': (serial, patch) => {
+      for (const k of ['saver', 'timeoutMs', 'stayOn']) if (k in patch) power[k] = patch[k];
+      let game = null;
+      if (patch.game) {
+        const ok = /pubg|callofduty/.test(patch.game.pkg);
+        game = ok ? { ok, message: '', current: patch.game.mode, available: ['standard', 'performance', 'battery'] } : { ok: false, message: 'not a game' };
+      }
+      return { state: { ...power }, game };
+    },
     'device:foreground': () => 'com.pubg.imobile',
     'device:tcpip': () => ({ serial: '192.168.1.44:5555', ip: '192.168.1.44' }),
     'device:connect': (hp) => ({ ok: true, output: `connected to ${hp}` }),

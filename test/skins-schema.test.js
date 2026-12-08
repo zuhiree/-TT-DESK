@@ -99,6 +99,43 @@ test('theme: only documented properties are accepted', () => {
   assert.strictEqual(code(() => S.validateTheme(f.theme({ schemaVersion: 2 }))), 'theme-invalid');
 });
 
+test('theme: full makeover properties (icons for every app, roles, launcher, windows, clock, taskbar place)', () => {
+  const a = {
+    colors: { accent: '#0078d4', iconPlate: '#0063b1', iconGlow: 'rgba(255, 0, 200, 0.8)', iconTint: '#334155', launcher: 'rgba(32, 32, 32, 0.92)' },
+    taskbar: { style: 'solid', layout: 'dock', position: 'left', height: 56 },
+    icons: { shape: 'square', style: 'tile', roles: { phone: 'icons/role-phone.png', browser: 'icons/role-browser.png' } },
+    launcher: { style: 'menu' },
+    windows: { buttons: 'windows', title: 'start' },
+    widgets: { clock: 'digital' },
+  };
+  const t = S.validateTheme(f.theme({ appearance: a }));
+  assert.deepStrictEqual(t.appearance.taskbar, { style: 'solid', layout: 'dock', height: 56, position: 'left' });
+  assert.strictEqual(t.appearance.icons.style, 'tile');
+  assert.deepStrictEqual(t.appearance.icons.roles, { phone: 'icons/role-phone.png', browser: 'icons/role-browser.png' });
+  assert.deepStrictEqual(t.appearance.launcher, { style: 'menu' });
+  assert.deepStrictEqual(t.appearance.windows, { buttons: 'windows', title: 'start' });
+  assert.deepStrictEqual(t.appearance.widgets, { clock: 'digital' });
+  assert.ok(S.themeFiles(t).includes('icons/role-browser.png'), 'role icons must exist in the package');
+  for (const s of ['plain', 'tile', 'plate', 'neon', 'mono', 'glass']) S.validateTheme(f.theme({ appearance: { icons: { style: s } } }));
+  const bad = [
+    { icons: { style: 'shiny' } },
+    { icons: { roles: { youtube: 'icons/yt.png' } } }, // only known roles
+    { icons: { roles: { phone: '../wallpapers/main.png' } } },
+    { icons: { roles: { phone: 'wallpapers/main.png' } } }, // must be in icons/
+    { icons: { roles: { phone: 'icons/phone.svg' } } },
+    { taskbar: { position: 'middle' } },
+    { taskbar: { layout: 'ribbon' } },
+    { launcher: { style: 'menu', script: 'x' } },
+    { launcher: { style: 'carousel' } },
+    { windows: { buttons: 'linux' } },
+    { windows: { title: 'right' } },
+    { widgets: { clock: 'sundial' } },
+    { widgets: { media: 'big' } },
+    { colors: { iconGlow: 'url(x)' } },
+  ];
+  for (const appearance of bad) assert.ok(['theme-invalid', 'type-not-allowed'].includes(code(() => S.validateTheme(f.theme({ appearance })))), JSON.stringify(appearance));
+});
+
 test('theme: colors cannot carry CSS', () => {
   for (const bad of ['red; background:url(https://x)', 'url(x)', 'expression(alert(1))', '#12345', 'rgb(300, 0, 0)', 'var(--x)', '#fff}body{']) {
     assert.strictEqual(code(() => S.validateTheme(f.theme({ appearance: { colors: { accent: bad } } }))), 'theme-invalid', bad);

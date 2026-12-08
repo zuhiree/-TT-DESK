@@ -17,6 +17,14 @@ async function boot() {
   if (params.get('demo')) enableDemo();
   state.info = await dd.invoke('app:info').catch(() => ({}));
   state.settings = await dd.invoke('settings:get');
+  // demo / screenshots only: start with some settings, e.g. ?demo=1&settings={"taskbarPos":"left"}
+  if (isDemo() && params.get('settings')) {
+    try {
+      state.settings = await dd.invoke('settings:set', JSON.parse(params.get('settings')));
+    } catch {
+      /* ignore */
+    }
+  }
   state.profiles = await dd.invoke('profiles:get').catch(() => ({}));
   const sysLang = String(state.info.locale || navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
   setLang(params.get('lang') || state.settings.lang || sysLang);

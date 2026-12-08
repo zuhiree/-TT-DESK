@@ -197,6 +197,7 @@ class SkinManager {
     if (a.icons) {
       if (a.icons.start) a.icons.start = u(a.icons.start);
       if (a.icons.apps) for (const k of Object.keys(a.icons.apps)) a.icons.apps[k] = u(a.icons.apps[k]);
+      if (a.icons.roles) for (const k of Object.keys(a.icons.roles)) a.icons.roles[k] = u(a.icons.roles[k]);
     }
     return {
       id: theme.id,

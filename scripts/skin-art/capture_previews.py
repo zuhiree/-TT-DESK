@@ -32,12 +32,15 @@ async def serve_repo(route):
         await route.fulfill(status=200, body=f.read(), headers={'content-type': TYPES.get(os.path.splitext(path)[1].lower(), 'application/octet-stream')})
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 OPEN = 'com.spotify.music'
+# skins whose preview shows the app list (their icon pack and launcher) instead of an open app
+SHOW_APPS = {'tt.glacier-tiles', 'tt.neon-arena', 'tt.paper-calm'}
 
 
 async def capture(browser, skin_id, out):
     page = await browser.new_page(viewport={'width': 1440, 'height': 900}, device_scale_factor=1)
     await page.route(BASE + '/**', serve_repo)
-    await page.goto(f'{BASE}/src/renderer/index.html?demo=1&lang=en&serial=DEMO-S24&open={OPEN}')
+    opener = '' if skin_id in SHOW_APPS else f'&open={OPEN}'
+    await page.goto(f'{BASE}/src/renderer/index.html?demo=1&lang=en&serial=DEMO-S24{opener}')
     await page.wait_for_timeout(2500)
     await page.evaluate("""async (id) => {
         const b = await import('/src/renderer/js/bridge.js');
@@ -46,6 +49,9 @@ async def capture(browser, skin_id, out):
         s.useSkinState(await b.dd.invoke('skins:apply', id));
     }""", skin_id)
     await page.wait_for_timeout(1800)
+    if skin_id in SHOW_APPS:
+        await page.evaluate("async () => (await import('/src/renderer/js/ui/drawer.js')).toggleDrawer(true)")
+        await page.wait_for_timeout(700)
     tmp = out + '.png'
     await page.screenshot(path=tmp)
     await page.close()

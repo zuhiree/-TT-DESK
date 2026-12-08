@@ -37,6 +37,13 @@ const DEFAULTS = {
   skin: '', // active skin id ('' = TT Desk default look)
   skinWallpaper: null, // { id, file, dark } when wallpaper === 'skin'
   skinSources: [], // community catalogs added by the user: [{ url, addedAt }]
+  taskbarPos: 'auto', // auto (the skin's choice, else bottom) | bottom | top | left | right
+  taskbarItems: null, // null = default; { start: [ids], center: [ids], end: [ids], hidden: [ids] }
+  widgetScale: {}, // widget -> size factor (0.6 to 1.8)
+  clock: { format: 'auto', seconds: false, date: true, widget: 'auto' }, // format auto|12|24, widget auto|analog|digital
+  drawerPinned: [], // packages pinned to the top of the app list, in order
+  drawerOrder: [], // packages in the order the user dragged them to
+  gaming: null, // { serial, timeoutMs, pkgs: [] } while gaming mode is on (to undo it afterwards)
 };
 
 class JsonStore {

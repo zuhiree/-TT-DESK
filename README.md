@@ -34,11 +34,13 @@ TT Desk is free, with no ads. If it saves you time, you can [**buy me a coffee o
 - **Files**: drop files on a window to send them to the device's Download folder. APK files are installed.
 - **Wi-Fi**: switch a USB device to Wi-Fi with one click, or pair with a code (Android 11+).
 - **Skin Store**: change the whole look in one click: Windows-style, macOS-style, gaming, minimal and futuristic skins, plus wallpaper packs. Every skin is checked before it is installed, your previous look is saved before every change, and you can make and publish your own skins ([SKINS.md](SKINS.md)).
+- **Your desktop, your way**: right-click the taskbar to move or hide any item and put the taskbar at the bottom, top, left or right. Drag a widget's corner to resize it. Pin apps to the top of the app list and drag them into any order.
+- **Battery & clock panels**: click the battery to switch the phone between *Battery saver*, *Balanced* and *Gaming* (screen stays on, and Android 12+ games get Android's performance mode), and set when the phone screen turns off. Click the clock for 12/24-hour, seconds, date and an analog or digital desktop clock.
 - English and Arabic interface (RTL).
 
 ## Skins
 
-Open the **Skin Store** from the app drawer (the *Skin Store* button next to the search field), from the desktop right-click menu, or in **Settings → General → Skins**. Pick a skin, press **Install**, then **Apply**. **Installed → Restore previous look** undoes the last change, and **TT Desk default** goes back to the original look. Skins only change colors, shapes, icons and wallpapers: they can't contain programs. To make your own skin or add one to the official catalog, see **[SKINS.md](SKINS.md)**.
+Open the **Skin Store** from the app drawer (the *Skin Store* button next to the search field), from the desktop right-click menu, or in **Settings → General → Skins**. Pick a skin, press **Install**, then **Apply**. **Installed → Restore previous look** undoes the last change, and **TT Desk default** goes back to the original look. A skin changes much more than colors: every app icon (Windows tiles, Mac plates, neon, one-colour or glass, with drawn icons for the system apps), the taskbar (a Mac-style top bar and dock, or on another side), the app list (a Start menu or full screen) and the window buttons. Skins can't contain programs. To make your own skin or add one to the official catalog, see **[SKINS.md](SKINS.md)**.
 
 ## Requirements
 

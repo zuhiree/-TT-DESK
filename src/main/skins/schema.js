@@ -12,11 +12,25 @@ const TYPES = ['skin', 'wallpapers'];
 const TIERS = ['free', 'pro'];
 const FONTS = ['system', 'rounded', 'serif', 'mono'];
 const TASKBAR_STYLES = ['transparent', 'solid', 'floating'];
-const TASKBAR_LAYOUTS = ['center', 'start'];
+const TASKBAR_LAYOUTS = ['center', 'start', 'dock'];
+const TASKBAR_POSITIONS = ['bottom', 'top', 'left', 'right'];
 const ICON_SHAPES = ['squircle', 'rounded', 'circle', 'square'];
+// How every app icon is drawn: plain (as the app ships it), tile (on a coloured square), plate (raised,
+// with a soft shadow and gloss), neon (glowing outline on a dark plate), mono (one tint colour), glass
+const ICON_STYLES = ['plain', 'tile', 'plate', 'neon', 'mono', 'glass'];
+// Drawn icons a skin can give by role; TT Desk knows which apps (on each phone brand) fill each role
+const ICON_ROLES = [
+  'phone', 'contacts', 'messages', 'camera', 'gallery', 'settings', 'files', 'browser', 'store', 'music',
+  'video', 'clock', 'calculator', 'calendar', 'mail', 'maps', 'notes', 'weather', 'downloads', 'security',
+];
+const LAUNCHER_STYLES = ['panel', 'menu', 'fullscreen'];
+const WINDOW_BUTTONS = ['default', 'windows', 'mac'];
+const WINDOW_TITLES = ['start', 'center'];
+const CLOCK_WIDGETS = ['analog', 'digital'];
 const COLOR_KEYS = [
   'accent', 'accent2', 'text', 'textSoft', 'glass', 'glassBorder', 'glassDark', 'glassDarkBorder',
   'taskbar', 'taskbarPanel', 'windowBar', 'windowBarText', 'desktopText', 'clockAccent',
+  'iconPlate', 'iconGlow', 'iconTint', 'launcher',
 ];
 
 // Package layout: theme.json + these folders. Only images inside them, a few text files at the root.
@@ -309,7 +323,7 @@ function extname(p) {
 
 function validateAppearance(a) {
   if (!isObj(a)) fail('theme-invalid', 'appearance must be an object');
-  onlyKeys(a, ['colors', 'radius', 'blur', 'font', 'taskbar', 'icons'], 'appearance');
+  onlyKeys(a, ['colors', 'radius', 'blur', 'font', 'taskbar', 'icons', 'launcher', 'windows', 'widgets'], 'appearance');
   const out = {};
   if (a.colors !== undefined) {
     if (!isObj(a.colors)) fail('theme-invalid', 'appearance.colors must be an object');
@@ -327,17 +341,25 @@ function validateAppearance(a) {
   if (a.font !== undefined) out.font = oneOf(a.font, FONTS, 'appearance.font');
   if (a.taskbar !== undefined) {
     if (!isObj(a.taskbar)) fail('theme-invalid', 'appearance.taskbar must be an object');
-    onlyKeys(a.taskbar, ['style', 'layout', 'height'], 'appearance.taskbar');
+    onlyKeys(a.taskbar, ['style', 'layout', 'height', 'position'], 'appearance.taskbar');
     out.taskbar = {};
     if (a.taskbar.style !== undefined) out.taskbar.style = oneOf(a.taskbar.style, TASKBAR_STYLES, 'appearance.taskbar.style');
     if (a.taskbar.layout !== undefined) out.taskbar.layout = oneOf(a.taskbar.layout, TASKBAR_LAYOUTS, 'appearance.taskbar.layout');
     if (a.taskbar.height !== undefined) out.taskbar.height = int(a.taskbar.height, 48, 76, 'appearance.taskbar.height');
+    if (a.taskbar.position !== undefined) out.taskbar.position = oneOf(a.taskbar.position, TASKBAR_POSITIONS, 'appearance.taskbar.position');
   }
   if (a.icons !== undefined) {
     if (!isObj(a.icons)) fail('theme-invalid', 'appearance.icons must be an object');
-    onlyKeys(a.icons, ['shape', 'start', 'apps'], 'appearance.icons');
+    onlyKeys(a.icons, ['shape', 'style', 'start', 'apps', 'roles'], 'appearance.icons');
     out.icons = {};
     if (a.icons.shape !== undefined) out.icons.shape = oneOf(a.icons.shape, ICON_SHAPES, 'appearance.icons.shape');
+    if (a.icons.style !== undefined) out.icons.style = oneOf(a.icons.style, ICON_STYLES, 'appearance.icons.style');
+    if (a.icons.roles !== undefined) {
+      if (!isObj(a.icons.roles)) fail('theme-invalid', 'appearance.icons.roles must be an object');
+      onlyKeys(a.icons.roles, ICON_ROLES, 'appearance.icons.roles');
+      out.icons.roles = {};
+      for (const [role, file] of Object.entries(a.icons.roles)) out.icons.roles[role] = assetPath(file, ['icons'], `appearance.icons.roles.${role}`);
+    }
     if (a.icons.start !== undefined) out.icons.start = assetPath(a.icons.start, ['icons'], 'appearance.icons.start');
     if (a.icons.apps !== undefined) {
       if (!isObj(a.icons.apps)) fail('theme-invalid', 'appearance.icons.apps must be an object');
@@ -349,6 +371,25 @@ function validateAppearance(a) {
         out.icons.apps[pkg] = assetPath(file, ['icons'], `appearance.icons.apps.${pkg}`);
       }
     }
+  }
+  if (a.launcher !== undefined) {
+    if (!isObj(a.launcher)) fail('theme-invalid', 'appearance.launcher must be an object');
+    onlyKeys(a.launcher, ['style'], 'appearance.launcher');
+    out.launcher = {};
+    if (a.launcher.style !== undefined) out.launcher.style = oneOf(a.launcher.style, LAUNCHER_STYLES, 'appearance.launcher.style');
+  }
+  if (a.windows !== undefined) {
+    if (!isObj(a.windows)) fail('theme-invalid', 'appearance.windows must be an object');
+    onlyKeys(a.windows, ['buttons', 'title'], 'appearance.windows');
+    out.windows = {};
+    if (a.windows.buttons !== undefined) out.windows.buttons = oneOf(a.windows.buttons, WINDOW_BUTTONS, 'appearance.windows.buttons');
+    if (a.windows.title !== undefined) out.windows.title = oneOf(a.windows.title, WINDOW_TITLES, 'appearance.windows.title');
+  }
+  if (a.widgets !== undefined) {
+    if (!isObj(a.widgets)) fail('theme-invalid', 'appearance.widgets must be an object');
+    onlyKeys(a.widgets, ['clock'], 'appearance.widgets');
+    out.widgets = {};
+    if (a.widgets.clock !== undefined) out.widgets.clock = oneOf(a.widgets.clock, CLOCK_WIDGETS, 'appearance.widgets.clock');
   }
   return out;
 }
@@ -420,6 +461,7 @@ function themeFiles(theme) {
   const a = theme.appearance || {};
   if (a.icons && a.icons.start) files.add(a.icons.start);
   if (a.icons && a.icons.apps) Object.values(a.icons.apps).forEach((f) => files.add(f));
+  if (a.icons && a.icons.roles) Object.values(a.icons.roles).forEach((f) => files.add(f));
   if (theme.wallpaper) files.add(theme.wallpaper.file);
   theme.wallpapers.forEach((w) => files.add(w.file));
   if (theme.preview) files.add(theme.preview);
@@ -482,7 +524,14 @@ module.exports = {
   FONTS,
   TASKBAR_STYLES,
   TASKBAR_LAYOUTS,
+  TASKBAR_POSITIONS,
   ICON_SHAPES,
+  ICON_STYLES,
+  ICON_ROLES,
+  LAUNCHER_STYLES,
+  WINDOW_BUTTONS,
+  WINDOW_TITLES,
+  CLOCK_WIDGETS,
   COLOR_KEYS,
   PACKAGE_DIRS,
   IMAGE_EXT,

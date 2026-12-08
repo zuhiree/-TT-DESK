@@ -18,7 +18,7 @@
         "name": "Top Tutorials",
         "url": "https://github.com/zuhiree/-TT-DESK"
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "futuristic",
       "tags": [
         "glass",
@@ -28,9 +28,9 @@
       ],
       "featured": true,
       "preview": "previews/tt.aurora-glass.jpg",
-      "download": "packages/tt.aurora-glass-1.0.0.ttskin",
-      "sha256": "67cb5f3170180d1240fed109c7ebfa9fcdcf34da1efdc024dedc815fa7049798",
-      "size": 351306,
+      "download": "packages/tt.aurora-glass-1.1.0.ttskin",
+      "sha256": "1ebaec30abfde660e85e8bcb4d4648ae9a1b25217b6453d439e008260cd89355",
+      "size": 821083,
       "license": {
         "name": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -57,7 +57,7 @@
         "name": "Top Tutorials",
         "url": "https://github.com/zuhiree/-TT-DESK"
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "macos",
       "tags": [
         "dock",
@@ -67,9 +67,9 @@
       ],
       "featured": true,
       "preview": "previews/tt.breeze-dock.jpg",
-      "download": "packages/tt.breeze-dock-1.0.0.ttskin",
-      "sha256": "0edb5adb33244b6f5eb0630adb7bfce43227de943507deaa8a98e4367e41cbe5",
-      "size": 226143,
+      "download": "packages/tt.breeze-dock-1.1.0.ttskin",
+      "sha256": "bf134f0bac7748527c995bf27fef1cf787b52765f7c5e96ccad47ae2d7394919",
+      "size": 559402,
       "license": {
         "name": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -96,7 +96,7 @@
         "name": "Top Tutorials",
         "url": "https://github.com/zuhiree/-TT-DESK"
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "windows",
       "tags": [
         "blue",
@@ -105,9 +105,9 @@
       ],
       "featured": true,
       "preview": "previews/tt.glacier-tiles.jpg",
-      "download": "packages/tt.glacier-tiles-1.0.0.ttskin",
-      "sha256": "c497566af7100ff3ae35537fa4cf400f04bb32786dc673d8c83bb23e9ddbd8fd",
-      "size": 151571,
+      "download": "packages/tt.glacier-tiles-1.1.0.ttskin",
+      "sha256": "af02bb245d942a6b7643a2e894eb7b7a98d270dd1def615b003093f2af3543df",
+      "size": 266282,
       "license": {
         "name": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -134,7 +134,7 @@
         "name": "Top Tutorials",
         "url": "https://github.com/zuhiree/-TT-DESK"
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "gaming",
       "tags": [
         "neon",
@@ -144,9 +144,9 @@
       ],
       "featured": true,
       "preview": "previews/tt.neon-arena.jpg",
-      "download": "packages/tt.neon-arena-1.0.0.ttskin",
-      "sha256": "f10009a3744ca8fae99cbadc8e0e2b39525963f01eb49ec4ec2b147877848c08",
-      "size": 442784,
+      "download": "packages/tt.neon-arena-1.1.0.ttskin",
+      "sha256": "2fe11c02fab924464e12aa0ee42ba22798ccc6906131c7ba1082d845aa759100",
+      "size": 1459155,
       "license": {
         "name": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -173,7 +173,7 @@
         "name": "Top Tutorials",
         "url": "https://github.com/zuhiree/-TT-DESK"
       },
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "minimal",
       "tags": [
         "light",
@@ -182,9 +182,9 @@
       ],
       "featured": false,
       "preview": "previews/tt.paper-calm.jpg",
-      "download": "packages/tt.paper-calm-1.0.0.ttskin",
-      "sha256": "f81150a2b255673dbde8a2aa3f895b7dd9efc662201e5a1673f82467d133f8ed",
-      "size": 240550,
+      "download": "packages/tt.paper-calm-1.1.0.ttskin",
+      "sha256": "55b29de06b8ee37d969487869ca5f94ecbd920628f30748d4f825286c9458db9",
+      "size": 450402,
       "license": {
         "name": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/"

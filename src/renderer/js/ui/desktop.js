@@ -5,6 +5,7 @@ import { t } from '../i18n.js';
 import { icon, appIconHtml, fallbackIcon, escapeHtml } from '../icons.js';
 import { renderWallpaper, wallpaperIsDark } from './wallpaper.js';
 import { skinWallpaper } from '../theme.js';
+import { formatTime, formatDate, clockWidgetStyle, toggleClockPanel } from './clock.js';
 import { openApp, openMirror, openWebSearch, mediaAction } from '../controller.js';
 import { appContextMenu, togglePin } from './appmenu.js';
 import { contextMenu } from './toast.js';
@@ -21,7 +22,7 @@ export function initDesktop(root) {
         <input type="text" spellcheck="false" autocomplete="off">
         <div class="w-search-results glass"></div>
       </div>
-      <div class="w-clock"><svg viewBox="0 0 200 200" class="clock-svg"></svg></div>
+      <div class="w-clock"><svg viewBox="0 0 200 200" class="clock-svg"></svg><div class="w-digital"><div class="wd-time"></div><div class="wd-date"></div></div></div>
       <div class="w-media glass-dark">
         <div class="w-media-art"></div>
         <div class="w-media-info">
@@ -83,6 +84,11 @@ export function initDesktop(root) {
     applyWidgets();
     renderIcons();
   });
+  on('skin-changed', () => applyWidgets());
+  on('taskbar-layout', () => {
+    applyWidgetPositions();
+    renderIcons();
+  });
   on('media', renderMedia);
   on('device-selected', () => {
     renderIcons();
@@ -94,6 +100,20 @@ export function initDesktop(root) {
   makeWidgetDraggable(els.search, 'search');
   makeWidgetDraggable(els.clock, 'clock');
   makeWidgetDraggable(els.media, 'media');
+  for (const [key, el] of [['search', els.search], ['clock', els.clock], ['media', els.media]]) {
+    makeWidgetResizable(el, key);
+    el.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('input')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      contextMenu(e.clientX, e.clientY, [
+        key === 'clock' ? { label: t('clockSettings'), icon: icon('clock', 16), action: () => toggleClockPanel(els.clock) } : null,
+        { label: t('widgetResetSize'), icon: icon('resize', 16), action: () => setWidgetScale(key, 1) },
+        { label: t('resetWidgets'), icon: icon('refresh', 16), action: () => saveSettings({ widgetLayout: {}, widgetScale: {} }) },
+        { label: t('widgetHide'), icon: icon('eyeOff', 16), action: () => saveSettings({ widgets: { ...(state.settings.widgets || {}), [key]: false } }) },
+      ]);
+    });
+  }
   return els.windows;
 }
 
@@ -117,7 +137,10 @@ function applyWidgets() {
   els.clock.style.display = w.clock === false ? 'none' : '';
   els.media.style.display = w.media === false ? 'none' : '';
   els.input.placeholder = t('searchPlaceholder');
+  els.clock.classList.toggle('digital', clockWidgetStyle() === 'digital');
+  tickClock();
   applyWidgetPositions();
+  applyWidgetScale();
 }
 
 async function saveSettings(patch) {
@@ -141,8 +164,9 @@ function applyWidgetPositions() {
       continue;
     }
     el.classList.add('floating');
-    const w = el.offsetWidth || 200;
-    const h = el.offsetHeight || 100;
+    const box = el.getBoundingClientRect();
+    const w = box.width || el.offsetWidth || 200;
+    const h = box.height || el.offsetHeight || 100;
     Object.assign(el.style, {
       insetInlineStart: 'auto', insetInlineEnd: 'auto', right: 'auto',
       left: Math.max(0, Math.min(a.width - w, p.x * a.width)) + 'px',
@@ -151,10 +175,79 @@ function applyWidgetPositions() {
   }
 }
 
+// ------------------------------------------------------------------ widget size
+const SCALE_MIN = 0.6;
+const SCALE_MAX = 1.8;
+
+function widgetScale(key) {
+  const v = (state.settings.widgetScale || {})[key];
+  return Number.isFinite(v) ? Math.min(SCALE_MAX, Math.max(SCALE_MIN, v)) : 1;
+}
+
+// The widget grows from the corner it is attached to, so it never slides off the screen
+function scaleOrigin(key, el) {
+  const rtl = document.documentElement.dir === 'rtl';
+  const start = rtl ? 'right' : 'left';
+  const end = rtl ? 'left' : 'right';
+  if (el.classList.contains('floating')) return 'top left';
+  return key === 'media' ? `center ${end}` : `top ${start}`;
+}
+
+function applyWidgetScale() {
+  for (const [key, el] of [['search', els.search], ['clock', els.clock], ['media', els.media]]) {
+    const s = widgetScale(key);
+    el.style.transformOrigin = scaleOrigin(key, el);
+    el.style.transform = s === 1 ? '' : `scale(${s})`;
+  }
+}
+
+function setWidgetScale(key, s) {
+  const all = { ...(state.settings.widgetScale || {}) };
+  if (s === 1) delete all[key];
+  else all[key] = Math.round(s * 100) / 100;
+  saveSettings({ widgetScale: all });
+}
+
+function makeWidgetResizable(el, key) {
+  const h = document.createElement('div');
+  h.className = 'w-resize';
+  h.title = t('widgetResize');
+  h.innerHTML = icon('resize', 13);
+  el.appendChild(h);
+  h.addEventListener('dblclick', () => setWidgetScale(key, 1));
+  h.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rtl = document.documentElement.dir === 'rtl';
+    const start = widgetScale(key);
+    const base = el.offsetWidth;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    el.classList.add('resizing');
+    let cur = start;
+    const move = (ev) => {
+      // dragging away from the widget makes it bigger, towards it smaller
+      const dx = (ev.clientX - sx) * (rtl ? -1 : 1) * (key === 'media' && !el.classList.contains('floating') ? -1 : 1);
+      const dy = ev.clientY - sy;
+      cur = Math.min(SCALE_MAX, Math.max(SCALE_MIN, start + (dx + dy) / 2 / base));
+      el.style.transform = `scale(${cur})`;
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      el.classList.remove('resizing');
+      setWidgetScale(key, cur);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
+
 function makeWidgetDraggable(el, key) {
   let dragged = false;
   el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('input, button, .w-search-results')) return;
+    if (e.button !== 0 || e.target.closest('input, button, .w-search-results, .w-resize')) return;
     const a = widgetArea();
     const r = el.getBoundingClientRect();
     const sx = e.clientX;
@@ -170,7 +263,7 @@ function makeWidgetDraggable(el, key) {
       if (!moved) {
         moved = true;
         el.classList.add('floating', 'dragging');
-        Object.assign(el.style, { insetInlineStart: 'auto', insetInlineEnd: 'auto', right: 'auto' });
+        Object.assign(el.style, { insetInlineStart: 'auto', insetInlineEnd: 'auto', right: 'auto', transformOrigin: 'top left' });
       }
       el.style.left = Math.max(0, Math.min(a.width - r.width, ox + dx)) + 'px';
       el.style.top = Math.max(0, Math.min(a.height - r.height, oy + dy)) + 'px';
@@ -293,7 +386,7 @@ function startIconDrag(e, b, pkg, pos) {
     if (!moved) return;
     b.dataset.dragged = '1';
     setTimeout(() => delete b.dataset.dragged, 400);
-    if (pkg !== '__mirror__' && overTaskbar(ev.clientY)) {
+    if (pkg !== '__mirror__' && overTaskbar(ev.clientX, ev.clientY)) {
       if (!(state.settings.pinnedTaskbar || []).includes(pkg)) togglePin('pinnedTaskbar', pkg);
       renderIcons();
       return;
@@ -313,14 +406,18 @@ function startIconDrag(e, b, pkg, pos) {
   window.addEventListener('pointerup', up);
 }
 
-function overTaskbar(clientY) {
+// The taskbar can be on any side of the screen (or be a dock), so test the point against its box
+export function overTaskbar(x, y) {
   const tb = document.querySelector('.taskbar');
-  return tb && clientY >= tb.getBoundingClientRect().top;
+  if (!tb) return false;
+  const r = tb.getBoundingClientRect();
+  const m = 8;
+  return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
 }
 
 // Used by the app drawer: drop an app on the desktop (or on the taskbar to pin it)
 export async function dropAppAt(pkg, clientX, clientY) {
-  if (overTaskbar(clientY)) {
+  if (overTaskbar(clientX, clientY)) {
     if (!(state.settings.pinnedTaskbar || []).includes(pkg)) await togglePin('pinnedTaskbar', pkg);
     return;
   }
@@ -354,6 +451,10 @@ function buildClock() {
 function tickClock() {
   const svg = els.clock.querySelector('svg');
   const d = new Date();
+  if (els.clock.classList.contains('digital')) {
+    els.clock.querySelector('.wd-time').textContent = formatTime(d);
+    els.clock.querySelector('.wd-date').textContent = formatDate(d, 'long');
+  }
   const s = d.getSeconds();
   const m = d.getMinutes() + s / 60;
   const h = (d.getHours() % 12) + m / 60;
