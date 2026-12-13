@@ -10,6 +10,7 @@ import { initConnect, showConnect, refreshTools } from './ui/connect.js';
 import { closeMenu, toast } from './ui/toast.js';
 import { t } from './i18n.js';
 import { applyTheme, initLook } from './theme.js';
+import { initGlyphs } from './ui/glyphs.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -33,6 +34,7 @@ async function boot() {
   state.skinActive = await dd.invoke('skins:active').catch(() => null);
   applyTheme(state.skinActive ? state.skinActive.skin : null);
   initLook();
+  initGlyphs();
 
   const app = document.getElementById('app');
   app.innerHTML = '<div id="desktop"></div><div class="taskbar"></div>';
@@ -71,6 +73,7 @@ async function boot() {
   }
   installShortcuts(wm);
   for (const e of (state.skinActive && state.skinActive.errors) || []) toast(t('skSkinError', e.id || ''), 'error', 8000);
+  setTimeout(() => import('./ui/skinstore.js').then((m) => m.checkSkinUpdates()), 6000);
   dd.on('app:update', ({ version, url }) => {
     toast(t('updateAvailable', version), 'ok', 20000, { label: t('downloadUpdate'), onClick: () => dd.invoke('shell:external', url) });
   });

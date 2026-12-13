@@ -35,6 +35,8 @@ const WIDGET_CARDS = ['glass', 'solid', 'outline', 'neon', 'clear'];
 const TASKBAR_MAXIMIZED = ['keep', 'solid'];
 const VARIANT_MODES = ['light', 'dark'];
 const FONT_ROLES = ['ui', 'display'];
+// tile, neon, mono and glass icons: drawn in the skin's colors, or each app in its own color
+const ICON_COLORS = ['theme', 'app'];
 const COLOR_KEYS = [
   'accent', 'accent2', 'text', 'textSoft', 'glass', 'glassBorder', 'glassDark', 'glassDarkBorder',
   'taskbar', 'taskbarPanel', 'windowBar', 'windowBarText', 'desktopText', 'clockAccent',
@@ -390,10 +392,11 @@ function validateAppearance(a) {
   }
   if (a.icons !== undefined) {
     if (!isObj(a.icons)) fail('theme-invalid', 'appearance.icons must be an object');
-    onlyKeys(a.icons, ['shape', 'style', 'start', 'apps', 'roles'], 'appearance.icons');
+    onlyKeys(a.icons, ['shape', 'style', 'color', 'start', 'apps', 'roles'], 'appearance.icons');
     out.icons = {};
     if (a.icons.shape !== undefined) out.icons.shape = oneOf(a.icons.shape, ICON_SHAPES, 'appearance.icons.shape');
     if (a.icons.style !== undefined) out.icons.style = oneOf(a.icons.style, ICON_STYLES, 'appearance.icons.style');
+    if (a.icons.color !== undefined) out.icons.color = oneOf(a.icons.color, ICON_COLORS, 'appearance.icons.color');
     if (a.icons.roles !== undefined) {
       if (!isObj(a.icons.roles)) fail('theme-invalid', 'appearance.icons.roles must be an object');
       onlyKeys(a.icons.roles, ICON_ROLES, 'appearance.icons.roles');
@@ -612,6 +615,7 @@ module.exports = {
   TASKBAR_MAXIMIZED,
   VARIANT_MODES,
   FONT_ROLES,
+  ICON_COLORS,
   COLOR_KEYS,
   PACKAGE_DIRS,
   OPTIONAL_DIRS,

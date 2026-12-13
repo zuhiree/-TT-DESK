@@ -189,17 +189,25 @@ export function fallbackIcon(pkg, name = '') {
   for (const [re, glyph, c1, c2] of RULES) if (re.test(key)) return iconTile(glyph, c1, c2);
   const [c1, c2] = hashColor(pkg);
   const letter = (name || pkg.split('.').pop() || '?').trim().charAt(0).toUpperCase();
-  return `<div class="app-tile" style="background:linear-gradient(140deg,${c1},${c2})"><span class="app-letter">${escapeHtml(letter)}</span></div>`;
+  return `<div class="app-tile" style="background:linear-gradient(140deg,${c1},${c2});--tile-c:${c1}"><span class="app-letter">${escapeHtml(letter)}</span></div>`;
 }
 
 function iconTile(glyph, c1, c2) {
-  return `<div class="app-tile" style="background:linear-gradient(140deg,${c1},${c2})"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${GLYPH[glyph]}</svg></div>`;
+  return `<div class="app-tile" style="background:linear-gradient(140deg,${c1},${c2});--tile-c:${c1}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${GLYPH[glyph]}</svg></div>`;
 }
+
+// Themed symbol markup for an icon, provided by ui/glyphs.js once it starts (kept as a hook so this
+// file stays free of interface dependencies)
+let glyphHtml = () => '';
+export function setGlyphProvider(fn) {
+  glyphHtml = typeof fn === 'function' ? fn : () => '';
+}
+const cachedGlyphHtml = (src) => glyphHtml(src) || '';
 
 export function appIconHtml(app) {
   const o = app ? overrideHtml(app.pkg) : null;
   if (o) return o;
-  if (app && app.icon) return `<img class="app-img" src="${escapeAttr(app.icon)}" alt="" draggable="false">`;
+  if (app && app.icon) return `<img class="app-img" src="${escapeAttr(app.icon)}" data-pkg="${escapeAttr(app.pkg || '')}" alt="" draggable="false">${cachedGlyphHtml(app.icon)}`;
   return fallbackIcon(app ? app.pkg : '', app ? app.name : '');
 }
 

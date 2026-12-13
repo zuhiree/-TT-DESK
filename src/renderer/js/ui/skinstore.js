@@ -50,6 +50,35 @@ export function useSkinState(r) {
   emit('skin-changed', r.active);
 }
 
+// At start-up: installed skins with a newer version in the catalog are offered in one toast,
+// because a skin installed before an update keeps its old look until it is updated
+export async function checkSkinUpdates() {
+  try {
+    const [cat, inst] = await Promise.all([dd.invoke('skins:catalog', false), dd.invoke('skins:installed')]);
+    const ids = new Set((inst && inst.skins ? inst.skins : []).map((r) => r.id));
+    const updates = (cat && cat.skins ? cat.skins : []).filter((s) => s.updateAvailable && ids.has(s.id) && !s.locked && s.compatible);
+    if (!updates.length) return;
+    const names = updates.map((s) => L(s.name)).join(', ');
+    toast(t('skUpdatesReady', names), 'ok', 20000, {
+      label: t('skUpdateAll'),
+      onClick: async () => {
+        for (const s of updates) {
+          try {
+            const r = await dd.invoke('skins:install', s.id);
+            if (r && r.reapply) useSkinState(r);
+          } catch (e) {
+            toast(skinErrorText(e), 'error', 7000);
+            return;
+          }
+        }
+        toast(t('skUpdatedToast', names), 'ok', 3000);
+      },
+    });
+  } catch {
+    /* offline or no catalog: try next time */
+  }
+}
+
 export function openSkinStore(startView = 'discover') {
   const wm = windowManager();
   if (win && !win.closed) {

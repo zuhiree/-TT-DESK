@@ -162,6 +162,7 @@ export function createMock() {
       return Object.keys(patch).length ? change(patch) : skinState();
     },
     'skins:details': async (id) => resolveTheme(await loadTheme(id)),
+    'apps:icon-data': (pkg) => (apps.find((a) => a.pkg === pkg) || {}).icon || null,
     // Live preview in the demo: the theme is read from the repository, nothing is installed until kept
     'skins:preview-start': async (id) => {
       const e = (await loadCatalog()).skins.find((x) => x.id === id);

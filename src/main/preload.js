@@ -5,7 +5,7 @@ const INVOKE = new Set([
   'tools:detect', 'tools:download', 'tools:choose',
   'devices:list', 'device:info', 'device:foreground', 'device:battery', 'device:power', 'device:set-power', 'device:notifications', 'device:media', 'device:key',
   'device:tcpip', 'device:connect', 'device:pair', 'device:disconnect', 'device:open-url',
-  'apps:list', 'apps:force-stop', 'apps:uninstall', 'apps:launch-main', 'apps:set-icon',
+  'apps:list', 'apps:force-stop', 'apps:uninstall', 'apps:launch-main', 'apps:set-icon', 'apps:icon-data',
   'files:push', 'session:start', 'session:stop', 'native:open',
   'settings:get', 'settings:set', 'profiles:get', 'profiles:set', 'wallpaper:choose',
   'clipboard:read', 'clipboard:write', 'window:fullscreen', 'shell:external', 'app:info',

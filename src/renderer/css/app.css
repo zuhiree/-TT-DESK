@@ -936,3 +936,35 @@ body.reduce-transparency .glass-chip { background: rgb(20, 26, 38); }
 .set-range { display: flex; align-items: center; gap: 10px; }
 .set-range input[type=range] { flex: 1; accent-color: var(--accent); }
 .set-range .rl { font-size: 12px; color: var(--text-soft); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- themed app icons (ui/glyphs.js) */
+/* In the tile, neon, mono and glass styles every app icon is redrawn from its symbol. Icons whose
+   symbol cannot be found (photos, game artwork) keep their picture on the plate above. */
+.app-glyph { display: none; }
+body.skin-glyphs :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico):has(> .app-glyph) > .app-img { display: none; }
+body.skin-glyphs :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico):has(> .app-glyph)::after { content: none !important; }
+body.skin-glyphs :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico) > .app-glyph { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; pointer-events: none; }
+.app-glyph > b { display: block; width: 58%; height: 58%; }
+.app-glyph > b > i { display: block; width: 100%; height: 100%; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; background: var(--gc, #fff); }
+
+/* tile: a white symbol on the tile; with icons.color "app" each tile takes the app's own color */
+body.skin-ic-tile .app-glyph { --gc: #fff; }
+body.skin-ic-tile .app-glyph > b { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2)); }
+body.skin-ic-tile.skin-iccolor-app .app-glyph.has-hue { background: linear-gradient(160deg, hsl(var(--app-h) 64% 52%), hsl(var(--app-h) 68% 38%)); }
+
+/* neon: a glowing symbol and ring, in the skin's glow color or each app's own color */
+body.skin-ic-neon :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico):has(> .app-glyph) { box-shadow: none; }
+body.skin-ic-neon .app-glyph { --gc: var(--skin-icon-glow, var(--accent)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--gc) 85%, transparent), 0 0 12px color-mix(in srgb, var(--gc) 45%, transparent), inset 0 0 12px color-mix(in srgb, var(--gc) 22%, transparent); }
+body.skin-ic-neon.skin-iccolor-app .app-glyph.has-hue { --gc: hsl(var(--app-h) 100% 62%); }
+body.skin-ic-neon .app-glyph > b { filter: drop-shadow(0 0 2px var(--gc)) drop-shadow(0 0 6px color-mix(in srgb, var(--gc) 70%, transparent)); }
+body.skin-ic-neon.skin-iccolor-app :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico) > .app-tile .app-letter { color: var(--tile-c, #fff); text-shadow: 0 0 8px var(--tile-c, transparent); }
+body.skin-ic-neon.skin-iccolor-app :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico) > .app-tile svg { stroke: var(--tile-c, var(--skin-icon-glow, var(--accent))); filter: drop-shadow(0 0 4px var(--tile-c, transparent)); }
+
+/* mono: ink on paper */
+body.skin-ic-mono .app-glyph { --gc: var(--skin-icon-tint, #334155); }
+body.skin-ic-mono.skin-iccolor-app .app-glyph.has-hue { --gc: hsl(var(--app-h) 42% 36%); }
+
+/* glass: a light symbol on frosted glass */
+body.skin-ic-glass .app-glyph { --gc: var(--skin-icon-tint, #fff); }
+body.skin-ic-glass.skin-iccolor-app .app-glyph.has-hue { --gc: hsl(var(--app-h) 90% 82%); }
+body.skin-ic-glass .app-glyph > b { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28)); }

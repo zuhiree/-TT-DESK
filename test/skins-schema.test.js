@@ -246,6 +246,8 @@ test('theme 1.5: fonts, motion, light/dark variants, borders, shadows, widget ca
   assert.strictEqual(bad({ windows: { border: { color: 'expression(1)' } } }), 'theme-invalid');
   assert.strictEqual(bad({ widgets: { card: 'video' } }), 'theme-invalid');
   assert.strictEqual(bad({ taskbar: { maximized: 'hide' } }), 'theme-invalid');
+  assert.strictEqual(S.validateTheme(f.theme({ appearance: { icons: { style: 'neon', color: 'app' } } })).appearance.icons.color, 'app');
+  assert.strictEqual(bad({ icons: { color: 'rainbow' } }), 'theme-invalid');
 });
 
 test('package paths: fonts/ holds WOFF2 fonts only, and only there', () => {

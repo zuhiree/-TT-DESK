@@ -229,6 +229,18 @@ function registerIpc() {
   handle('apps:force-stop', (serial, pkg) => adb.forceStop(serial, pkg));
   handle('apps:uninstall', (serial, pkg) => adb.uninstall(serial, pkg));
   handle('apps:launch-main', (serial, pkg) => adb.launchOnMain(serial, pkg));
+  // A small copy of an app icon for the page to read (themed icons): the page cannot read
+  // ddicon:// pictures itself. 96×96 PNG when the system can decode it, else the file as it is.
+  handle('apps:icon-data', (pkg) => {
+    const file = apps.iconPath(String(pkg || ''));
+    if (!file) return null;
+    const buf = fs.readFileSync(file);
+    if (buf.length > 4 * 1024 * 1024) return null;
+    const img = nativeImage.createFromBuffer(buf);
+    if (!img.isEmpty()) return img.resize({ width: 96, height: 96, quality: 'best' }).toDataURL();
+    const type = sniffType(buf);
+    return /^image\/(png|jpeg|webp)$/.test(type) ? `data:${type};base64,${buf.toString('base64')}` : null;
+  });
   handle('apps:set-icon', async (pkg) => {
     const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
