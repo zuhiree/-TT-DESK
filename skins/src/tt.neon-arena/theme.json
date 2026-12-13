@@ -6,81 +6,125 @@
     "en": "Neon Arena",
     "ar": "ساحة النيون"
   },
-  "version": "1.1.0",
+  "version": "2.0.0",
   "author": "Top Tutorials",
   "description": {
-    "en": "Hot pink neon, a retro sunset grid and round icons. Made for game nights.",
-    "ar": "نيون وردي وشبكة غروب كلاسيكية وأيقونات دائرية. لليالي الألعاب."
+    "en": "A gaming desktop that glows: every app becomes a neon sign in its own colour, a side taskbar, glowing windows and widgets, playful motion, and a neon city, circuit or pulse wallpaper.",
+    "ar": "سطح مكتب للألعاب يتوهج: كل تطبيق يصبح لافتة نيون بلونه، وشريط مهام جانبي، ونوافذ وأدوات متوهجة، وحركة مرحة، وخلفية مدينة نيون أو دوائر أو نبض."
   },
-  "license": "CC0-1.0",
-  "minAppVersion": "1.4.0",
+  "license": "CC0-1.0 (art), OFL-1.1 (fonts)",
+  "minAppVersion": "1.5.0",
   "appearance": {
     "colors": {
       "accent": "#ff2e88",
-      "accent2": "#8a2cff",
-      "glassDark": "rgba(24, 6, 40, 0.62)",
-      "glassDarkBorder": "rgba(255, 46, 136, 0.3)",
-      "taskbar": "rgba(14, 4, 26, 0.88)",
-      "taskbarPanel": "rgba(255, 46, 136, 0.1)",
-      "windowBar": "rgba(24, 8, 40, 0.98)",
+      "accent2": "#22d3ee",
+      "glassDark": "rgba(18, 6, 32, 0.66)",
+      "glassDarkBorder": "rgba(255, 46, 136, 0.32)",
+      "taskbar": "rgba(12, 4, 24, 0.86)",
+      "taskbarPanel": "rgba(255, 46, 136, 0.08)",
+      "windowBar": "rgba(20, 8, 36, 0.98)",
       "windowBarText": "#ffd6ec",
+      "desktopText": "#ffffff",
       "clockAccent": "#ff2e88",
-      "iconGlow": "#ff2e88"
+      "iconGlow": "#ff2e88",
+      "launcher": "rgba(10, 4, 20, 0.5)",
+      "panelText": "#ffe6f3"
+    },
+    "fonts": {
+      "ui": "fonts/Exo2.woff2",
+      "display": "fonts/Orbitron.woff2"
+    },
+    "motion": {
+      "preset": "playful",
+      "windows": "pop"
     },
     "radius": {
       "window": 10
     },
-    "blur": 16,
+    "blur": 18,
     "font": "system",
     "taskbar": {
       "style": "solid",
       "layout": "center",
       "height": 64,
-      "position": "left"
+      "position": "left",
+      "maximized": "solid"
     },
     "icons": {
       "shape": "circle",
       "style": "neon",
+      "color": "app",
+      "symbols": true,
       "start": "icons/start.png",
       "apps": {
-        "__mirror__": "icons/phone.png"
+        "__mirror__": "icons/sym-screen.png"
       },
       "roles": {
-        "phone": "icons/role-phone.png",
-        "contacts": "icons/role-contacts.png",
-        "messages": "icons/role-messages.png",
-        "camera": "icons/role-camera.png",
-        "gallery": "icons/role-gallery.png",
-        "settings": "icons/role-settings.png",
-        "files": "icons/role-files.png",
-        "browser": "icons/role-browser.png",
-        "store": "icons/role-store.png",
-        "music": "icons/role-music.png",
-        "video": "icons/role-video.png",
-        "clock": "icons/role-clock.png",
-        "calculator": "icons/role-calculator.png",
-        "calendar": "icons/role-calendar.png",
-        "mail": "icons/role-mail.png",
-        "maps": "icons/role-maps.png",
-        "notes": "icons/role-notes.png",
-        "weather": "icons/role-weather.png",
-        "downloads": "icons/role-downloads.png",
-        "security": "icons/role-security.png"
+        "phone": "icons/sym-phone.png",
+        "contacts": "icons/sym-contacts.png",
+        "messages": "icons/sym-messages.png",
+        "camera": "icons/sym-camera.png",
+        "gallery": "icons/sym-gallery.png",
+        "settings": "icons/sym-settings.png",
+        "files": "icons/sym-files.png",
+        "browser": "icons/sym-browser.png",
+        "store": "icons/sym-store.png",
+        "music": "icons/sym-music.png",
+        "video": "icons/sym-video.png",
+        "clock": "icons/sym-clock.png",
+        "calculator": "icons/sym-calculator.png",
+        "calendar": "icons/sym-calendar.png",
+        "mail": "icons/sym-mail.png",
+        "maps": "icons/sym-maps.png",
+        "notes": "icons/sym-notes.png",
+        "weather": "icons/sym-weather.png",
+        "downloads": "icons/sym-downloads.png",
+        "security": "icons/sym-security.png"
       }
     },
     "launcher": {
       "style": "fullscreen"
     },
     "windows": {
-      "buttons": "default"
+      "buttons": "default",
+      "title": "start",
+      "shadow": "glow",
+      "border": {
+        "width": 1,
+        "color": "rgba(255, 46, 136, 0.55)"
+      }
     },
     "widgets": {
-      "clock": "digital"
+      "clock": "digital",
+      "card": "neon",
+      "radius": 14
     }
   },
   "wallpaper": {
-    "file": "wallpapers/synthwave.jpg",
-    "dark": true
+    "file": "wallpapers/neon-city.jpg",
+    "dark": true,
+    "name": {
+      "en": "Neon city",
+      "ar": "مدينة النيون"
+    }
   },
+  "wallpapers": [
+    {
+      "file": "wallpapers/neon-circuit.jpg",
+      "dark": true,
+      "name": {
+        "en": "Circuit",
+        "ar": "دوائر"
+      }
+    },
+    {
+      "file": "wallpapers/neon-pulse.jpg",
+      "dark": true,
+      "name": {
+        "en": "Pulse",
+        "ar": "نبض"
+      }
+    }
+  ],
   "preview": "preview/preview.jpg"
 }

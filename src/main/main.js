@@ -11,7 +11,8 @@ const { NativeScrcpy } = require('./native');
 const { createSkinStore } = require('./skins');
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // corsEnabled: the page may use skin pictures as CSS masks (skin symbols drawn in the icon style)
+  { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -57,7 +58,7 @@ function registerProtocol() {
         const rel = parts.slice(1).join('/');
         const img = u.host === 'skin' ? skins.asset(parts[0], rel) : u.host === 'trial' ? skins.trialAsset(parts[0], rel) : await skins.preview(parts[0]).catch(() => null);
         if (!img) return new Response('not found', { status: 404 });
-        return new Response(img.buf, { headers: { 'content-type': img.type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
+        return new Response(img.buf, { headers: { 'content-type': img.type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' } });
       }
       let file = null;
       if (u.host === 'app') file = apps.iconPath(decodeURIComponent(u.pathname.slice(1)));

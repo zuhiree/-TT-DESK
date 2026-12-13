@@ -106,11 +106,9 @@ def icon_glass(role, paths, i):
       <g filter="url(#glow)">{glyph(paths, 'url(#b)', 1.8, 0.48)}</g></svg>'''
 
 
+# The four official free themes now use symbols drawn by symbols2.py (icons.symbols); only Aurora Glass
+# still uses these finished pictures.
 SKINS = {
-    'tt.glacier-tiles': icon_windows,
-    'tt.breeze-dock': icon_mac,
-    'tt.neon-arena': icon_neon,
-    'tt.paper-calm': icon_mono,
     'tt.aurora-glass': icon_glass,
 }
 

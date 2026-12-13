@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "id": "tt.onyx",
+  "type": "skin",
+  "name": {
+    "en": "Onyx",
+    "ar": "أونيكس"
+  },
+  "version": "1.0.0",
+  "author": "Top Tutorials",
+  "description": {
+    "en": "Black, quiet and elegant: white line icons on dark stone, thin outlined widgets, a slim floating taskbar, calm fades, and a black satin or graphite wallpaper.",
+    "ar": "أسود وهادئ وأنيق: أيقونات بخطوط بيضاء على حجر داكن، وأدوات بإطارات رفيعة، وشريط مهام عائم نحيف، وانتقالات هادئة، وخلفية ساتان أسود أو غرافيت."
+  },
+  "license": "CC0-1.0 (art), OFL-1.1 (fonts)",
+  "minAppVersion": "1.5.0",
+  "appearance": {
+    "colors": {
+      "accent": "#d9d9de",
+      "accent2": "#8e8e98",
+      "glassDark": "rgba(12, 12, 14, 0.5)",
+      "glassDarkBorder": "rgba(255, 255, 255, 0.18)",
+      "taskbar": "rgba(14, 14, 16, 0.78)",
+      "taskbarPanel": "rgba(255, 255, 255, 0.04)",
+      "windowBar": "rgba(18, 18, 20, 0.98)",
+      "windowBarText": "#ececee",
+      "desktopText": "#f4f4f6",
+      "clockAccent": "#ffffff",
+      "iconPlate": "#16161a",
+      "iconTint": "#ececf0",
+      "iconGlow": "#ffffff",
+      "launcher": "rgba(16, 16, 18, 0.9)",
+      "panelText": "#ececee",
+      "launcherText": "#ececee"
+    },
+    "fonts": {
+      "ui": "fonts/Outfit.woff2",
+      "display": "fonts/JosefinSans.woff2"
+    },
+    "motion": {
+      "preset": "calm",
+      "windows": "fade"
+    },
+    "radius": {
+      "window": 14
+    },
+    "blur": 26,
+    "font": "system",
+    "taskbar": {
+      "style": "floating",
+      "layout": "center",
+      "height": 56,
+      "position": "bottom",
+      "maximized": "solid"
+    },
+    "icons": {
+      "shape": "squircle",
+      "style": "mono",
+      "color": "theme",
+      "symbols": true,
+      "start": "icons/start.png",
+      "apps": {
+        "__mirror__": "icons/sym-screen.png"
+      },
+      "roles": {
+        "phone": "icons/sym-phone.png",
+        "contacts": "icons/sym-contacts.png",
+        "messages": "icons/sym-messages.png",
+        "camera": "icons/sym-camera.png",
+        "gallery": "icons/sym-gallery.png",
+        "settings": "icons/sym-settings.png",
+        "files": "icons/sym-files.png",
+        "browser": "icons/sym-browser.png",
+        "store": "icons/sym-store.png",
+        "music": "icons/sym-music.png",
+        "video": "icons/sym-video.png",
+        "clock": "icons/sym-clock.png",
+        "calculator": "icons/sym-calculator.png",
+        "calendar": "icons/sym-calendar.png",
+        "mail": "icons/sym-mail.png",
+        "maps": "icons/sym-maps.png",
+        "notes": "icons/sym-notes.png",
+        "weather": "icons/sym-weather.png",
+        "downloads": "icons/sym-downloads.png",
+        "security": "icons/sym-security.png"
+      }
+    },
+    "launcher": {
+      "style": "panel"
+    },
+    "windows": {
+      "buttons": "default",
+      "title": "center",
+      "shadow": "deep",
+      "border": {
+        "width": 1,
+        "color": "rgba(255, 255, 255, 0.1)"
+      }
+    },
+    "widgets": {
+      "clock": "digital",
+      "card": "outline",
+      "radius": 24
+    }
+  },
+  "wallpaper": {
+    "file": "wallpapers/onyx-silk.jpg",
+    "dark": true,
+    "name": {
+      "en": "Black satin",
+      "ar": "ساتان أسود"
+    }
+  },
+  "wallpapers": [
+    {
+      "file": "wallpapers/onyx-graphite.jpg",
+      "dark": true,
+      "name": {
+        "en": "Graphite",
+        "ar": "غرافيت"
+      }
+    }
+  ],
+  "preview": "preview/preview.jpg"
+}

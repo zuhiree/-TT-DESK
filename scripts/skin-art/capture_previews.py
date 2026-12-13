@@ -33,13 +33,15 @@ async def serve_repo(route):
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 OPEN = 'com.spotify.music'
 # skins whose preview shows the app list (their icon pack and launcher) instead of an open app
-SHOW_APPS = {'tt.glacier-tiles', 'tt.neon-arena', 'tt.paper-calm'}
+SHOW_APPS = {'tt.glacier-tiles', 'tt.neon-arena', 'tt.onyx', 'tt.paper-calm'}
+# skins whose preview shows the bare desktop (wallpaper, dock and widgets)
+SHOW_DESKTOP = {'tt.breeze-dock'}
 
 
 async def capture(browser, skin_id, out):
     page = await browser.new_page(viewport={'width': 1440, 'height': 900}, device_scale_factor=1)
     await page.route(BASE + '/**', serve_repo)
-    opener = '' if skin_id in SHOW_APPS else f'&open={OPEN}'
+    opener = '' if skin_id in SHOW_APPS or skin_id in SHOW_DESKTOP else f'&open={OPEN}'
     await page.goto(f'{BASE}/src/renderer/index.html?demo=1&lang=en&serial=DEMO-S24{opener}')
     await page.wait_for_timeout(2500)
     await page.evaluate("""async (id) => {

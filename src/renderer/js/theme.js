@@ -30,6 +30,7 @@ const COLOR_VARS = {
   iconTint: '--skin-icon-tint',
   launcher: '--skin-launcher-base',
   panelText: '--skin-panel-text',
+  launcherText: '--skin-launcher-text',
 };
 const BASE_STACK = 'system-ui, -apple-system, "Segoe UI", "SF Pro Text", Roboto, "SF Arabic", "Geeza Pro", Tahoma, sans-serif';
 const FONT_STACKS = {
@@ -158,6 +159,27 @@ function loadFont(family, url) {
   }
 }
 
+// Relative luminance of a hex or rgb()/rgba() colour below 0.35 (other colour forms count as light)
+export function isDark(color) {
+  const c = String(color).trim().toLowerCase();
+  let rgb = null;
+  const hex = /^#([0-9a-f]{3,8})$/.exec(c);
+  if (hex) {
+    const h = hex[1];
+    if (h.length === 3 || h.length === 4) rgb = [0, 1, 2].map((i) => parseInt(h[i] + h[i], 16));
+    else if (h.length === 6 || h.length === 8) rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  } else {
+    const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(c);
+    if (m) rgb = [m[1], m[2], m[3]].map(Number);
+  }
+  if (!rgb || rgb.some((v) => !Number.isFinite(v))) return false;
+  const [r, g, b] = rgb.map((v) => {
+    const x = Math.min(255, v) / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.35;
+}
+
 // ------------------------------------------------------------------------------- apply
 export function applyTheme(skin) {
   resetTheme();
@@ -172,6 +194,17 @@ export function applyTheme(skin) {
     if (okColor(colors[key])) setVar(cssVar, colors[key].trim());
   }
   if (variant) addClass(`skin-mode-${variant.mode}`);
+  // Start menu text: its search box and section titles follow it
+  if (okColor(colors.launcherText)) {
+    const c = colors.launcherText.trim();
+    setVar('--skin-launcher-soft', `color-mix(in srgb, ${c} 62%, transparent)`);
+    setVar('--skin-dsearch-text', c);
+    setVar('--skin-dsearch-bg', `color-mix(in srgb, ${c} 9%, transparent)`);
+    // dark names on a light full-screen launcher get a light halo instead of a dark shadow
+    if (isDark(c)) setVar('--skin-fs-shadow', '0 1px 2px rgba(255, 255, 255, 0.45)');
+  }
+  // pictures on dark icon plates are not multiplied into the plate (it would turn them black)
+  if (okColor(colors.iconPlate) && isDark(colors.iconPlate)) addClass('skin-plate-dark');
   const r = a.radius ? num(a.radius.window, 0, 28) : null;
   if (r !== null) setVar('--radius', `${r}px`);
   const blur = num(a.blur, 0, 40);
@@ -219,7 +252,8 @@ export function applyTheme(skin) {
   for (const [pkg, url] of Object.entries(ic.apps || {})) if (okUrl(url)) overrides[pkg] = url;
   const roles = {};
   for (const [role, url] of Object.entries(ic.roles || {})) if (ROLE_KEYS.includes(role) && okUrl(url)) roles[role] = url;
-  setIconOverrides(overrides, roles);
+  // Symbols are only drawn in the styles that redraw icons; otherwise they are shown as pictures
+  setIconOverrides(overrides, roles, ic.symbols === true && GLYPH_STYLES.includes(ic.style));
   const ln = a.launcher || {};
   if (ENUMS.launcher.includes(ln.style) && ln.style !== 'panel') addClass(`skin-launcher-${ln.style}`);
   const wn = a.windows || {};

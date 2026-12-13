@@ -6,60 +6,68 @@
     "en": "Breeze Dock",
     "ar": "نسيم الرصيف"
   },
-  "version": "1.1.0",
+  "version": "2.0.0",
   "author": "Top Tutorials",
   "description": {
-    "en": "A floating, centered dock, soft rounded windows and warm sunset dunes.",
-    "ar": "شريط عائم في الوسط ونوافذ ناعمة وكثبان الغروب الدافئة."
+    "en": "A calm desktop in the spirit of the Mac: a top bar and a floating dock, glossy rounded icons in every app’s own colour, full-screen apps, and desert dunes by day or by moonlight.",
+    "ar": "سطح مكتب هادئ بروح الماك: شريط علوي و Dock عائم، وأيقونات مستديرة لامعة بلون كل تطبيق، وقائمة تطبيقات بملء الشاشة، وكثبان صحراوية نهاراً أو تحت ضوء القمر."
   },
-  "license": "CC0-1.0",
-  "minAppVersion": "1.4.0",
+  "license": "CC0-1.0 (art), OFL-1.1 (fonts)",
+  "minAppVersion": "1.5.0",
   "appearance": {
     "colors": {
-      "accent": "#ff7a59",
-      "accent2": "#ffb36b",
-      "taskbar": "rgba(52, 30, 60, 0.42)",
-      "taskbarPanel": "rgba(255, 255, 255, 0)",
-      "windowBar": "rgba(44, 32, 52, 0.95)",
-      "windowBarText": "#fff1e8",
-      "clockAccent": "#ff7a59"
+      "accent2": "#ff9f5a",
+      "iconGlow": "#ffb36b"
+    },
+    "fonts": {
+      "ui": "fonts/Inter.woff2"
+    },
+    "motion": {
+      "preset": "smooth",
+      "windows": "zoom"
     },
     "radius": {
-      "window": 14
+      "window": 12
     },
     "blur": 34,
-    "font": "rounded",
+    "font": "system",
     "taskbar": {
       "style": "floating",
       "layout": "dock",
       "height": 68,
-      "position": "bottom"
+      "position": "bottom",
+      "maximized": "keep"
     },
     "icons": {
       "shape": "squircle",
       "style": "plate",
+      "color": "app",
+      "symbols": true,
       "start": "icons/start.png",
+      "apps": {
+        "__mirror__": "icons/sym-screen.png"
+      },
       "roles": {
-        "phone": "icons/role-phone.png",
-        "contacts": "icons/role-contacts.png",
-        "messages": "icons/role-messages.png",
-        "camera": "icons/role-camera.png",
-        "gallery": "icons/role-gallery.png",
-        "settings": "icons/role-settings.png",
-        "files": "icons/role-files.png",
-        "browser": "icons/role-browser.png",
-        "store": "icons/role-store.png",
-        "music": "icons/role-music.png",
-        "video": "icons/role-video.png",
-        "clock": "icons/role-clock.png",
-        "calculator": "icons/role-calculator.png",
-        "calendar": "icons/role-calendar.png",
-        "mail": "icons/role-mail.png",
-        "maps": "icons/role-maps.png",
-        "notes": "icons/role-notes.png",
-        "weather": "icons/role-weather.png",
-        "downloads": "icons/role-downloads.png",
-        "security": "icons/role-security.png"
+        "phone": "icons/sym-phone.png",
+        "contacts": "icons/sym-contacts.png",
+        "messages": "icons/sym-messages.png",
+        "camera": "icons/sym-camera.png",
+        "gallery": "icons/sym-gallery.png",
+        "settings": "icons/sym-settings.png",
+        "files": "icons/sym-files.png",
+        "browser": "icons/sym-browser.png",
+        "store": "icons/sym-store.png",
+        "music": "icons/sym-music.png",
+        "video": "icons/sym-video.png",
+        "clock": "icons/sym-clock.png",
+        "calculator": "icons/sym-calculator.png",
+        "calendar": "icons/sym-calendar.png",
+        "mail": "icons/sym-mail.png",
+        "maps": "icons/sym-maps.png",
+        "notes": "icons/sym-notes.png",
+        "weather": "icons/sym-weather.png",
+        "downloads": "icons/sym-downloads.png",
+        "security": "icons/sym-security.png"
       }
     },
     "launcher": {
@@ -67,15 +75,72 @@
     },
     "windows": {
       "buttons": "mac",
-      "title": "center"
+      "title": "center",
+      "shadow": "deep",
+      "border": {
+        "width": 1,
+        "color": "rgba(0, 0, 0, 0.16)"
+      }
     },
     "widgets": {
-      "clock": "analog"
+      "clock": "analog",
+      "card": "glass",
+      "radius": 22
+    },
+    "variants": {
+      "light": {
+        "wallpaper": "wallpapers/dunes-light.jpg",
+        "colors": {
+          "accent": "#e8664f",
+          "glassDark": "rgba(255, 248, 240, 0.6)",
+          "glassDarkBorder": "rgba(255, 255, 255, 0.55)",
+          "taskbar": "rgba(255, 246, 236, 0.55)",
+          "taskbarPanel": "rgba(255, 255, 255, 0.35)",
+          "windowBar": "rgba(246, 242, 238, 0.97)",
+          "windowBarText": "#2a2220",
+          "desktopText": "#2a1d1d",
+          "clockAccent": "#e8664f",
+          "panelText": "#2a2220",
+          "launcher": "rgba(253, 246, 239, 0.62)",
+          "launcherText": "#2a2220"
+        }
+      },
+      "dark": {
+        "wallpaper": "wallpapers/dunes-dark.jpg",
+        "colors": {
+          "accent": "#8f8cff",
+          "glassDark": "rgba(24, 24, 44, 0.58)",
+          "glassDarkBorder": "rgba(255, 255, 255, 0.12)",
+          "taskbar": "rgba(22, 22, 40, 0.5)",
+          "taskbarPanel": "rgba(255, 255, 255, 0.1)",
+          "windowBar": "rgba(30, 30, 46, 0.97)",
+          "windowBarText": "#ececf6",
+          "desktopText": "#ffffff",
+          "clockAccent": "#8f8cff",
+          "panelText": "#f2f2fa",
+          "launcher": "rgba(14, 14, 32, 0.42)",
+          "launcherText": "#f2f2fa"
+        }
+      }
     }
   },
   "wallpaper": {
-    "file": "wallpapers/dunes.jpg",
-    "dark": false
+    "file": "wallpapers/dunes-light.jpg",
+    "dark": false,
+    "name": {
+      "en": "Dunes by day",
+      "ar": "الكثبان نهاراً"
+    }
   },
+  "wallpapers": [
+    {
+      "file": "wallpapers/dunes-dark.jpg",
+      "dark": true,
+      "name": {
+        "en": "Dunes by night",
+        "ar": "الكثبان ليلاً"
+      }
+    }
+  ],
   "preview": "preview/preview.jpg"
 }

@@ -116,7 +116,8 @@ function request(src, pkg) {
   return p;
 }
 
-const ICON_IMGS = 'img.app-img:not(.skin-icon)';
+// Pictures a skin gives as finished icons or as symbols are never analysed
+const ICON_IMGS = 'img.app-img:not(.skin-icon):not(.skin-sym)';
 
 // Adds the themed symbol next to every icon with this address that does not have it yet
 function decorate(key) {

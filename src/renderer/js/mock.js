@@ -1,13 +1,44 @@
 // Demo device used when TT Desk runs without a phone (demo mode / browser preview).
 
 // Picture icons for the demo's third-party apps, drawn here (like the square images a phone sends),
-// so skins' icon styles can be seen on real pictures. System apps keep TT Desk's drawn icons.
+// so skins' icon styles can be seen on real pictures. Most are a symbol on a coloured square; the
+// two games are busy artwork, like real game icons. System apps keep TT Desk's drawn icons.
+import { GLYPHS } from './icons.js';
+
 const DEMO_ICONS = {
-  'com.spotify.music': ['#1ed760', '#169c46', '♫'], 'com.whatsapp': ['#25d366', '#128c7e', '✆'], 'com.netflix.mediaclient': ['#141414', '#000', 'N', '#e50914'],
-  'com.instagram.android': ['#f58529', '#dd2a7b', '◎'], 'com.pubg.imobile': ['#f2a900', '#8a5a00', 'P'], 'com.activision.callofduty.shooter': ['#3a3a3a', '#0d0d0d', 'C'],
-  'org.xbmc.kodi': ['#17b2e7', '#0b6fa4', 'K'], 'com.openai.chatgpt': ['#10a37f', '#0b6e56', '✳'], 'com.lemon.lvoverseas': ['#111', '#333', '✂'],
-  'com.google.android.youtube': ['#ff0000', '#c00', '▶'],
+  'com.spotify.music': ['#1ed760', '#169c46', 'music'], 'com.whatsapp': ['#25d366', '#128c7e', 'messages'],
+  'com.netflix.mediaclient': ['#1a1a1a', '#000', 'video', '#e50914'], 'com.instagram.android': ['#f58529', '#dd2a7b', 'camera'],
+  'com.pubg.imobile': ['#f2a900', '#5a3b00', 'art'], 'com.activision.callofduty.shooter': ['#5b6b4a', '#101210', 'art'],
+  'org.xbmc.kodi': ['#17b2e7', '#0b6fa4', 'tv'], 'com.openai.chatgpt': ['#10a37f', '#0b6e56', 'generic'],
+  'com.lemon.lvoverseas': ['#1b1b1b', '#3a3a3a', 'video'], 'com.google.android.youtube': ['#ffffff', '#f3f3f3', 'video', '#ff0000'],
 };
+
+// Draws one of TT Desk's 24-unit line drawings (path, rect, circle) on a canvas
+function drawGlyph(g, markup, color, x, y, size, width) {
+  const s = size / 24;
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const attr = (el, k) => Number((new RegExp(`\\b${k}="([^"]*)"`).exec(el) || [])[1] || 0);
+  for (const el of markup.match(/<(path|rect|circle)[^>]*>/g) || []) {
+    let p;
+    if (el.startsWith('<path')) p = new Path2D(/\bd="([^"]*)"/.exec(el)[1]);
+    else if (el.startsWith('<rect')) {
+      p = new Path2D();
+      p.roundRect(attr(el, 'x'), attr(el, 'y'), attr(el, 'width'), attr(el, 'height'), attr(el, 'rx'));
+    } else {
+      p = new Path2D();
+      p.arc(attr(el, 'cx'), attr(el, 'cy'), attr(el, 'r'), 0, Math.PI * 2);
+    }
+    g.stroke(p);
+  }
+  g.restore();
+}
+
 function demoIcon(pkg) {
   const d = DEMO_ICONS[pkg];
   if (!d || typeof document === 'undefined') return null;
@@ -19,11 +50,20 @@ function demoIcon(pkg) {
   grad.addColorStop(1, d[1]);
   g.fillStyle = grad;
   g.fillRect(0, 0, 96, 96);
-  g.fillStyle = d[3] || '#fff';
-  g.font = 'bold 50px system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(d[2], 48, 52);
+  if (d[2] === 'art') {
+    // busy artwork: overlapping light and shapes, like a game's key art
+    let seed = pkg.length * 97;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 26; i++) {
+      const rg = g.createRadialGradient(rnd() * 96, rnd() * 96, 0, rnd() * 96, rnd() * 96, 18 + rnd() * 40);
+      rg.addColorStop(0, `hsla(${Math.floor(rnd() * 360)}, 70%, ${30 + rnd() * 50}%, 0.9)`);
+      rg.addColorStop(1, 'transparent');
+      g.fillStyle = rg;
+      g.fillRect(0, 0, 96, 96);
+    }
+  } else {
+    drawGlyph(g, GLYPHS[d[2]] || GLYPHS.generic, d[3] || '#fff', 20, 20, 56, 2.1);
+  }
   return c.toDataURL('image/png');
 }
 

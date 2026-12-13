@@ -62,7 +62,18 @@ def to_image(arr):
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'RGB')
 
 
+# These four were redrawn for TT Desk 1.5 by wallpapers2.py, symbols2.py and themes2.py; this script
+# leaves their folders alone so it cannot bring back the old versions.
+REPLACED = ('tt.glacier-tiles', 'tt.breeze-dock', 'tt.neon-arena', 'tt.paper-calm')
+
+
+def replaced(path):
+    return any(f'{os.sep}{r}{os.sep}' in path + os.sep for r in REPLACED)
+
+
 def save_jpg(img, path, q=86):
+    if replaced(path):
+        return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path, 'JPEG', quality=q, optimize=True, progressive=True)
 
@@ -222,6 +233,8 @@ def midnight():
 
 # ------------------------------------------------------------------------------------- icons
 def icon_tile(path, c1, c2, glyph, size=256, radius=0.24):
+    if replaced(path):
+        return
     s = size * 4
     img = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     grad = np.zeros((s, s, 3), np.float32)
@@ -298,6 +311,9 @@ APP_MIN = '1.4.0'
 
 
 def write_theme(folder, theme):
+    if replaced(folder):
+        print('kept (made by themes2.py):', os.path.basename(folder))
+        return
     for d in ('assets', 'wallpapers', 'icons', 'preview'):
         os.makedirs(os.path.join(folder, d), exist_ok=True)
         keep = os.path.join(folder, d, '.gitkeep')

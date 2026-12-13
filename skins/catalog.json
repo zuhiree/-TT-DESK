@@ -1,8 +1,206 @@
 {
   "catalogVersion": 1,
   "name": "TT Desk Official",
-  "updated": "2026-12-08",
+  "updated": "2026-12-13",
   "skins": [
+    {
+      "id": "tt.glacier-tiles",
+      "type": "skin",
+      "name": {
+        "en": "Glacier Tiles",
+        "ar": "بلاطات الجليد"
+      },
+      "description": {
+        "en": "A crisp, modern desktop in the spirit of Windows: a centred taskbar, a Start menu, every app as a tile in its own colour, glass ribbons, and a light and a dark look.",
+        "ar": "سطح مكتب عصري وواضح بروح ويندوز: شريط مهام في الوسط، وقائمة Start، وكل تطبيق في بلاطة بلونه، وشرائط زجاجية، ومظهر فاتح وآخر داكن."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "2.0.0",
+      "category": "windows",
+      "tags": [
+        "windows",
+        "tiles",
+        "light",
+        "dark",
+        "start menu"
+      ],
+      "featured": true,
+      "preview": "previews/tt.glacier-tiles.jpg",
+      "download": "packages/tt.glacier-tiles-2.0.0.ttskin",
+      "sha256": "f0d81253f743b0256d59af43807b3812c54c783136e62bb3fc9841a65bcca29d",
+      "size": 1047404,
+      "license": {
+        "name": "CC0 1.0 art, OFL 1.1 fonts",
+        "url": "https://github.com/zuhiree/-TT-DESK/blob/main/SKINS.md#licences-of-the-official-themes"
+      },
+      "minAppVersion": "1.5.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.breeze-dock",
+      "type": "skin",
+      "name": {
+        "en": "Breeze Dock",
+        "ar": "نسيم الرصيف"
+      },
+      "description": {
+        "en": "A calm desktop in the spirit of the Mac: a top bar and a floating dock, glossy rounded icons in every app’s own colour, full-screen apps, and desert dunes by day or by moonlight.",
+        "ar": "سطح مكتب هادئ بروح الماك: شريط علوي و Dock عائم، وأيقونات مستديرة لامعة بلون كل تطبيق، وقائمة تطبيقات بملء الشاشة، وكثبان صحراوية نهاراً أو تحت ضوء القمر."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "2.0.0",
+      "category": "macos",
+      "tags": [
+        "dock",
+        "mac",
+        "dunes",
+        "light",
+        "dark"
+      ],
+      "featured": true,
+      "preview": "previews/tt.breeze-dock.jpg",
+      "download": "packages/tt.breeze-dock-2.0.0.ttskin",
+      "sha256": "53e1d9d2cd5080362f73e743f1797ce06f0c9c96e40d9c87e8c8705d3b0f95f1",
+      "size": 925468,
+      "license": {
+        "name": "CC0 1.0 art, OFL 1.1 fonts",
+        "url": "https://github.com/zuhiree/-TT-DESK/blob/main/SKINS.md#licences-of-the-official-themes"
+      },
+      "minAppVersion": "1.5.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.neon-arena",
+      "type": "skin",
+      "name": {
+        "en": "Neon Arena",
+        "ar": "ساحة النيون"
+      },
+      "description": {
+        "en": "A gaming desktop that glows: every app becomes a neon sign in its own colour, a side taskbar, glowing windows and widgets, playful motion, and a neon city, circuit or pulse wallpaper.",
+        "ar": "سطح مكتب للألعاب يتوهج: كل تطبيق يصبح لافتة نيون بلونه، وشريط مهام جانبي، ونوافذ وأدوات متوهجة، وحركة مرحة، وخلفية مدينة نيون أو دوائر أو نبض."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "2.0.0",
+      "category": "gaming",
+      "tags": [
+        "gaming",
+        "neon",
+        "synthwave",
+        "dark"
+      ],
+      "featured": true,
+      "preview": "previews/tt.neon-arena.jpg",
+      "download": "packages/tt.neon-arena-2.0.0.ttskin",
+      "sha256": "b0b42b614459d74d2f8bd3f88f33a2cde672dad58ac122ec0d44e2a8ba9cf517",
+      "size": 2201023,
+      "license": {
+        "name": "CC0 1.0 art, OFL 1.1 fonts",
+        "url": "https://github.com/zuhiree/-TT-DESK/blob/main/SKINS.md#licences-of-the-official-themes"
+      },
+      "minAppVersion": "1.5.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
+    {
+      "id": "tt.onyx",
+      "type": "skin",
+      "tier": "free",
+      "preview": "previews/tt.onyx.jpg",
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "name": {
+        "en": "Onyx",
+        "ar": "أونيكس"
+      },
+      "description": {
+        "en": "Black, quiet and elegant: white line icons on dark stone, thin outlined widgets, a slim floating taskbar, calm fades, and a black satin or graphite wallpaper.",
+        "ar": "أسود وهادئ وأنيق: أيقونات بخطوط بيضاء على حجر داكن، وأدوات بإطارات رفيعة، وشريط مهام عائم نحيف، وانتقالات هادئة، وخلفية ساتان أسود أو غرافيت."
+      },
+      "version": "1.0.0",
+      "category": "minimal",
+      "tags": [
+        "minimal",
+        "dark",
+        "black",
+        "elegant"
+      ],
+      "featured": false,
+      "minAppVersion": "1.5.0",
+      "license": {
+        "name": "CC0 1.0 art, OFL 1.1 fonts",
+        "url": "https://github.com/zuhiree/-TT-DESK/blob/main/SKINS.md#licences-of-the-official-themes"
+      },
+      "download": "packages/tt.onyx-1.0.0.ttskin",
+      "sha256": "8005c7681dcfc2a7d9f6f8e44ee77925af08e6c182e969bcb0474812bdb54f7f",
+      "size": 828467
+    },
+    {
+      "id": "tt.paper-calm",
+      "type": "skin",
+      "name": {
+        "en": "Paper Calm",
+        "ar": "ورق هادئ"
+      },
+      "description": {
+        "en": "A modern light desktop: warm paper, soft painted shapes, ink-green icons on paper plates, a gentle serif for the clock, and an evening look in deep green ink.",
+        "ar": "سطح مكتب فاتح وعصري: ورق دافئ، وأشكال مرسومة ناعمة، وأيقونات بحبر أخضر على أوراق، وخط هادئ للساعة، ومظهر مسائي بحبر أخضر داكن."
+      },
+      "author": {
+        "name": "Top Tutorials",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      },
+      "version": "2.0.0",
+      "category": "minimal",
+      "tags": [
+        "light",
+        "calm",
+        "paper",
+        "serif",
+        "dark"
+      ],
+      "featured": false,
+      "preview": "previews/tt.paper-calm.jpg",
+      "download": "packages/tt.paper-calm-2.0.0.ttskin",
+      "sha256": "0603b6e4288ea6fbe5f7f4fc53bb1c3f9691fb7c9a20d3562a76ccfd604823c0",
+      "size": 976722,
+      "license": {
+        "name": "CC0 1.0 art, OFL 1.1 fonts",
+        "url": "https://github.com/zuhiree/-TT-DESK/blob/main/SKINS.md#licences-of-the-official-themes"
+      },
+      "minAppVersion": "1.5.0",
+      "tier": "free",
+      "source": {
+        "name": "TT Desk Official",
+        "url": "https://github.com/zuhiree/-TT-DESK"
+      }
+    },
     {
       "id": "tt.aurora-glass",
       "type": "skin",
@@ -31,160 +229,6 @@
       "download": "packages/tt.aurora-glass-1.1.0.ttskin",
       "sha256": "1ebaec30abfde660e85e8bcb4d4648ae9a1b25217b6453d439e008260cd89355",
       "size": 821083,
-      "license": {
-        "name": "CC0 1.0",
-        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-      },
-      "minAppVersion": "1.4.0",
-      "tier": "free",
-      "source": {
-        "name": "TT Desk Official",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      }
-    },
-    {
-      "id": "tt.breeze-dock",
-      "type": "skin",
-      "name": {
-        "en": "Breeze Dock",
-        "ar": "نسيم الرصيف"
-      },
-      "description": {
-        "en": "A floating, centered dock, soft rounded windows, a rounded font and warm sunset dunes.",
-        "ar": "شريط عائم في الوسط، ونوافذ بزوايا ناعمة، وخط دائري، وكثبان الغروب الدافئة."
-      },
-      "author": {
-        "name": "Top Tutorials",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      },
-      "version": "1.1.0",
-      "category": "macos",
-      "tags": [
-        "dock",
-        "sunset",
-        "rounded",
-        "warm"
-      ],
-      "featured": true,
-      "preview": "previews/tt.breeze-dock.jpg",
-      "download": "packages/tt.breeze-dock-1.1.0.ttskin",
-      "sha256": "bf134f0bac7748527c995bf27fef1cf787b52765f7c5e96ccad47ae2d7394919",
-      "size": 559402,
-      "license": {
-        "name": "CC0 1.0",
-        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-      },
-      "minAppVersion": "1.4.0",
-      "tier": "free",
-      "source": {
-        "name": "TT Desk Official",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      }
-    },
-    {
-      "id": "tt.glacier-tiles",
-      "type": "skin",
-      "name": {
-        "en": "Glacier Tiles",
-        "ar": "بلاطات الجليد"
-      },
-      "description": {
-        "en": "A solid taskbar with the apps on the left, crisp corners and an icy blue wallpaper: feels right at home on a PC.",
-        "ar": "شريط مهام ثابت والتطبيقات على اليسار، وزوايا حادة، وخلفية زرقاء جليدية: إحساس الكمبيوتر المألوف."
-      },
-      "author": {
-        "name": "Top Tutorials",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      },
-      "version": "1.1.0",
-      "category": "windows",
-      "tags": [
-        "blue",
-        "ice",
-        "classic"
-      ],
-      "featured": true,
-      "preview": "previews/tt.glacier-tiles.jpg",
-      "download": "packages/tt.glacier-tiles-1.1.0.ttskin",
-      "sha256": "af02bb245d942a6b7643a2e894eb7b7a98d270dd1def615b003093f2af3543df",
-      "size": 266282,
-      "license": {
-        "name": "CC0 1.0",
-        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-      },
-      "minAppVersion": "1.4.0",
-      "tier": "free",
-      "source": {
-        "name": "TT Desk Official",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      }
-    },
-    {
-      "id": "tt.neon-arena",
-      "type": "skin",
-      "name": {
-        "en": "Neon Arena",
-        "ar": "ساحة النيون"
-      },
-      "description": {
-        "en": "Hot pink neon, a retro sunset grid and round icons. Made for game nights.",
-        "ar": "نيون وردي، وشبكة غروب كلاسيكية، وأيقونات دائرية. لليالي الألعاب."
-      },
-      "author": {
-        "name": "Top Tutorials",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      },
-      "version": "1.1.0",
-      "category": "gaming",
-      "tags": [
-        "neon",
-        "dark",
-        "retro",
-        "games"
-      ],
-      "featured": true,
-      "preview": "previews/tt.neon-arena.jpg",
-      "download": "packages/tt.neon-arena-1.1.0.ttskin",
-      "sha256": "2fe11c02fab924464e12aa0ee42ba22798ccc6906131c7ba1082d845aa759100",
-      "size": 1459155,
-      "license": {
-        "name": "CC0 1.0",
-        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-      },
-      "minAppVersion": "1.4.0",
-      "tier": "free",
-      "source": {
-        "name": "TT Desk Official",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      }
-    },
-    {
-      "id": "tt.paper-calm",
-      "type": "skin",
-      "name": {
-        "en": "Paper Calm",
-        "ar": "ورق هادئ"
-      },
-      "description": {
-        "en": "Warm paper tones, soft shapes and a quiet serif font. Less noise, more focus.",
-        "ar": "ألوان ورق دافئة، وأشكال ناعمة، وخط هادئ. تشتيت أقل وتركيز أكثر."
-      },
-      "author": {
-        "name": "Top Tutorials",
-        "url": "https://github.com/zuhiree/-TT-DESK"
-      },
-      "version": "1.1.0",
-      "category": "minimal",
-      "tags": [
-        "light",
-        "calm",
-        "serif"
-      ],
-      "featured": false,
-      "preview": "previews/tt.paper-calm.jpg",
-      "download": "packages/tt.paper-calm-1.1.0.ttskin",
-      "sha256": "55b29de06b8ee37d969487869ca5f94ecbd920628f30748d4f825286c9458db9",
-      "size": 450402,
       "license": {
         "name": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/"

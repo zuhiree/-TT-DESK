@@ -6,61 +6,68 @@
     "en": "Glacier Tiles",
     "ar": "بلاطات الجليد"
   },
-  "version": "1.1.0",
+  "version": "2.0.0",
   "author": "Top Tutorials",
   "description": {
-    "en": "A solid taskbar on the left and crisp corners: feels right at home on a PC.",
-    "ar": "شريط مهام ثابت على اليسار وزوايا حادة: إحساس الكمبيوتر المألوف."
+    "en": "A crisp, modern desktop in the spirit of Windows: a centred taskbar, a Start menu, every app as a tile in its own colour, glass ribbons, and a light and a dark look.",
+    "ar": "سطح مكتب عصري وواضح بروح ويندوز: شريط مهام في الوسط، وقائمة Start، وكل تطبيق في بلاطة بلونه، وشرائط زجاجية، ومظهر فاتح وآخر داكن."
   },
-  "license": "CC0-1.0",
-  "minAppVersion": "1.4.0",
+  "license": "CC0-1.0 (art), OFL-1.1 (fonts)",
+  "minAppVersion": "1.5.0",
   "appearance": {
     "colors": {
-      "accent": "#2f7cf6",
-      "accent2": "#5cc8ff",
-      "taskbar": "rgba(12, 22, 40, 0.86)",
-      "windowBar": "rgba(22, 34, 56, 0.98)",
-      "windowBarText": "#e8f0ff",
-      "clockAccent": "#5cc8ff",
-      "iconPlate": "#0f5fc9",
-      "launcher": "rgba(243, 246, 251, 0.94)"
+      "accent2": "#2b88d8",
+      "iconGlow": "#4cc2ff"
+    },
+    "fonts": {
+      "ui": "fonts/NotoSans.woff2"
+    },
+    "motion": {
+      "preset": "snappy",
+      "windows": "zoom"
     },
     "radius": {
-      "window": 6
+      "window": 8
     },
-    "blur": 18,
+    "blur": 30,
     "font": "system",
     "taskbar": {
       "style": "solid",
-      "layout": "start",
-      "height": 56,
-      "position": "bottom"
+      "layout": "center",
+      "height": 54,
+      "position": "bottom",
+      "maximized": "solid"
     },
     "icons": {
       "shape": "square",
       "style": "tile",
+      "color": "app",
+      "symbols": true,
       "start": "icons/start.png",
+      "apps": {
+        "__mirror__": "icons/sym-screen.png"
+      },
       "roles": {
-        "phone": "icons/role-phone.png",
-        "contacts": "icons/role-contacts.png",
-        "messages": "icons/role-messages.png",
-        "camera": "icons/role-camera.png",
-        "gallery": "icons/role-gallery.png",
-        "settings": "icons/role-settings.png",
-        "files": "icons/role-files.png",
-        "browser": "icons/role-browser.png",
-        "store": "icons/role-store.png",
-        "music": "icons/role-music.png",
-        "video": "icons/role-video.png",
-        "clock": "icons/role-clock.png",
-        "calculator": "icons/role-calculator.png",
-        "calendar": "icons/role-calendar.png",
-        "mail": "icons/role-mail.png",
-        "maps": "icons/role-maps.png",
-        "notes": "icons/role-notes.png",
-        "weather": "icons/role-weather.png",
-        "downloads": "icons/role-downloads.png",
-        "security": "icons/role-security.png"
+        "phone": "icons/sym-phone.png",
+        "contacts": "icons/sym-contacts.png",
+        "messages": "icons/sym-messages.png",
+        "camera": "icons/sym-camera.png",
+        "gallery": "icons/sym-gallery.png",
+        "settings": "icons/sym-settings.png",
+        "files": "icons/sym-files.png",
+        "browser": "icons/sym-browser.png",
+        "store": "icons/sym-store.png",
+        "music": "icons/sym-music.png",
+        "video": "icons/sym-video.png",
+        "clock": "icons/sym-clock.png",
+        "calculator": "icons/sym-calculator.png",
+        "calendar": "icons/sym-calendar.png",
+        "mail": "icons/sym-mail.png",
+        "maps": "icons/sym-maps.png",
+        "notes": "icons/sym-notes.png",
+        "weather": "icons/sym-weather.png",
+        "downloads": "icons/sym-downloads.png",
+        "security": "icons/sym-security.png"
       }
     },
     "launcher": {
@@ -68,15 +75,78 @@
     },
     "windows": {
       "buttons": "windows",
-      "title": "start"
+      "title": "start",
+      "shadow": "soft",
+      "border": {
+        "width": 1,
+        "color": "rgba(127, 140, 160, 0.22)"
+      }
     },
     "widgets": {
-      "clock": "digital"
+      "clock": "digital",
+      "card": "glass",
+      "radius": 10
+    },
+    "variants": {
+      "light": {
+        "wallpaper": "wallpapers/glacier-light.jpg",
+        "colors": {
+          "accent": "#0067c0",
+          "text": "#1b1b1f",
+          "textSoft": "#5c616b",
+          "glass": "rgba(250, 251, 253, 0.8)",
+          "glassBorder": "rgba(255, 255, 255, 0.75)",
+          "glassDark": "rgba(246, 248, 251, 0.74)",
+          "glassDarkBorder": "rgba(0, 0, 0, 0.08)",
+          "taskbar": "rgba(240, 244, 249, 0.86)",
+          "taskbarPanel": "rgba(255, 255, 255, 0)",
+          "windowBar": "rgba(243, 244, 246, 0.98)",
+          "windowBarText": "#1b1b1f",
+          "desktopText": "#0f1a2a",
+          "clockAccent": "#0067c0",
+          "iconPlate": "#0067c0",
+          "launcher": "rgba(242, 245, 249, 0.9)",
+          "panelText": "#1b1b1f",
+          "launcherText": "#1b1b1f"
+        }
+      },
+      "dark": {
+        "wallpaper": "wallpapers/glacier-dark.jpg",
+        "colors": {
+          "accent": "#4cc2ff",
+          "glassDark": "rgba(32, 34, 40, 0.7)",
+          "glassDarkBorder": "rgba(255, 255, 255, 0.09)",
+          "taskbar": "rgba(28, 30, 36, 0.86)",
+          "taskbarPanel": "rgba(255, 255, 255, 0)",
+          "windowBar": "rgba(32, 32, 36, 0.98)",
+          "windowBarText": "#f3f3f5",
+          "desktopText": "#ffffff",
+          "clockAccent": "#4cc2ff",
+          "iconPlate": "#1a6fd0",
+          "launcher": "rgba(36, 38, 44, 0.9)",
+          "panelText": "#f3f3f5",
+          "launcherText": "#f3f3f5"
+        }
+      }
     }
   },
   "wallpaper": {
-    "file": "wallpapers/glacier.jpg",
-    "dark": true
+    "file": "wallpapers/glacier-dark.jpg",
+    "dark": true,
+    "name": {
+      "en": "Glacier night",
+      "ar": "الجليد ليلاً"
+    }
   },
+  "wallpapers": [
+    {
+      "file": "wallpapers/glacier-light.jpg",
+      "dark": false,
+      "name": {
+        "en": "Glacier day",
+        "ar": "الجليد نهاراً"
+      }
+    }
+  ],
   "preview": "preview/preview.jpg"
 }

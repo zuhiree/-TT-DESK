@@ -41,8 +41,9 @@ const COLOR_KEYS = [
   'accent', 'accent2', 'text', 'textSoft', 'glass', 'glassBorder', 'glassDark', 'glassDarkBorder',
   'taskbar', 'taskbarPanel', 'windowBar', 'windowBarText', 'desktopText', 'clockAccent',
   'iconPlate', 'iconGlow', 'iconTint', 'launcher',
-  // New in 1.5: text and icons on the taskbar, dark glass panels and widgets (for light looks)
-  'panelText',
+  // New in 1.5: text and icons on the taskbar, dark glass panels and widgets (for light looks), and
+  // text in the Start menu (for a dark menu)
+  'panelText', 'launcherText',
 ];
 
 // Package layout: theme.json + these folders. Only images inside them, a few text files at the root.
@@ -392,11 +393,15 @@ function validateAppearance(a) {
   }
   if (a.icons !== undefined) {
     if (!isObj(a.icons)) fail('theme-invalid', 'appearance.icons must be an object');
-    onlyKeys(a.icons, ['shape', 'style', 'color', 'start', 'apps', 'roles'], 'appearance.icons');
+    onlyKeys(a.icons, ['shape', 'style', 'color', 'symbols', 'start', 'apps', 'roles'], 'appearance.icons');
     out.icons = {};
     if (a.icons.shape !== undefined) out.icons.shape = oneOf(a.icons.shape, ICON_SHAPES, 'appearance.icons.shape');
     if (a.icons.style !== undefined) out.icons.style = oneOf(a.icons.style, ICON_STYLES, 'appearance.icons.style');
     if (a.icons.color !== undefined) out.icons.color = oneOf(a.icons.color, ICON_COLORS, 'appearance.icons.color');
+    if (a.icons.symbols !== undefined) {
+      if (typeof a.icons.symbols !== 'boolean') fail('theme-invalid', 'appearance.icons.symbols must be true or false');
+      out.icons.symbols = a.icons.symbols;
+    }
     if (a.icons.roles !== undefined) {
       if (!isObj(a.icons.roles)) fail('theme-invalid', 'appearance.icons.roles must be an object');
       onlyKeys(a.icons.roles, ICON_ROLES, 'appearance.icons.roles');

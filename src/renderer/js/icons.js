@@ -107,9 +107,19 @@ export function roleForPkg(pkg) {
 
 let OVERRIDES = {};
 let ROLE_ICONS = {};
-export function setIconOverrides(map, roles = {}) {
+let SYMBOLS = false;
+// A color (hue) per role, used when a skin draws its role symbols in each app's own color
+export const ROLE_HUES = {
+  phone: 142, contacts: 214, messages: 205, camera: 220, gallery: 334, settings: 228, files: 40, browser: 198,
+  store: 160, music: 345, video: 2, clock: 262, calculator: 24, calendar: 356, mail: 222, maps: 128, notes: 48,
+  weather: 194, downloads: 182, security: 150, __mirror__: 210,
+};
+// symbols: the skin's role and app pictures are white symbols, drawn by TT Desk in the skin's icon
+// style (the same way as every other app icon), instead of finished pictures
+export function setIconOverrides(map, roles = {}, symbols = false) {
   OVERRIDES = map && typeof map === 'object' ? map : {};
   ROLE_ICONS = roles && typeof roles === 'object' ? roles : {};
+  SYMBOLS = !!symbols;
 }
 export function skinIconUrl(pkg) {
   if (!pkg) return null;
@@ -119,7 +129,14 @@ export function skinIconUrl(pkg) {
 }
 function overrideHtml(pkg) {
   const url = skinIconUrl(pkg);
-  return url ? `<img class="app-img skin-icon" src="${escapeAttr(url)}" alt="" draggable="false">` : null;
+  if (!url) return null;
+  if (SYMBOLS) {
+    const key = OVERRIDES[pkg] ? pkg : roleForPkg(pkg);
+    const hue = ROLE_HUES[key];
+    const u = escapeAttr(new URL(url, document.baseURI).href);
+    return `<img class="app-img skin-sym" src="${escapeAttr(url)}" alt="" draggable="false"><i class="app-glyph${Number.isFinite(hue) ? ' has-hue' : ''}" style="--glyph:url('${u}');${Number.isFinite(hue) ? `--app-h:${hue}` : ''}" aria-hidden="true"><b><i></i></b></i>`;
+  }
+  return `<img class="app-img skin-icon" src="${escapeAttr(url)}" alt="" draggable="false">`;
 }
 
 export function icon(name, size = 20, extra = '') {
