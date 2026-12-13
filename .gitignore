@@ -3,3 +3,4 @@ dist/
 resources/tools/*
 !resources/tools/.gitkeep
 .DS_Store
+__pycache__/
