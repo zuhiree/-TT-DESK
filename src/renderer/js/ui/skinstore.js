@@ -50,32 +50,49 @@ export function useSkinState(r) {
   emit('skin-changed', r.active);
 }
 
-// At start-up: installed skins with a newer version in the catalog are offered in one toast,
-// because a skin installed before an update keeps its old look until it is updated
+// At start-up: a skin installed before an update keeps its old look until it is updated. Official
+// free skins are updated at once (same checks as any install: HTTPS, SHA-256, validation) and
+// applied again if in use; skins from other catalogs are offered in a toast.
+async function updateSkins(list) {
+  for (const s of list) {
+    const r = await dd.invoke('skins:install', s.id);
+    if (r && r.reapply) useSkinState(r);
+  }
+}
+
 export async function checkSkinUpdates() {
+  let updates = [];
   try {
     const [cat, inst] = await Promise.all([dd.invoke('skins:catalog', false), dd.invoke('skins:installed')]);
     const ids = new Set((inst && inst.skins ? inst.skins : []).map((r) => r.id));
-    const updates = (cat && cat.skins ? cat.skins : []).filter((s) => s.updateAvailable && ids.has(s.id) && !s.locked && s.compatible);
-    if (!updates.length) return;
-    const names = updates.map((s) => L(s.name)).join(', ');
+    updates = (cat && cat.skins ? cat.skins : []).filter((s) => s.updateAvailable && ids.has(s.id) && !s.locked && s.compatible);
+  } catch {
+    return; // offline or no catalog: try next time
+  }
+  if (!updates.length) return;
+  const official = updates.filter((s) => s.provider && s.provider.official && s.tier !== 'pro');
+  const others = updates.filter((s) => !official.includes(s));
+  if (official.length) {
+    try {
+      await updateSkins(official);
+      toast(t('skAutoUpdated', official.map((s) => `${L(s.name)} ${s.version}`).join(', ')), 'ok', 6000);
+    } catch (e) {
+      toast(skinErrorText(e), 'error', 7000);
+    }
+  }
+  if (others.length) {
+    const names = others.map((s) => L(s.name)).join(', ');
     toast(t('skUpdatesReady', names), 'ok', 20000, {
       label: t('skUpdateAll'),
       onClick: async () => {
-        for (const s of updates) {
-          try {
-            const r = await dd.invoke('skins:install', s.id);
-            if (r && r.reapply) useSkinState(r);
-          } catch (e) {
-            toast(skinErrorText(e), 'error', 7000);
-            return;
-          }
+        try {
+          await updateSkins(others);
+          toast(t('skUpdatedToast', names), 'ok', 3000);
+        } catch (e) {
+          toast(skinErrorText(e), 'error', 7000);
         }
-        toast(t('skUpdatedToast', names), 'ok', 3000);
       },
     });
-  } catch {
-    /* offline or no catalog: try next time */
   }
 }
 

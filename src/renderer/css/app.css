@@ -938,7 +938,7 @@ body.reduce-transparency .glass-chip { background: rgb(20, 26, 38); }
 .set-range .rl { font-size: 12px; color: var(--text-soft); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- themed app icons (ui/glyphs.js) */
-/* In the tile, neon, mono and glass styles every app icon is redrawn from its symbol. Icons whose
+/* In the tile, plate, neon, mono and glass styles every app icon is redrawn from its symbol. Icons whose
    symbol cannot be found (photos, game artwork) keep their picture on the plate above. */
 .app-glyph { display: none; }
 body.skin-glyphs :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico):has(> .app-glyph) > .app-img { display: none; }
@@ -951,6 +951,13 @@ body.skin-glyphs :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ic
 body.skin-ic-tile .app-glyph { --gc: #fff; }
 body.skin-ic-tile .app-glyph > b { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2)); }
 body.skin-ic-tile.skin-iccolor-app .app-glyph.has-hue { background: linear-gradient(160deg, hsl(var(--app-h) 64% 52%), hsl(var(--app-h) 68% 38%)); }
+
+/* plate (Mac-like): a white symbol on a glossy rounded plate in the app's own color (or the accent) */
+body.skin-ic-plate :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico):has(> .app-glyph) { filter: drop-shadow(0 5px 9px rgba(0, 0, 0, 0.28)); }
+body.skin-ic-plate :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico) > .app-glyph { border-radius: 23%; }
+body.skin-ic-plate .app-glyph { --gc: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.12); }
+body.skin-ic-plate.skin-iccolor-app .app-glyph.has-hue { background: linear-gradient(180deg, hsl(var(--app-h) 78% 64%), hsl(var(--app-h) 72% 44%)); }
+body.skin-ic-plate .app-glyph > b { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22)); }
 
 /* neon: a glowing symbol and ring, in the skin's glow color or each app's own color */
 body.skin-ic-neon :is(.d-app-ico, .desk-icon-img, .tb-app-ico, .notif-ico, .sr-ico):has(> .app-glyph) { box-shadow: none; }

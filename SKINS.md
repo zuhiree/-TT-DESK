@@ -127,7 +127,7 @@ Rules:
 | `appearance.taskbar.maximized` | `keep`, `solid` | **1.5+.** `solid`: the taskbar loses its transparency while a window is maximized. |
 | `appearance.icons.shape` | `squircle`, `rounded`, `circle`, `square` | Shape of every app icon. |
 | `appearance.icons.style` | `plain`, `tile`, `plate`, `neon`, `mono`, `glass` | How **every** app icon is drawn, including apps the skin has no picture for: `tile` puts it on a coloured square (Windows tiles), `plate` raises it with a shadow and gloss (Mac), `neon` gives it a glowing outline on a dark plate, `mono` turns it into one colour on a paper plate, `glass` puts it on frosted glass. |
-| `appearance.icons.color` | `theme`, `app` | **1.5+.** In the `tile`, `neon`, `mono` and `glass` styles TT Desk **redraws every app icon from its symbol** (see below): `theme` draws them all in the skin's colors (`iconPlate`, `iconGlow`, `iconTint`), `app` gives each app its own color (a neon ring in Spotify green, Instagram pink…). Default: `app` for `neon`, `theme` for the others. |
+| `appearance.icons.color` | `theme`, `app` | **1.5+.** In the `tile`, `plate`, `neon`, `mono` and `glass` styles TT Desk **redraws every app icon from its symbol** (see below): `theme` draws them all in the skin's colors (`iconPlate`, `iconGlow`, `iconTint`), `app` gives each app its own color (a neon ring in Spotify green, Instagram pink…). Default: `app` for `neon` and `plate`, `theme` for the others. |
 | `appearance.icons.start` | path in `icons/` | Picture for the start (apps) button. |
 | `appearance.icons.roles` | `{ "role": "icons/…" }` | Drawn icons by **role**, so one drawing replaces that app on any phone brand. Roles: `phone`, `contacts`, `messages`, `camera`, `gallery`, `settings`, `files`, `browser`, `store`, `music`, `video`, `clock`, `calculator`, `calendar`, `mail`, `maps`, `notes`, `weather`, `downloads`, `security`. TT Desk knows the system apps of Google, Xiaomi, Samsung, OPPO/OnePlus and Huawei for each role (`ROLE_PKGS` in `src/renderer/js/icons.js`). Brand apps (YouTube, WhatsApp…) are never replaced by a role; give them an `apps` entry if you drew your own. |
 | `appearance.icons.apps` | `{ "package.name": "icons/…" }` | Up to 64 app icons by package name; they win over `roles`. `__mirror__` is the *Phone Screen* icon. |
@@ -240,12 +240,13 @@ Pro skins are listed with a preview and the **Pro** label, and show as locked. P
 
 ## Themed app icons
 
-In the `tile`, `neon`, `mono` and `glass` icon styles, every app icon on screen (Start menu, desktop, taskbar, search, notifications) is redrawn in the skin's style, like the themed icons of phones:
+In the `tile`, `plate`, `neon`, `mono` and `glass` icon styles, every app icon on screen (Start menu, desktop, taskbar, search, notifications) is redrawn in the skin's style, like the themed icons of phones:
 
-* TT Desk finds the **symbol** inside each icon (the camera of a camera app, the letter of a logo): it estimates the icon's background from a ring of pixels near its edges, follows straight gradients, and keeps what clearly stands out. The symbol is drawn as a neon outline, white on a tile, ink on paper or light on glass.
+* TT Desk finds the **symbol** inside each icon (the camera of a camera app, the letter of a logo): it estimates the icon's background from a ring of pixels near its edges, follows straight gradients, and keeps what clearly stands out. The symbol is drawn as a neon outline, white on a tile, white on a glossy plate in the app's color (Mac-like), ink on paper or light on glass.
 * Icons whose symbol cannot be separated cleanly (photos, game artwork, very busy gradients) keep their own picture on the skin's plate, so nothing turns into an unreadable shape.
 * The drawn icons a skin gives by `roles` or `apps` are always used as they are.
 * Nothing is sent anywhere: the work is done on the computer, once per icon, and kept in memory.
+* When the official catalog has a newer version of an installed official skin, TT Desk updates it at start-up (same checks as any install) and applies it again if it is in use. Skins from other catalogs are offered with an *Update now* button.
 
 ## Try it live, light or dark, and glass
 

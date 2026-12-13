@@ -66,7 +66,7 @@ const ENUMS = {
   card: ['solid', 'outline', 'neon', 'clear'], // 'glass' is the default look
   mode: ['light', 'dark'],
 };
-const GLYPH_STYLES = ['tile', 'neon', 'mono', 'glass'];
+const GLYPH_STYLES = ['tile', 'plate', 'neon', 'mono', 'glass'];
 const ROLE_KEYS = ['phone', 'contacts', 'messages', 'camera', 'gallery', 'settings', 'files', 'browser', 'store', 'music',
   'video', 'clock', 'calculator', 'calendar', 'mail', 'maps', 'notes', 'weather', 'downloads', 'security'];
 const COLOR_RE = /^(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d{1,3}|1\.0{1,3}))?\s*\))$/i;
@@ -210,10 +210,10 @@ export function applyTheme(skin) {
   }
   if (ENUMS.iconStyle.includes(ic.style)) addClass(`skin-ic-${ic.style}`);
   // Every app icon is redrawn from its symbol in these styles (ui/glyphs.js), in the skin's color or
-  // in each app's own color
+  // in each app's own color (the default for neon and plate)
   if (GLYPH_STYLES.includes(ic.style)) {
     addClass('skin-glyphs');
-    if (ic.color === 'app' || (ic.color === undefined && ic.style === 'neon')) addClass('skin-iccolor-app');
+    if (ic.color === 'app' || (ic.color === undefined && (ic.style === 'neon' || ic.style === 'plate'))) addClass('skin-iccolor-app');
   }
   const overrides = {};
   for (const [pkg, url] of Object.entries(ic.apps || {})) if (okUrl(url)) overrides[pkg] = url;
