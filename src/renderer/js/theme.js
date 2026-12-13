@@ -313,7 +313,9 @@ export function skinWallpaper(active) {
   // The skin's main wallpaper follows its light/dark look; other wallpapers stay as chosen
   const s = state.settings || {};
   const skin = active.skin;
-  if (skin && skin.wallpaper && s.skinWallpaper && s.skinWallpaper.id === skin.id && s.skinWallpaper.file === skin.wallpaper.file) {
+  // (the main process says which file it resolved; it may have replaced one an update removed)
+  const chosen = w.file ? { id: w.id, file: w.file } : s.skinWallpaper;
+  if (skin && skin.wallpaper && chosen && chosen.id === skin.id && chosen.file === skin.wallpaper.file) {
     const vw = variantWallpaper(skin);
     if (vw) return vw;
   }

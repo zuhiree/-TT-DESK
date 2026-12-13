@@ -132,6 +132,31 @@ test('update is atomic: a failed update keeps the working version', async () => 
   assert.strictEqual((await s.store.active()).skin.version, '1.1.0');
 });
 
+test('an update that renames the chosen wallpaper shows the skin\'s new main wallpaper, not the default', async () => {
+  const s = setup();
+  await s.store.install('test.ocean');
+  await s.store.apply('test.ocean');
+  assert.strictEqual(s.settings().skinWallpaper.file, 'wallpapers/main.png');
+
+  // 2.0.0 has new wallpapers and no main.png any more
+  const t2 = f.theme({ version: '2.0.0', wallpaper: { file: 'wallpapers/sea-day.png', dark: false }, wallpapers: [{ file: 'wallpapers/sea-night.png', dark: true }] });
+  const entries = f.packageEntries(t2, [{ name: 'wallpapers/sea-day.png', data: f.png(4, 3, [200, 220, 240]) }, { name: 'wallpapers/sea-night.png', data: f.png(4, 3, [5, 10, 30]) }])
+    .filter((x) => x.name !== 'wallpapers/main.png');
+  const pkg2 = f.createZip(entries);
+  const e2 = f.catalogEntry(pkg2, { version: '2.0.0', preview: `${GH}/p/ocean.png`, download: `${GH}/k/ocean-2.0.0.ttskin` });
+  s.routes[CATALOG] = JSON.stringify({ catalogVersion: 1, skins: [e2] });
+  s.routes[`${GH}/k/ocean-2.0.0.ttskin`] = pkg2;
+  await s.store.catalog(true);
+  const up = await s.store.install('test.ocean');
+  assert.strictEqual(up.record.version, '2.0.0');
+  const active = await s.store.active();
+  assert.deepStrictEqual(active.errors, []);
+  assert.strictEqual(active.wallpaper.url, 'ddicon://skin/test.ocean/wallpapers/sea-day.png?v=2.0.0');
+  assert.strictEqual(active.wallpaper.file, 'wallpapers/sea-day.png');
+  assert.deepStrictEqual(s.settings().skinWallpaper, { id: 'test.ocean', file: 'wallpapers/sea-day.png', dark: false }, 'the setting is repaired');
+  assert.strictEqual(s.settings().wallpaper, 'skin');
+});
+
 test('rollback: when saving the install record fails, the previous version is put back', async () => {
   const s = setup();
   await s.store.install('test.ocean');

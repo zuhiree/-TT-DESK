@@ -212,10 +212,29 @@ class SkinManager {
       const w = s.skinWallpaper;
       const rec = w && typeof w.id === 'string' ? this.registry.get(w.id) : null;
       const file = rec ? this.assetFile(w.id, w.file) : null;
-      if (file) out.wallpaper = { url: skinUrl(w.id, w.file, rec.version), dark: !!w.dark };
-      else out.errors.push({ id: w && w.id, message: 'the wallpaper file is missing' });
+      if (file) out.wallpaper = { id: w.id, file: w.file, url: skinUrl(w.id, w.file, rec.version), dark: !!w.dark };
+      else {
+        // An update renamed or removed the chosen file: show that skin's own main wallpaper instead of
+        // TT Desk's default, and remember it
+        const main = rec ? await this.mainWallpaper(w.id) : null;
+        if (main) {
+          out.wallpaper = { id: w.id, file: main.file, url: skinUrl(w.id, main.file, rec.version), dark: !!main.dark };
+          this.settings.set({ skinWallpaper: { id: w.id, file: main.file, dark: !!main.dark } });
+        } else out.errors.push({ id: w && w.id, message: 'the wallpaper file is missing' });
+      }
     }
     return out;
+  }
+
+  // The main wallpaper of an installed skin or pack, if its file is there
+  async mainWallpaper(id) {
+    try {
+      const theme = await this.readTheme(id);
+      const w = theme.wallpaper || (theme.wallpapers && theme.wallpapers[0]);
+      return w && this.assetFile(id, w.file) ? { file: w.file, dark: !!w.dark } : null;
+    } catch {
+      return null;
+    }
   }
 
   resolve(theme, host = 'skin') {
