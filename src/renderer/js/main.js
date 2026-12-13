@@ -9,7 +9,7 @@ import { initDrawer, toggleDrawer, isOpen as drawerOpen } from './ui/drawer.js';
 import { initConnect, showConnect, refreshTools } from './ui/connect.js';
 import { closeMenu, toast } from './ui/toast.js';
 import { t } from './i18n.js';
-import { applyTheme } from './theme.js';
+import { applyTheme, initLook } from './theme.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -31,7 +31,8 @@ async function boot() {
   document.body.classList.toggle('mac', dd.platform === 'darwin');
   // Active skin: a missing or damaged skin falls back to the default look (and says so)
   state.skinActive = await dd.invoke('skins:active').catch(() => null);
-  if (state.skinActive) applyTheme(state.skinActive.skin);
+  applyTheme(state.skinActive ? state.skinActive.skin : null);
+  initLook();
 
   const app = document.getElementById('app');
   app.innerHTML = '<div id="desktop"></div><div class="taskbar"></div>';

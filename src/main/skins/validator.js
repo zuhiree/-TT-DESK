@@ -4,7 +4,7 @@
 // first bytes, not its name). Also checks that the package is the skin the catalog announced.
 const fs = require('fs');
 const path = require('path');
-const { SkinError, LIMITS, PACKAGE_DIRS, validateTheme, themeFiles, imageType, typeMatchesExt, compareVersions } = require('./schema');
+const { SkinError, LIMITS, PACKAGE_DIRS, validateTheme, themeFiles, imageType, fontType, typeMatchesExt, compareVersions } = require('./schema');
 
 async function readHead(file, n = 16) {
   const fh = await fs.promises.open(file, 'r');
@@ -57,10 +57,17 @@ class SkinPackageValidator {
       if (!st || !st.isDirectory()) throw new SkinError('theme-invalid', `the package is missing the "${d}/" folder`);
     }
     const files = await walk(dir);
-    // Every image must really be the image type its name says
+    // Every image must really be the image type its name says, every font a real WOFF2 font
     for (const rel of files) {
       if (!rel.includes('/')) continue; // theme.json and text files at the root are never served
-      const type = imageType(await readHead(path.join(dir, ...rel.split('/'))));
+      const abs = path.join(dir, ...rel.split('/'));
+      if (rel.startsWith('fonts/')) {
+        const st = await fs.promises.lstat(abs);
+        if (st.size > LIMITS.fontBytes) throw new SkinError('too-large', `"${rel}" is larger than the ${LIMITS.fontBytes / 1024 / 1024} MB allowed for a font`);
+        if (!fontType(await readHead(abs)) || !typeMatchesExt('font/woff2', rel)) throw new SkinError('type-not-allowed', `"${rel}" is not a real WOFF2 font`);
+        continue;
+      }
+      const type = imageType(await readHead(abs));
       if (!type || !typeMatchesExt(type, rel)) throw new SkinError('type-not-allowed', `"${rel}" is not a real ${path.extname(rel).slice(1).toUpperCase()} image`);
     }
     const present = new Set(files);

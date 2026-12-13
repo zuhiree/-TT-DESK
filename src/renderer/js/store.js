@@ -7,6 +7,7 @@ export const state = {
   tools: null,
   info: null, // app:info
   skinActive: null, // active skin + skin wallpaper from the main process (skins:active)
+  skinTrial: null, // the skin being tried in a live preview (resolved theme), or null
   devices: [],
   serial: null,
   device: null, // device info of the selected device

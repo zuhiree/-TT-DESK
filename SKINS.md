@@ -29,7 +29,7 @@ Install ──► SkinDownloadManager ──► safe ZIP extraction ──► Sk
 Apply ──► SkinManager (backup of the current look) ──► ThemeEngine (CSS variables only) ◄─┘
 ```
 
-* **Skins are data, never code.** A package may only contain `theme.json`, PNG/JPEG/WebP images and a license or readme text file. TT Desk refuses JavaScript, HTML, CSS, SVG, programs, scripts and libraries. A skin can only set the documented properties below.
+* **Skins are data, never code.** A package may only contain `theme.json`, PNG/JPEG/WebP images, WOFF2 fonts and a license or readme text file. TT Desk refuses JavaScript, HTML, CSS, SVG, programs, scripts and libraries. A skin can only set the documented properties below.
 * **The official catalog** is `skins/catalog.json` in this repository, read from `https://raw.githubusercontent.com/zuhiree/-TT-DESK/main/skins/catalog.json`. A copy also ships inside the app, so the store works offline.
 * **Community catalogs** are other `catalog.json` files hosted on GitHub. Users add them in **Sources**. Their skins go through exactly the same checks, are marked *Community*, and can never replace an official skin (same id).
 * **External sources** (Unsplash, Pexels, Wikimedia Commons, GitHub topics) are only links that open in the browser. TT Desk does not scrape or download anything from them.
@@ -44,12 +44,14 @@ assets/             required folder (images the skin may use later; may be empty
 wallpapers/         required folder: PNG / JPEG / WebP wallpapers
 icons/              required folder: start button and app icons (PNG recommended, 256×256)
 preview/            required folder: preview.jpg (1280×800 recommended)
+fonts/              optional (TT Desk 1.5+): WOFF2 fonts only, at most 3 MB each
 LICENSE.txt         optional (also LICENSE, LICENSE.md, README.md, README.txt, NOTICE.txt)
 ```
 
 Rules:
 
-* Only `.png`, `.jpg`, `.jpeg` and `.webp` inside the four folders (up to 4 levels deep). Each image must really be that type, because TT Desk checks the first bytes of every file.
+* Only `.png`, `.jpg`, `.jpeg` and `.webp` inside the four folders (up to 4 levels deep), and only `.woff2` inside `fonts/`. Each file must really be that type, because TT Desk checks the first bytes of every file.
+* A font must allow redistribution (for example the SIL Open Font License). Put its license text in `LICENSE.txt` or `NOTICE.txt` at the top of the package.
 * File and folder names: letters, numbers, `-`, `_` and `.`. They must also be valid on Windows (no `con`, `aux`, names ending in a dot, and so on). Names differing only in upper/lower case are refused.
 * Limits: download ≤ 40 MB, unpacked ≤ 120 MB, one file ≤ 25 MB, ≤ 400 files, `theme.json` ≤ 64 KB.
 * Folders added by macOS (`__MACOSX`, `.DS_Store`, `._*`) are ignored. A ZIP made from the skin's folder (`myskin/theme.json`) is also accepted.
@@ -110,14 +112,19 @@ Rules:
 | `version` | `"major.minor.patch"` | Required. Must match the catalog entry. |
 | `author`, `license` | text | 60 characters max. |
 | `minAppVersion` | `"1.4.0"` | Oldest TT Desk that can use the skin. |
-| `appearance.colors.*` | color | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` or `rgba(r, g, b, a)` only. Keys: `accent`, `accent2`, `text`, `textSoft`, `glass`, `glassBorder`, `glassDark`, `glassDarkBorder`, `taskbar`, `taskbarPanel`, `windowBar`, `windowBarText`, `desktopText`, `clockAccent`, `iconPlate` (plate behind icons in the `tile` and `mono` styles), `iconGlow` (`neon` outline), `iconTint` (`mono` colour), `launcher` (background of the Start menu). |
+| `appearance.colors.*` | color | `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` or `rgba(r, g, b, a)` only. Keys: `accent`, `accent2`, `text`, `textSoft`, `glass`, `glassBorder`, `glassDark`, `glassDarkBorder`, `taskbar`, `taskbarPanel`, `windowBar`, `windowBarText`, `desktopText`, `clockAccent`, `iconPlate` (plate behind icons in the `tile` and `mono` styles), `iconGlow` (`neon` outline), `iconTint` (`mono` colour), `launcher` (background of the Start menu), `panelText` (**1.5+**: text and icons on the taskbar, dark glass panels and widgets; set it to a dark color in a light look). |
 | `appearance.radius.window` | number 0–28 | Window corner radius in pixels. |
 | `appearance.blur` | number 0–40 | Glass blur in pixels. |
-| `appearance.font` | `system`, `rounded`, `serif`, `mono` | Uses fonts already on the computer, with Arabic fallbacks. Skins cannot bring their own fonts. |
+| `appearance.font` | `system`, `rounded`, `serif`, `mono` | Uses fonts already on the computer, with Arabic fallbacks. Also the fallback for `fonts` below. |
+| `appearance.fonts.ui`, `appearance.fonts.display` | path in `fonts/` (`.woff2`) | **1.5+.** The skin's own fonts: `ui` for the whole interface, `display` for the desktop clock and large titles. Use one **variable** font file per role (it covers every weight). Letters the font does not have (Arabic, for example) come from the system font. |
+| `appearance.motion.preset` | `none`, `calm`, `smooth`, `snappy`, `playful` | **1.5+.** Speed and feel of every animation (windows, Start menu, panels). The computer's *reduce motion* setting always wins. |
+| `appearance.motion.windows` | `zoom`, `fade`, `slide`, `pop` | **1.5+.** How windows open. |
+| `appearance.variants.light`, `appearance.variants.dark` | `{ colors, wallpaper }` | **1.5+.** A light and a dark look. `colors` (same keys as `appearance.colors`) are laid over the main colors; `wallpaper` (a file in `wallpapers/`) replaces the skin's main wallpaper in that look. The user chooses *Light*, *Dark* or *Automatic* (follows the computer) in Settings. |
 | `appearance.taskbar.style` | `transparent`, `solid`, `floating` | |
 | `appearance.taskbar.layout` | `center`, `start`, `dock` | `start` puts the apps next to the device button. `dock` splits the taskbar like a Mac: a thin bar at the top for the controls, battery and clock, and a dock at the bottom for the apps (only while the taskbar is at the bottom). |
 | `appearance.taskbar.height` | number 48–76 | |
 | `appearance.taskbar.position` | `bottom`, `top`, `left`, `right` | Where the taskbar starts. The user can still move it (*right-click the taskbar*); their choice wins. |
+| `appearance.taskbar.maximized` | `keep`, `solid` | **1.5+.** `solid`: the taskbar loses its transparency while a window is maximized. |
 | `appearance.icons.shape` | `squircle`, `rounded`, `circle`, `square` | Shape of every app icon. |
 | `appearance.icons.style` | `plain`, `tile`, `plate`, `neon`, `mono`, `glass` | How **every** app icon is drawn, including apps the skin has no picture for: `tile` puts it on a coloured square (Windows tiles), `plate` raises it with a shadow and gloss (Mac), `neon` gives it a glowing outline on a dark plate, `mono` turns it into one colour on a paper plate, `glass` puts it on frosted glass. |
 | `appearance.icons.start` | path in `icons/` | Picture for the start (apps) button. |
@@ -126,7 +133,11 @@ Rules:
 | `appearance.launcher.style` | `panel`, `menu`, `fullscreen` | The app list: a centred panel, a Start menu next to the start button (with the device and power buttons at the bottom), or full screen like Launchpad. |
 | `appearance.windows.buttons` | `default`, `windows`, `mac` | Window buttons: TT Desk's own, square Windows buttons on the right with a red close button, or the three Mac dots on the left. |
 | `appearance.windows.title` | `start`, `center` | Where window titles sit. |
+| `appearance.windows.border` | `{ width: 0–3, color }` | **1.5+.** A thin line around every window. |
+| `appearance.windows.shadow` | `none`, `soft`, `deep`, `glow` | **1.5+.** Window shadow; `glow` uses the accent color. |
 | `appearance.widgets.clock` | `analog`, `digital` | The desktop clock. The user can choose another one in the clock settings. |
+| `appearance.widgets.card` | `glass`, `solid`, `outline`, `neon`, `clear` | **1.5+.** How the desktop widgets (search, clock, now playing) are drawn. `neon` uses `iconGlow` (or the accent). |
+| `appearance.widgets.radius` | number 0–32 | **1.5+.** Corner radius of the widgets. |
 | `wallpaper` | `{ file, dark }` | Set when the skin is applied. `dark: true` gives desktop labels a stronger shadow. |
 | `wallpapers` | list of `{ file, dark, name }` | Extra wallpapers the user can choose in the skin's page (40 max). |
 | `preview` | path in `preview/` | Shown in the store for installed skins. |
@@ -226,6 +237,13 @@ Pro skins are listed with a preview and the **Pro** label, and show as locked. P
 * The current `LockedProEntitlements` lets free skins install and keeps Pro skins locked.
 * **Intended integration (server side, documented only).** A licence server checks the purchase and returns a short-lived signed download address and the package's SHA-256. The app keeps only an opaque session token, in the system's secure storage. Pro packages are never published with a public address, because anything checked only on the computer can be bypassed.
 
+## Try it live, light or dark, and glass
+
+* **Try it live** (in a skin's page) shows a skin on the real desktop for one minute before it is installed or applied. The package is downloaded and checked exactly like an install, into `skins/trial/`. Nothing in the settings changes unless the user presses *Keep it*, which installs the already-checked folder and applies the skin. *Go back*, or the end of the minute, returns to the previous look.
+* **Light or dark** (Settings → General) is for skins that have `appearance.variants`: *Automatic* follows the computer's dark mode.
+* **Glass** (Settings → General) goes from *Clear* to *Tinted*; the middle is the skin as designed. Clear glass never drops below 35 % of the designed opacity, so text stays readable. When the computer asks for less transparency (Windows: *Transparency effects* off; macOS: *Reduce transparency*), panels are solid and not blurred, whatever the skin or the slider says.
+* Skins that use any **1.5+** property must set `"minAppVersion": "1.5.0"` (in `theme.json` and the catalog), so older TT Desk versions do not offer them.
+
 ## Security rules
 
 | Risk | What TT Desk does |
@@ -235,7 +253,7 @@ Pro skins are listed with a preview and the **Pro** label, and show as locked. P
 | Oversized files / zip bombs | Size checked from headers and again while streaming. Unpacked sizes are checked from the ZIP and again while writing. Limits on file count, file size and total size. |
 | Path traversal | `../`, absolute paths, drive letters, backslashes and reserved Windows names are refused before anything is written. Every target path is checked to stay inside the staging folder. |
 | Links and special files | Symbolic links, devices and encrypted entries are refused. Existing files are never overwritten (`wx`). |
-| Programs and scripts | Only images and a few text files are allowed, and the real type of every image is checked. Skins can't run code: only documented theme values reach the interface. |
+| Programs and scripts | Only images, WOFF2 fonts (in `fonts/` only) and a few text files are allowed, and the real type of every image and font is checked. Skins can't run code: only documented theme values reach the interface. |
 | CSS injection | Colors must match strict patterns, other values are enums or clamped numbers. The renderer checks them a second time before setting CSS variables. |
 | Untrusted names and text | Text is cleaned (control/bidi characters), length-limited and always escaped in the interface. Package files are named by TT Desk, not by the server. |
 | Half-finished installs | Packages are unpacked into a private staging folder. The installed folder is swapped in one step, and the previous version is restored if anything fails. Leftovers are cleaned at start-up. |
@@ -254,6 +272,7 @@ Everything lives in the TT Desk user data folder:
 | `skins/appearance-backup.json` | The look before the last change |
 | `skins/cache/` | Last good catalog copies and preview images |
 | `skins/staging/`, `skins/tmp/` | Working folders, emptied at every start |
+| `skins/trial/` | The skin being tried with *Try it live* (checked like an install, never registered), emptied at every start |
 | `settings.json` | Only `skin`, `wallpaper`, `customWallpaper`, `skinWallpaper` and `skinSources` are changed by the store. Every other setting is left untouched. |
 
 * **Restore previous look** (in *Installed*) puts back the look saved before the last change. Pressing it again switches back.

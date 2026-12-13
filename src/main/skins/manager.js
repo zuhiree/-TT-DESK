@@ -5,7 +5,7 @@
 // appearance-backup.json, so "Restore previous look" can always undo the last change.
 const fs = require('fs');
 const path = require('path');
-const { SkinError, ID_RE, IMAGE_EXT, imageType, typeMatchesExt } = require('./schema');
+const { SkinError, ID_RE, IMAGE_EXT, FONT_EXT, imageType, fontType, typeMatchesExt } = require('./schema');
 const { randomName } = require('./download');
 
 const APPEARANCE_KEYS = ['skin', 'wallpaper', 'customWallpaper', 'skinWallpaper'];
@@ -18,8 +18,35 @@ function pick(obj, keys) {
   return out;
 }
 
-function skinUrl(id, file, version) {
-  return `ddicon://skin/${encodeURIComponent(id)}/${file.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(version || '')}`;
+// host "skin": an installed skin; host "trial": the skin being tried in a live preview
+function skinUrl(id, file, version, host = 'skin') {
+  return `ddicon://${host}/${encodeURIComponent(id)}/${file.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(version || '')}`;
+}
+
+// Absolute path of a file inside a skin folder, or null: images, and WOFF2 fonts under fonts/ only
+function fileInside(base, rel) {
+  if (typeof rel !== 'string' || rel.length > 200 || !/^[A-Za-z0-9_\-./]+$/.test(rel)) return null;
+  const parts = rel.split('/');
+  if (parts.length < 2 || parts.some((p) => !p || p === '.' || p === '..')) return null;
+  const ext = path.extname(rel).toLowerCase();
+  if (!(IMAGE_EXT.includes(ext) || (parts[0] === 'fonts' && FONT_EXT.includes(ext)))) return null;
+  const file = path.resolve(base, ...parts);
+  const relCheck = path.relative(base, file);
+  if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) return null;
+  try {
+    const st = fs.lstatSync(file);
+    return st.isFile() ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+// Reads a file found by fileInside and checks its real type against its name
+function readChecked(file, rel) {
+  if (!file) return null;
+  const buf = fs.readFileSync(file);
+  const type = rel.startsWith('fonts/') ? fontType(buf) : imageType(buf);
+  return type && typeMatchesExt(type, rel) ? { buf, type } : null;
 }
 
 class SkinManager {
@@ -191,14 +218,16 @@ class SkinManager {
     return out;
   }
 
-  resolve(theme) {
-    const u = (f) => (f ? skinUrl(theme.id, f, theme.version) : null);
+  resolve(theme, host = 'skin') {
+    const u = (f) => (f ? skinUrl(theme.id, f, theme.version, host) : null);
     const a = JSON.parse(JSON.stringify(theme.appearance || {}));
     if (a.icons) {
       if (a.icons.start) a.icons.start = u(a.icons.start);
       if (a.icons.apps) for (const k of Object.keys(a.icons.apps)) a.icons.apps[k] = u(a.icons.apps[k]);
       if (a.icons.roles) for (const k of Object.keys(a.icons.roles)) a.icons.roles[k] = u(a.icons.roles[k]);
     }
+    if (a.fonts) for (const k of Object.keys(a.fonts)) a.fonts[k] = u(a.fonts[k]);
+    if (a.variants) for (const v of Object.values(a.variants)) if (v.wallpaper) v.wallpaper = u(v.wallpaper);
     return {
       id: theme.id,
       type: theme.type,
@@ -216,31 +245,14 @@ class SkinManager {
     return this.resolve(await this.readTheme(id));
   }
 
-  // Absolute path of an image inside an installed skin, or null. Used by the ddicon:// protocol.
+  // Absolute path of an image or font inside an installed skin, or null. Used by the ddicon:// protocol.
   assetFile(id, rel) {
     if (typeof id !== 'string' || !ID_RE.test(id) || !this.registry.get(id)) return null;
-    if (typeof rel !== 'string' || rel.length > 200 || !/^[A-Za-z0-9_\-./]+$/.test(rel)) return null;
-    const parts = rel.split('/');
-    if (parts.length < 2 || parts.some((p) => !p || p === '.' || p === '..')) return null;
-    if (!IMAGE_EXT.includes(path.extname(rel).toLowerCase())) return null;
-    const base = this.installer.dirFor(id);
-    const file = path.resolve(base, ...parts);
-    const relCheck = path.relative(base, file);
-    if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) return null;
-    try {
-      const st = fs.lstatSync(file);
-      return st.isFile() ? file : null;
-    } catch {
-      return null;
-    }
+    return fileInside(this.installer.dirFor(id), rel);
   }
 
   readAsset(id, rel) {
-    const file = this.assetFile(id, rel);
-    if (!file) return null;
-    const buf = fs.readFileSync(file);
-    const type = imageType(buf);
-    return type && typeMatchesExt(type, rel) ? { buf, type } : null;
+    return readChecked(this.assetFile(id, rel), rel);
   }
 
   async state() {
@@ -248,4 +260,4 @@ class SkinManager {
   }
 }
 
-module.exports = { SkinManager, APPEARANCE_KEYS, DEFAULT_WALLPAPER, skinUrl };
+module.exports = { SkinManager, APPEARANCE_KEYS, DEFAULT_WALLPAPER, skinUrl, fileInside, readChecked };

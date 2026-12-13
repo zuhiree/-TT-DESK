@@ -319,3 +319,84 @@ test('installing a local package file uses the same checks', async () => {
   fs.writeFileSync(evil, f.makePackage(undefined, [{ name: 'assets/run.exe', data: 'MZ' }]));
   assert.strictEqual((await err(s.store.installFile(evil))).code, 'type-not-allowed');
 });
+
+test('fonts: a package can carry WOFF2 fonts, served with their real type; a fake font is refused', async () => {
+  const th = f.theme({ minAppVersion: '1.0.0', appearance: { ...f.theme().appearance, fonts: { ui: 'fonts/Ui.woff2' } } });
+  const pkg = f.makePackage(th, [{ name: 'fonts/', dir: true }, { name: 'fonts/Ui.woff2', data: f.woff2(200) }]);
+  const entry = f.catalogEntry(pkg, { preview: `${GH}/p/ocean.png`, download: `${GH}/k/ocean-fonts.ttskin` });
+  const s = setup({ entries: [entry], routes: { [`${GH}/k/ocean-fonts.ttskin`]: pkg } });
+  await s.store.init();
+  await s.store.catalog();
+  await s.store.install('test.ocean');
+  const font = s.store.asset('test.ocean', 'fonts/Ui.woff2');
+  assert.strictEqual(font.type, 'font/woff2');
+  assert.strictEqual(s.store.asset('test.ocean', 'icons/Ui.woff2'), null, 'fonts only from fonts/');
+  const active = await s.store.apply('test.ocean');
+  assert.match(active.active.skin.appearance.fonts.ui, /^ddicon:\/\/skin\/test\.ocean\/fonts\/Ui\.woff2\?v=/);
+
+  const fake = f.makePackage(th, [{ name: 'fonts/', dir: true }, { name: 'fonts/Ui.woff2', data: f.png(4, 4) }]);
+  const e2 = f.catalogEntry(fake, { preview: `${GH}/p/ocean.png`, download: `${GH}/k/fake.ttskin` });
+  const s2 = setup({ entries: [e2], routes: { [`${GH}/k/fake.ttskin`]: fake } });
+  await s2.store.init();
+  await s2.store.catalog();
+  const e = await err(s2.store.install('test.ocean'));
+  assert.ok(e && ['type-not-allowed', 'theme-invalid'].includes(e.code), String(e && e.message));
+});
+
+test('live preview: try before installing, then cancel or keep; nothing changes until kept', async () => {
+  const s = setup();
+  await s.store.init();
+  await s.store.catalog();
+  const before = { ...s.settings() };
+
+  const p = await s.store.previewStart('test.ocean');
+  assert.strictEqual(p.installed, false);
+  assert.match(p.skin.wallpaper.url, /^ddicon:\/\/trial\/test\.ocean\/wallpapers\/main\.png/);
+  assert.match(p.skin.appearance.icons.start, /^ddicon:\/\/trial\//);
+  assert.strictEqual(s.store.trialAsset('test.ocean', 'wallpapers/main.png').type, 'image/png');
+  assert.strictEqual(s.store.trialAsset('other.skin', 'wallpapers/main.png'), null);
+  assert.strictEqual(s.store.trialAsset('test.ocean', '../installed.json'), null);
+  assert.deepStrictEqual(s.settings(), before, 'previewing changes no setting');
+  assert.strictEqual((await s.store.installed()).skins.length, 0, 'nothing installed yet');
+
+  await s.store.previewEnd(false);
+  assert.strictEqual(s.store.trialAsset('test.ocean', 'wallpapers/main.png'), null);
+  assert.deepStrictEqual(fs.readdirSync(path.join(s.root, 'trial')), [], 'trial folder emptied');
+  assert.deepStrictEqual(s.settings(), before);
+
+  await s.store.previewStart('test.ocean');
+  const kept = await s.store.previewEnd(true);
+  assert.strictEqual(kept.installedNow, true);
+  assert.strictEqual(s.settings().skin, 'test.ocean');
+  assert.ok(fs.existsSync(path.join(s.root, 'installed', 'test.ocean', 'theme.json')));
+  assert.strictEqual((await s.store.installed()).skins[0].sha256, s.entry1.sha256, 'kept skin is recorded like a normal install');
+  assert.deepStrictEqual(fs.readdirSync(path.join(s.root, 'trial')), []);
+
+  // An installed skin previews from its own folder
+  await s.store.useDefault();
+  const p2 = await s.store.previewStart('test.ocean');
+  assert.strictEqual(p2.installed, true);
+  assert.match(p2.skin.wallpaper.url, /^ddicon:\/\/skin\//);
+  assert.strictEqual((await s.store.previewEnd(true)).settings.skin, 'test.ocean');
+});
+
+test('live preview: locked, missing and damaged skins are refused; a restart clears a forgotten preview', async () => {
+  const pkg = f.makePackage();
+  const pro = f.catalogEntry(null, { id: 'test.pro', tier: 'pro', preview: `${GH}/p/ocean.png` });
+  delete pro.download;
+  delete pro.sha256;
+  const bad = f.catalogEntry(pkg, { id: 'test.bad', preview: `${GH}/p/ocean.png`, download: `${GH}/k/bad.ttskin`, sha256: '1'.repeat(64) });
+  const s = setup({ entries: [pro, bad] });
+  await s.store.init();
+  await s.store.catalog();
+  assert.strictEqual((await err(s.store.previewStart('test.pro'))).code, 'locked');
+  assert.strictEqual((await err(s.store.previewStart('nope.skin'))).code, 'not-found');
+  s.routes[`${GH}/k/bad.ttskin`] = pkg;
+  const e = await err(s.store.previewStart('test.bad'));
+  assert.ok(e, 'checksum mismatch refused');
+  assert.ok(!fs.existsSync(path.join(s.root, 'trial')) || fs.readdirSync(path.join(s.root, 'trial')).length === 0);
+
+  fs.mkdirSync(path.join(s.root, 'trial', 'leftover'), { recursive: true });
+  await s.store.init();
+  assert.ok(!fs.existsSync(path.join(s.root, 'trial')), 'leftover preview removed at start-up');
+});

@@ -51,9 +51,11 @@ function registerProtocol() {
     try {
       const u = new URL(req.url);
       // Skin images: ddicon://skin/<id>/<folder>/<file>, only real images inside an installed skin
-      if (u.host === 'skin' || u.host === 'skinpreview') {
+      // Skin being tried in a live preview: ddicon://trial/<id>/<folder>/<file>
+      if (u.host === 'skin' || u.host === 'skinpreview' || u.host === 'trial') {
         const parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
-        const img = u.host === 'skin' ? skins.asset(parts[0], parts.slice(1).join('/')) : await skins.preview(parts[0]).catch(() => null);
+        const rel = parts.slice(1).join('/');
+        const img = u.host === 'skin' ? skins.asset(parts[0], rel) : u.host === 'trial' ? skins.trialAsset(parts[0], rel) : await skins.preview(parts[0]).catch(() => null);
         if (!img) return new Response('not found', { status: 404 });
         return new Response(img.buf, { headers: { 'content-type': img.type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
       }
@@ -331,6 +333,8 @@ function registerIpc() {
   handle('skins:restore', () => skins.restore());
   handle('skins:remove', (id) => skins.remove(String(id)));
   handle('skins:details', (id) => skins.details(String(id)));
+  handle('skins:preview-start', (id) => skins.previewStart(String(id), progress));
+  handle('skins:preview-end', (keep) => skins.previewEnd(!!keep));
   handle('skins:active', () => skins.active());
   handle('skins:sources', () => skins.sources());
   handle('skins:add-source', (url) => skins.addSource(String(url || '')));

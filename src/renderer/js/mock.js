@@ -57,6 +57,7 @@ export function createMock() {
   let skinCatalog = null;
   const skinInstalled = {};
   let skinBackup = null;
+  let skinTrialId = null;
   const APPEARANCE = ['skin', 'wallpaper', 'customWallpaper', 'skinWallpaper'];
   const look = () => Object.fromEntries(APPEARANCE.map((k) => [k, settings[k] ?? null]));
   const skinFile = (id, f) => (f ? `${SKIN_BASE}/src/${id}/${f}` : null);
@@ -73,6 +74,8 @@ export function createMock() {
     if (a.icons && a.icons.start) a.icons.start = skinFile(th.id, a.icons.start);
     if (a.icons && a.icons.apps) for (const k of Object.keys(a.icons.apps)) a.icons.apps[k] = skinFile(th.id, a.icons.apps[k]);
     if (a.icons && a.icons.roles) for (const k of Object.keys(a.icons.roles)) a.icons.roles[k] = skinFile(th.id, a.icons.roles[k]);
+    if (a.fonts) for (const k of Object.keys(a.fonts)) a.fonts[k] = skinFile(th.id, a.fonts[k]);
+    if (a.variants) for (const v of Object.values(a.variants)) if (v.wallpaper) v.wallpaper = skinFile(th.id, v.wallpaper);
     const w = (x) => ({ url: skinFile(th.id, x.file), file: x.file, dark: !!x.dark, name: x.name || {} });
     return { id: th.id, type: th.type || 'skin', name: th.name, version: th.version, appearance: a, wallpaper: th.wallpaper ? w(th.wallpaper) : null, wallpapers: (th.wallpapers || []).map(w), preview: skinFile(th.id, th.preview) };
   };
@@ -159,6 +162,22 @@ export function createMock() {
       return Object.keys(patch).length ? change(patch) : skinState();
     },
     'skins:details': async (id) => resolveTheme(await loadTheme(id)),
+    // Live preview in the demo: the theme is read from the repository, nothing is installed until kept
+    'skins:preview-start': async (id) => {
+      const e = (await loadCatalog()).skins.find((x) => x.id === id);
+      if (!skinInstalled[id] && e && e.tier === 'pro') throw new Error('[locked] this is a Pro skin, which is not available yet');
+      skinTrialId = id;
+      return { skin: resolveTheme(await loadTheme(id)), installed: !!skinInstalled[id] };
+    },
+    'skins:preview-end': async (keep) => {
+      const id = skinTrialId;
+      skinTrialId = null;
+      if (!keep || !id) return skinState();
+      const e = (await loadCatalog()).skins.find((x) => x.id === id) || {};
+      const installedNow = !skinInstalled[id];
+      if (installedNow) skinInstalled[id] = { id, type: 'skin', version: e.version, name: e.name, tier: e.tier || 'free', source: { name: 'TT Desk', official: true } };
+      return { ...(await handlers['skins:apply'](id)), installedNow };
+    },
     'skins:active': () => activeSkin(),
     'skins:sources': () => [],
     'skins:add-source': () => {

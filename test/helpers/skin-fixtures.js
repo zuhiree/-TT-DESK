@@ -25,6 +25,13 @@ function png(w = 2, h = 2, rgb = [40, 120, 220]) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// A buffer with a real WOFF2 signature (the validator checks the signature, not the font tables)
+function woff2(size = 64) {
+  const b = Buffer.alloc(size, 0);
+  b.write('wOF2', 0, 'latin1');
+  return b;
+}
+
 function theme(over = {}) {
   return {
     schemaVersion: 1,
@@ -124,4 +131,4 @@ function fakeFetch(routes, log = []) {
   };
 }
 
-module.exports = { png, theme, packageEntries, makePackage, sha256, catalogEntry, fakeFetch, createZip };
+module.exports = { png, woff2, theme, packageEntries, makePackage, sha256, catalogEntry, fakeFetch, createZip };

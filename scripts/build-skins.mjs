@@ -49,6 +49,7 @@ function packFolder(dir) {
   const entries = [
     { name: 'theme.json', data: fs.readFileSync(path.join(dir, 'theme.json')), method: 'store' },
     ...schema.PACKAGE_DIRS.map((d) => ({ name: `${d}/`, dir: true })),
+    ...schema.OPTIONAL_DIRS.filter((d) => files.some((f) => f.startsWith(`${d}/`))).map((d) => ({ name: `${d}/`, dir: true })),
     ...files.filter((f) => f !== 'theme.json').map((f) => ({ name: f, data: fs.readFileSync(path.join(dir, ...f.split('/'))), method: 'store' })),
   ];
   return createZip(entries);

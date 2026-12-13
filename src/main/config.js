@@ -44,6 +44,8 @@ const DEFAULTS = {
   drawerPinned: [], // packages pinned to the top of the app list, in order
   drawerOrder: [], // packages in the order the user dragged them to
   gaming: null, // { serial, timeoutMs, pkgs: [] } while gaming mode is on (to undo it afterwards)
+  skinMode: 'auto', // auto (follow the computer) | light | dark, for skins that have both looks
+  glassLevel: 50, // 0 = clearest glass, 50 = as the skin was designed, 100 = solid
 };
 
 class JsonStore {

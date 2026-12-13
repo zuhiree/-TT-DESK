@@ -11,6 +11,7 @@ const INVOKE = new Set([
   'clipboard:read', 'clipboard:write', 'window:fullscreen', 'shell:external', 'app:info',
   'skins:catalog', 'skins:installed', 'skins:install', 'skins:install-file', 'skins:apply', 'skins:apply-wallpaper', 'skins:default',
   'skins:restore', 'skins:remove', 'skins:details', 'skins:active', 'skins:sources', 'skins:add-source', 'skins:remove-source',
+  'skins:preview-start', 'skins:preview-end',
 ]);
 const EVENTS = new Set(['session:event', 'apps:icon', 'tools:progress', 'window:fullscreen', 'app:update', 'skins:progress']);
 

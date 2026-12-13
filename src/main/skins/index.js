@@ -6,6 +6,7 @@
 //   skins/installed.json         what is installed, from where, which version
 //   skins/appearance-backup.json the look before the last change
 //   skins/staging/, skins/tmp/   private working folders, emptied on every start
+//   skins/trial/                 the skin being tried in a live preview (never registered, emptied on start)
 //   skins/cache/                 catalogs (last good copy) and preview images
 const fs = require('fs');
 const path = require('path');
@@ -13,8 +14,9 @@ const crypto = require('crypto');
 const { SkinError, imageType, LIMITS } = require('./schema');
 const { SkinDownloadManager } = require('./download');
 const { SkinPackageValidator } = require('./validator');
-const { SkinInstaller, SkinRegistry } = require('./installer');
-const { SkinManager } = require('./manager');
+const { SkinInstaller, SkinRegistry, expectedOf, catalogRecord, fullRecord, rm } = require('./installer');
+const { SkinManager, fileInside, readChecked } = require('./manager');
+const { randomName } = require('./download');
 const { SkinCatalogService } = require('./catalog');
 const { GitHubCatalogProvider, ExternalLinkProvider, normalizeCatalogUrl, providerIdForUrl } = require('./providers');
 const { LockedProEntitlements } = require('./entitlements');
@@ -66,7 +68,8 @@ function createSkinStore({ userData, appVersion, fetcher, settings, officialCata
     return run;
   };
 
-  async function install(id, onProgress) {
+  // A catalog entry the user may download now: { entry, provider, dl } or a SkinError
+  async function downloadable(id) {
     const found = await catalog.find(id);
     if (!found) throw new SkinError('not-found', 'this skin is no longer in the catalog');
     const { entry, provider } = found;
@@ -74,6 +77,66 @@ function createSkinStore({ userData, appVersion, fetcher, settings, officialCata
     if (!decorated.compatible) throw new SkinError('incompatible', `this skin needs TT Desk ${entry.minAppVersion} or newer`);
     const dl = await entitlements.resolveDownload(entry);
     if (!dl) throw new SkinError('locked', 'this is a Pro skin, which is not available yet');
+    return { entry, provider, dl };
+  }
+
+  // ---- live preview: try a skin before installing it -------------------------------------------
+  // The package goes through every install check (HTTPS, SHA-256, safe unpack, validation) into
+  // skins/trial/, and its files are served as ddicon://trial/... Nothing in settings changes until
+  // the user keeps it; "keep" moves the already-checked folder into place like a normal install.
+  const trialRoot = path.join(root, 'trial');
+  let trial = null; // { id, dir|null, theme, record|null }
+
+  async function clearTrial() {
+    const t = trial;
+    trial = null;
+    if (t && t.dir) await rm(t.dir).catch(() => {});
+  }
+
+  async function previewStart(id, onProgress) {
+    await clearTrial();
+    if (registry.get(id)) {
+      // Installed already: preview straight from its folder
+      const theme = await manager.readTheme(id);
+      if (theme.type !== 'skin') throw new SkinError('theme-invalid', 'only skins can be previewed');
+      trial = { id, dir: null, theme, record: null };
+      return { skin: manager.resolve(theme), installed: true };
+    }
+    const { entry, provider, dl } = await downloadable(id);
+    if (entry.type !== 'skin') throw new SkinError('theme-invalid', 'only skins can be previewed');
+    const { file, sha256 } = await installer.downloadEntry(entry, dl, { onProgress: (p) => onProgress && onProgress({ id, ...p }), provider });
+    const dir = path.join(trialRoot, randomName());
+    try {
+      await fs.promises.mkdir(trialRoot, { recursive: true });
+      const theme = await installer.stage(file, dir, { expected: expectedOf(entry), onProgress: (p) => onProgress && onProgress({ id, ...p }) });
+      trial = { id, dir, theme, record: catalogRecord(entry, provider, sha256) };
+      return { skin: manager.resolve(theme, 'trial'), installed: false };
+    } catch (e) {
+      await rm(dir).catch(() => {});
+      throw e;
+    } finally {
+      await fs.promises.rm(file, { force: true }).catch(() => {});
+    }
+  }
+
+  // keep: install (if needed) and apply the previewed skin; otherwise forget it
+  async function previewEnd(keep) {
+    const t = trial;
+    if (!t) return manager.state();
+    if (!keep) {
+      await clearTrial();
+      return manager.state();
+    }
+    trial = null;
+    if (t.dir) {
+      const record = fullRecord(t.theme, t.record);
+      await installer.commit(t.id, t.dir, record);
+    }
+    return { ...(await manager.apply(t.id)), installedNow: !!t.dir };
+  }
+
+  async function install(id, onProgress) {
+    const { entry, provider, dl } = await downloadable(id);
     const result = await installer.installFromCatalog(entry, dl, { onProgress: (p) => onProgress && onProgress({ id, ...p }), provider });
     const s = settings.get();
     const active = s.skin === id || (s.skinWallpaper && s.skinWallpaper.id === id);
@@ -82,6 +145,7 @@ function createSkinStore({ userData, appVersion, fetcher, settings, officialCata
 
   return {
     async init() {
+      await rm(trialRoot).catch(() => {});
       await manager.init();
     },
     catalog: (force) => catalog.load({ force: !!force }),
@@ -101,6 +165,13 @@ function createSkinStore({ userData, appVersion, fetcher, settings, officialCata
     restore: () => serial(() => manager.restore()),
     remove: (id) => serial(() => manager.remove(id)),
     details: (id) => manager.details(id),
+    previewStart: (id, onProgress) => serial(() => previewStart(id, onProgress)),
+    previewEnd: (keep) => serial(() => previewEnd(!!keep)),
+    // Files of the skin being previewed: images and fonts only, real types checked
+    trialAsset(id, rel) {
+      if (!trial || !trial.dir || trial.id !== id) return null;
+      return readChecked(fileInside(trial.dir, rel), rel);
+    },
     active: () => manager.activeTheme(),
     asset: (id, rel) => manager.readAsset(id, rel),
 
@@ -148,7 +219,7 @@ function createSkinStore({ userData, appVersion, fetcher, settings, officialCata
       return { buf, type };
     },
     entitlementStatus: () => entitlements.status(),
-    _internals: { root, manager, installer, registry, catalog, official, downloads },
+    _internals: { root, manager, installer, registry, catalog, official, downloads, trial: () => trial },
   };
 }
 

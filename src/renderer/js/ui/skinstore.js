@@ -7,6 +7,7 @@ import { dd } from '../bridge.js';
 import { windowManager } from '../controller.js';
 import { applyTheme, loc } from '../theme.js';
 import { toast, confirmDialog } from './toast.js';
+import { startTrial } from './trial.js';
 
 const CATS = ['windows', 'macos', 'gaming', 'minimal', 'futuristic'];
 const GUIDE_URL = 'https://github.com/zuhiree/-TT-DESK/blob/main/SKINS.md';
@@ -184,6 +185,12 @@ function action(s) {
   if (s.type === 'wallpapers') return { label: t('skPickWallpaper'), act: 'open', cls: '' };
   if (isActive(s)) return { label: t('skApplied'), act: 'none', cls: 'done', ico: 'check', disabled: true };
   return { label: t('skApply'), act: 'apply', cls: 'primary' };
+}
+
+// A skin (not a wallpaper pack) the user may download or has installed, and is not using now
+function canPreview(s) {
+  if (s.type !== 'skin' || busy.has(s.id) || isActive(s)) return false;
+  return !!installedRec(s.id) || (!s.locked && s.compatible);
 }
 
 function actionButton(s, extraCls = '') {
@@ -394,7 +401,7 @@ function detailHtml(id) {
           <h2>${esc(L(s.name))}</h2>
           <p class="sk-desc">${esc(L(s.description))}</p>
           ${s.tags && s.tags.length ? `<div class="sk-tags">${s.tags.map((x) => `<span>#${esc(x)}</span>`).join('')}</div>` : ''}
-          <div class="sk-detail-actions">${actionButton(s, 'big')}${rec ? `<button class="sk-btn big ghost" data-act="remove" data-id="${escapeAttr(s.id)}">${icon('trash', 15)}<span>${t('skRemove')}</span></button>` : ''}</div>
+          <div class="sk-detail-actions">${actionButton(s, 'big')}${canPreview(s) ? `<button class="sk-btn big ghost" data-act="preview" data-id="${escapeAttr(s.id)}">${icon('eye', 15)}<span>${t('skTry')}</span></button>` : ''}${rec ? `<button class="sk-btn big ghost" data-act="remove" data-id="${escapeAttr(s.id)}">${icon('trash', 15)}<span>${t('skRemove')}</span></button>` : ''}</div>
           ${s.locked && !rec ? `<div class="sk-pro">${icon('lock', 18)}<div><b>${t('skProTitle')}</b><p>${t('skProText')}</p></div></div>` : ''}
           <dl class="sk-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
         </div>
@@ -492,11 +499,30 @@ async function install(id) {
   }
 }
 
+// Try the skin on the desktop: the store steps aside while the preview runs, and comes back after
+async function preview(id, name) {
+  const wm = windowManager();
+  busy.set(id, t('skChecking'));
+  render();
+  try {
+    await startTrial(id, name, async () => {
+      installed = await dd.invoke('skins:installed').catch(() => installed);
+      if (win && !win.closed) wm.restore(win);
+      render();
+    });
+    if (win && !win.closed) wm.minimize(win);
+  } finally {
+    busy.delete(id);
+    render();
+  }
+}
+
 function doAction(act, id, btn) {
   const s = data.skins.find((x) => x.id === id);
   const rec = installedRec(id);
   const name = L((s && s.name) || (rec && rec.name) || { en: id });
   if (act === 'install' || act === 'update') return run(() => install(id));
+  if (act === 'preview') return run(() => preview(id, name));
   if (act === 'locked') {
     detailId = id;
     return render();

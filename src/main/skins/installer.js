@@ -72,6 +72,35 @@ class SkinRegistry {
   }
 }
 
+const expectedOf = (entry) => ({ id: entry.id, version: entry.version, type: entry.type });
+
+function catalogRecord(entry, provider, sha256) {
+  return {
+    sha256,
+    tier: entry.tier,
+    category: entry.category,
+    name: entry.name,
+    source: { provider: provider ? provider.id : null, name: entry.source.name, url: entry.source.url, official: !!(provider && provider.official) },
+    license: entry.license,
+  };
+}
+
+// The installed.json record of a validated theme
+function fullRecord(theme, record = {}) {
+  return {
+    id: theme.id,
+    type: theme.type,
+    version: theme.version,
+    name: record.name || theme.name,
+    tier: record.tier || 'free',
+    category: record.category || null,
+    sha256: record.sha256 || null,
+    source: record.source || { provider: 'local', name: 'Local file', url: null, official: false },
+    license: record.license || { name: theme.license || '', url: null },
+    installedAt: new Date().toISOString(),
+  };
+}
+
 class SkinInstaller {
   constructor({ root, downloads, validator, appVersion, registry }) {
     this.root = root;
@@ -96,29 +125,32 @@ class SkinInstaller {
 
   // entry: parsed catalog entry; download: { url, sha256 } from the entitlement service
   async installFromCatalog(entry, download, { onProgress, provider } = {}) {
+    const { file, sha256 } = await this.downloadEntry(entry, download, { onProgress, provider });
+    try {
+      return await this.installFile(file, { expected: expectedOf(entry), onProgress, record: catalogRecord(entry, provider, sha256) });
+    } finally {
+      await fs.promises.rm(file, { force: true }).catch(() => {});
+    }
+  }
+
+  // Downloads a catalog package (HTTPS, size limit, SHA-256) into a temporary file
+  async downloadEntry(entry, download, { onProgress, provider } = {}) {
     if (!download || !download.url) throw new SkinError('locked', 'this skin cannot be downloaded');
     if (onProgress) onProgress({ phase: 'download', received: 0, total: entry.size || 0 });
-    const { file, sha256 } = await this.downloads.downloadToFile(download.url, {
+    return this.downloads.downloadToFile(download.url, {
       sha256: download.sha256,
       allowHost: provider && provider.allowHost ? (h) => provider.allowHost(h) : undefined,
       onProgress: (p) => onProgress && onProgress({ phase: 'download', ...p, total: p.total || entry.size || 0 }),
     });
-    try {
-      return await this.installFile(file, {
-        expected: { id: entry.id, version: entry.version, type: entry.type },
-        onProgress,
-        record: {
-          sha256,
-          tier: entry.tier,
-          category: entry.category,
-          name: entry.name,
-          source: { provider: provider ? provider.id : null, name: entry.source.name, url: entry.source.url, official: !!(provider && provider.official) },
-          license: entry.license,
-        },
-      });
-    } finally {
-      await fs.promises.rm(file, { force: true }).catch(() => {});
-    }
+  }
+
+  // Unpacks and fully validates a package into `dir` (a private folder). Nothing is installed.
+  async stage(zipFile, dir, { expected = null, onProgress } = {}) {
+    if (onProgress) onProgress({ phase: 'extract' });
+    await safeExtract(zipFile, dir);
+    if (onProgress) onProgress({ phase: 'verify' });
+    const { theme } = await this.validator.validateDir(dir, { expected, appVersion: this.appVersion });
+    return theme;
   }
 
   // Installs a package file (from the catalog, or a local file chosen by a skin author)
@@ -126,23 +158,9 @@ class SkinInstaller {
     await fs.promises.mkdir(this.stagingDir, { recursive: true });
     const staging = path.join(this.stagingDir, randomName());
     try {
-      if (onProgress) onProgress({ phase: 'extract' });
-      await safeExtract(zipFile, staging);
-      if (onProgress) onProgress({ phase: 'verify' });
-      const { theme } = await this.validator.validateDir(staging, { expected, appVersion: this.appVersion });
+      const theme = await this.stage(zipFile, staging, { expected, onProgress });
       if (onProgress) onProgress({ phase: 'install' });
-      const full = {
-        id: theme.id,
-        type: theme.type,
-        version: theme.version,
-        name: record.name || theme.name,
-        tier: record.tier || 'free',
-        category: record.category || null,
-        sha256: record.sha256 || null,
-        source: record.source || { provider: 'local', name: 'Local file', url: null, official: false },
-        license: record.license || { name: theme.license || '', url: null },
-        installedAt: new Date().toISOString(),
-      };
+      const full = fullRecord(theme, record);
       await this.commit(theme.id, staging, full);
       return { record: full, theme };
     } finally {
@@ -183,4 +201,4 @@ class SkinInstaller {
   }
 }
 
-module.exports = { SkinInstaller, SkinRegistry };
+module.exports = { SkinInstaller, SkinRegistry, expectedOf, catalogRecord, fullRecord, rm };

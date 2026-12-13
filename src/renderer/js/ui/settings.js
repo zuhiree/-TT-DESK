@@ -6,6 +6,7 @@ import { dd } from '../bridge.js';
 import { windowManager } from '../controller.js';
 import { renderComponents, refreshTools } from './connect.js';
 import { toast } from './toast.js';
+import { skinHasVariants, reducedTransparency } from '../theme.js';
 
 let win = null;
 
@@ -86,6 +87,9 @@ function showTab(tab) {
       .map((w) => `<button class="swatch sw-${w}${state.settings.wallpaper === w ? ' active' : ''}" data-wall="${w}"></button>`).join('')}
       <button class="btn btn-small" data-wall="custom">${t('customImage')}</button></div></div>`;
     html += `<div class="set-field"><span>${t('skinsSetting')}</span><div class="set-skins"><button class="btn btn-small btn-primary b-skins">${icon('palette', 15)}<span>${t('openSkinStore')}</span></button><button class="btn btn-small b-skins-installed">${t('skInstalled')}</button></div></div>`;
+    html += select('skinMode', t('skinMode'), [['auto', t('modeAuto')], ['light', t('modeLight')], ['dark', t('modeDark')]], skinHasVariants() ? t('modeHint') : t('modeNoVariants'));
+    const lvl = Number.isFinite(Number(state.settings.glassLevel)) ? Number(state.settings.glassLevel) : 50;
+    html += `<div class="set-field"><span>${t('glassLevel')}</span><div class="set-range"><span class="rl">${t('glassClear')}</span><input type="range" min="0" max="100" step="5" data-range="glassLevel" value="${lvl}" aria-label="${escapeHtml(t('glassLevel'))}"><span class="rl">${t('glassTinted')}</span><button class="btn btn-small b-glass-reset" ${lvl === 50 ? 'disabled' : ''}>${t('glassReset')}</button></div><small>${escapeHtml(reducedTransparency() ? t('glassReduced') : t('glassHint'))}</small></div>`;
     html += `<div class="set-field"><span>${t('widgets')}</span>${check('widgets', t('wSearch'), 'search')}${check('widgets', t('wClock'), 'clock')}${check('widgets', t('wMedia'), 'media')}<small>${escapeHtml(t('widgetsHint'))}</small></div>`;
     html += select('taskbarPos', t('tbPosition'), [['auto', t('tbPosAuto')], ['bottom', t('tbPosBottom')], ['top', t('tbPosTop')], ['left', t('tbPosLeft')], ['right', t('tbPosRight')]]);
     html += `<div class="set-field"><span>${t('tbItems')}</span><div class="set-skins"><button class="btn btn-small b-tb-edit">${icon('move', 15)}<span>${t('tbCustomize')}</span></button></div><small>${escapeHtml(t('tbHint'))}</small></div>`;
@@ -131,6 +135,19 @@ function showTab(tab) {
     body.querySelector('.b-skins').onclick = () => import('./skinstore.js').then((m) => m.openSkinStore());
     body.querySelector('.b-skins-installed').onclick = () => import('./skinstore.js').then((m) => m.openSkinStore('installed'));
     body.querySelector('.b-tb-edit').onclick = () => import('./taskbar.js').then((m) => m.startEdit());
+    // The glass level shows live while the slider moves, and is saved when it is let go
+    const range = body.querySelector('[data-range=glassLevel]');
+    const reset = body.querySelector('.b-glass-reset');
+    range.oninput = () => {
+      state.settings = { ...state.settings, glassLevel: Number(range.value) };
+      emit('settings', state.settings);
+      reset.disabled = Number(range.value) === 50;
+    };
+    range.onchange = () => save({ glassLevel: Number(range.value) });
+    reset.onclick = async () => {
+      await save({ glassLevel: 50 });
+      showTab('general');
+    };
   }
   if (tab === 'about') body.querySelector('.b-support').onclick = () => import('./support.js').then((m) => m.openSupport());
   if (tab === 'componentsTab') {

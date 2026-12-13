@@ -203,3 +203,62 @@ test('versions and image sniffing', () => {
   assert.ok(S.typeMatchesExt('image/png', 'a/b.png'));
   assert.ok(!S.typeMatchesExt('image/png', 'a/b.jpg'));
 });
+
+test('theme 1.5: fonts, motion, light/dark variants, borders, shadows, widget cards, taskbar on maximize', () => {
+  const t = S.validateTheme(f.theme({
+    minAppVersion: '1.5.0',
+    appearance: {
+      colors: { accent: '#3366ff' },
+      fonts: { ui: 'fonts/Inter.woff2', display: 'fonts/Display.woff2' },
+      motion: { preset: 'playful', windows: 'pop' },
+      variants: {
+        light: { colors: { glass: 'rgba(255, 255, 255, 0.7)', text: '#111111' }, wallpaper: 'wallpapers/day.jpg' },
+        dark: { colors: { glass: 'rgba(10, 12, 20, 0.6)' } },
+      },
+      taskbar: { style: 'floating', maximized: 'solid' },
+      windows: { border: { width: 2, color: '#ff00aa' }, shadow: 'glow' },
+      widgets: { clock: 'digital', card: 'neon', radius: 40 },
+    },
+  }));
+  const a = t.appearance;
+  assert.deepStrictEqual(a.fonts, { ui: 'fonts/Inter.woff2', display: 'fonts/Display.woff2' });
+  assert.deepStrictEqual(a.motion, { preset: 'playful', windows: 'pop' });
+  assert.strictEqual(a.variants.light.wallpaper, 'wallpapers/day.jpg');
+  assert.strictEqual(a.variants.dark.colors.glass, 'rgba(10, 12, 20, 0.6)');
+  assert.strictEqual(a.taskbar.maximized, 'solid');
+  assert.deepStrictEqual(a.windows.border, { width: 2, color: '#ff00aa' });
+  assert.strictEqual(a.windows.shadow, 'glow');
+  assert.strictEqual(a.widgets.radius, 32, 'clamped');
+  assert.ok(S.themeFiles(t).includes('fonts/Inter.woff2'));
+  assert.ok(S.themeFiles(t).includes('wallpapers/day.jpg'));
+
+  const bad = (appearance) => code(() => S.validateTheme(f.theme({ appearance })));
+  assert.strictEqual(bad({ fonts: { body: 'fonts/a.woff2' } }), 'theme-invalid', 'only ui and display fonts');
+  assert.strictEqual(bad({ fonts: { ui: 'fonts/a.ttf' } }), 'type-not-allowed', 'WOFF2 only');
+  assert.strictEqual(bad({ fonts: { ui: 'icons/a.woff2' } }), 'theme-invalid', 'fonts live in fonts/');
+  assert.strictEqual(bad({ fonts: { ui: 'fonts/../theme.json' } }), 'theme-invalid');
+  assert.strictEqual(bad({ variants: { dark: { wallpaper: 'fonts/a.woff2' } } }), 'theme-invalid', 'variant wallpaper is an image in wallpapers/');
+  assert.strictEqual(bad({ variants: { dim: {} } }), 'theme-invalid', 'only light and dark');
+  assert.strictEqual(bad({ variants: { light: { colors: { accent: 'red; x: url(evil)' } } } }), 'theme-invalid', 'variant colors are checked');
+  assert.strictEqual(bad({ variants: { light: { icons: {} } } }), 'theme-invalid', 'variants change colors and wallpaper only');
+  assert.strictEqual(bad({ motion: { preset: 'wild' } }), 'theme-invalid');
+  assert.strictEqual(bad({ windows: { shadow: 'huge' } }), 'theme-invalid');
+  assert.strictEqual(bad({ windows: { border: { color: 'expression(1)' } } }), 'theme-invalid');
+  assert.strictEqual(bad({ widgets: { card: 'video' } }), 'theme-invalid');
+  assert.strictEqual(bad({ taskbar: { maximized: 'hide' } }), 'theme-invalid');
+});
+
+test('package paths: fonts/ holds WOFF2 fonts only, and only there', () => {
+  assert.strictEqual(S.classifyPackagePath('fonts/').action, 'dir');
+  const ok = S.classifyPackagePath('fonts/Inter.woff2');
+  assert.strictEqual(ok.action, 'file');
+  assert.strictEqual(ok.font, true);
+  assert.strictEqual(code(() => S.classifyPackagePath('fonts/Inter.ttf')), 'type-not-allowed');
+  assert.strictEqual(code(() => S.classifyPackagePath('fonts/logo.png')), 'type-not-allowed');
+  assert.strictEqual(code(() => S.classifyPackagePath('icons/Inter.woff2')), 'type-not-allowed');
+  assert.strictEqual(code(() => S.classifyPackagePath('fonts/x.js')), 'type-not-allowed');
+  assert.strictEqual(S.fontType(f.woff2()), 'font/woff2');
+  assert.strictEqual(S.fontType(f.png()), null);
+  assert.ok(S.typeMatchesExt('font/woff2', 'fonts/a.woff2'));
+  assert.ok(!S.typeMatchesExt('font/woff2', 'fonts/a.png'));
+});

@@ -27,15 +27,28 @@ const LAUNCHER_STYLES = ['panel', 'menu', 'fullscreen'];
 const WINDOW_BUTTONS = ['default', 'windows', 'mac'];
 const WINDOW_TITLES = ['start', 'center'];
 const CLOCK_WIDGETS = ['analog', 'digital'];
+// New in TT Desk 1.5 (themes that use them should set minAppVersion "1.5.0")
+const MOTION_PRESETS = ['none', 'calm', 'smooth', 'snappy', 'playful'];
+const WINDOW_ANIMATIONS = ['zoom', 'fade', 'slide', 'pop'];
+const WINDOW_SHADOWS = ['none', 'soft', 'deep', 'glow'];
+const WIDGET_CARDS = ['glass', 'solid', 'outline', 'neon', 'clear'];
+const TASKBAR_MAXIMIZED = ['keep', 'solid'];
+const VARIANT_MODES = ['light', 'dark'];
+const FONT_ROLES = ['ui', 'display'];
 const COLOR_KEYS = [
   'accent', 'accent2', 'text', 'textSoft', 'glass', 'glassBorder', 'glassDark', 'glassDarkBorder',
   'taskbar', 'taskbarPanel', 'windowBar', 'windowBarText', 'desktopText', 'clockAccent',
   'iconPlate', 'iconGlow', 'iconTint', 'launcher',
+  // New in 1.5: text and icons on the taskbar, dark glass panels and widgets (for light looks)
+  'panelText',
 ];
 
 // Package layout: theme.json + these folders. Only images inside them, a few text files at the root.
 const PACKAGE_DIRS = ['assets', 'wallpapers', 'icons', 'preview'];
+// Folders a package may add; fonts/ holds WOFF2 web fonts only (data, never code)
+const OPTIONAL_DIRS = ['fonts'];
 const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.webp'];
+const FONT_EXT = ['.woff2'];
 const ROOT_TEXT_FILES = ['license', 'license.txt', 'license.md', 'readme.md', 'readme.txt', 'notice.txt'];
 // Written by archivers, never extracted
 const IGNORED_NAMES = ['.ds_store', 'thumbs.db', 'desktop.ini'];
@@ -61,6 +74,7 @@ const LIMITS = {
   pathLength: 160,
   wallpapers: 40,
   iconOverrides: 64,
+  fontBytes: 3 * 1024 * 1024,
 };
 
 const ID_RE = /^[a-z0-9](?:[a-z0-9-]|\.(?=[a-z0-9])){2,62}$/;
@@ -303,7 +317,7 @@ function oneOf(v, list, where) {
   return v;
 }
 
-// Relative path of a file inside the package, e.g. "wallpapers/night.jpg"
+// Relative path of a file inside the package, e.g. "wallpapers/night.jpg" (or "fonts/x.woff2")
 function assetPath(v, folders, where) {
   if (typeof v !== 'string' || !v || v.length > LIMITS.pathLength) fail('theme-invalid', `${where} is not a valid file path`);
   if (!/^[A-Za-z0-9_\-./]+$/.test(v)) fail('theme-invalid', `${where} may only use letters, numbers, - _ . and /`);
@@ -311,6 +325,10 @@ function assetPath(v, folders, where) {
   if (parts.some((p) => !p || p === '.' || p === '..')) fail('theme-invalid', `${where} is not a valid file path`);
   if (!folders.includes(parts[0]) || parts.length < 2) fail('theme-invalid', `${where} must be inside ${folders.join('/ or ')}/`);
   const ext = extname(v);
+  if (parts[0] === 'fonts') {
+    if (!FONT_EXT.includes(ext)) fail('type-not-allowed', `${where} must be a WOFF2 font`);
+    return v;
+  }
   if (!IMAGE_EXT.includes(ext)) fail('type-not-allowed', `${where} must be a PNG, JPEG or WebP image`);
   return v;
 }
@@ -323,13 +341,34 @@ function extname(p) {
 
 function validateAppearance(a) {
   if (!isObj(a)) fail('theme-invalid', 'appearance must be an object');
-  onlyKeys(a, ['colors', 'radius', 'blur', 'font', 'taskbar', 'icons', 'launcher', 'windows', 'widgets'], 'appearance');
+  onlyKeys(a, ['colors', 'radius', 'blur', 'font', 'fonts', 'motion', 'variants', 'taskbar', 'icons', 'launcher', 'windows', 'widgets'], 'appearance');
   const out = {};
-  if (a.colors !== undefined) {
-    if (!isObj(a.colors)) fail('theme-invalid', 'appearance.colors must be an object');
-    onlyKeys(a.colors, COLOR_KEYS, 'appearance.colors');
-    out.colors = {};
-    for (const [k, v] of Object.entries(a.colors)) out.colors[k] = color(v, `appearance.colors.${k}`);
+  if (a.colors !== undefined) out.colors = validateColors(a.colors, 'appearance.colors');
+  if (a.fonts !== undefined) {
+    if (!isObj(a.fonts)) fail('theme-invalid', 'appearance.fonts must be an object');
+    onlyKeys(a.fonts, FONT_ROLES, 'appearance.fonts');
+    out.fonts = {};
+    for (const [role, file] of Object.entries(a.fonts)) out.fonts[role] = assetPath(file, ['fonts'], `appearance.fonts.${role}`);
+  }
+  if (a.motion !== undefined) {
+    if (!isObj(a.motion)) fail('theme-invalid', 'appearance.motion must be an object');
+    onlyKeys(a.motion, ['preset', 'windows'], 'appearance.motion');
+    out.motion = {};
+    if (a.motion.preset !== undefined) out.motion.preset = oneOf(a.motion.preset, MOTION_PRESETS, 'appearance.motion.preset');
+    if (a.motion.windows !== undefined) out.motion.windows = oneOf(a.motion.windows, WINDOW_ANIMATIONS, 'appearance.motion.windows');
+  }
+  if (a.variants !== undefined) {
+    if (!isObj(a.variants)) fail('theme-invalid', 'appearance.variants must be an object');
+    onlyKeys(a.variants, VARIANT_MODES, 'appearance.variants');
+    out.variants = {};
+    for (const [mode, v] of Object.entries(a.variants)) {
+      const where = `appearance.variants.${mode}`;
+      if (!isObj(v)) fail('theme-invalid', `${where} must be an object`);
+      onlyKeys(v, ['colors', 'wallpaper'], where);
+      out.variants[mode] = {};
+      if (v.colors !== undefined) out.variants[mode].colors = validateColors(v.colors, `${where}.colors`);
+      if (v.wallpaper !== undefined) out.variants[mode].wallpaper = assetPath(v.wallpaper, ['wallpapers'], `${where}.wallpaper`);
+    }
   }
   if (a.radius !== undefined) {
     if (!isObj(a.radius)) fail('theme-invalid', 'appearance.radius must be an object');
@@ -341,12 +380,13 @@ function validateAppearance(a) {
   if (a.font !== undefined) out.font = oneOf(a.font, FONTS, 'appearance.font');
   if (a.taskbar !== undefined) {
     if (!isObj(a.taskbar)) fail('theme-invalid', 'appearance.taskbar must be an object');
-    onlyKeys(a.taskbar, ['style', 'layout', 'height', 'position'], 'appearance.taskbar');
+    onlyKeys(a.taskbar, ['style', 'layout', 'height', 'position', 'maximized'], 'appearance.taskbar');
     out.taskbar = {};
     if (a.taskbar.style !== undefined) out.taskbar.style = oneOf(a.taskbar.style, TASKBAR_STYLES, 'appearance.taskbar.style');
     if (a.taskbar.layout !== undefined) out.taskbar.layout = oneOf(a.taskbar.layout, TASKBAR_LAYOUTS, 'appearance.taskbar.layout');
     if (a.taskbar.height !== undefined) out.taskbar.height = int(a.taskbar.height, 48, 76, 'appearance.taskbar.height');
     if (a.taskbar.position !== undefined) out.taskbar.position = oneOf(a.taskbar.position, TASKBAR_POSITIONS, 'appearance.taskbar.position');
+    if (a.taskbar.maximized !== undefined) out.taskbar.maximized = oneOf(a.taskbar.maximized, TASKBAR_MAXIMIZED, 'appearance.taskbar.maximized');
   }
   if (a.icons !== undefined) {
     if (!isObj(a.icons)) fail('theme-invalid', 'appearance.icons must be an object');
@@ -380,17 +420,36 @@ function validateAppearance(a) {
   }
   if (a.windows !== undefined) {
     if (!isObj(a.windows)) fail('theme-invalid', 'appearance.windows must be an object');
-    onlyKeys(a.windows, ['buttons', 'title'], 'appearance.windows');
+    onlyKeys(a.windows, ['buttons', 'title', 'border', 'shadow'], 'appearance.windows');
     out.windows = {};
     if (a.windows.buttons !== undefined) out.windows.buttons = oneOf(a.windows.buttons, WINDOW_BUTTONS, 'appearance.windows.buttons');
     if (a.windows.title !== undefined) out.windows.title = oneOf(a.windows.title, WINDOW_TITLES, 'appearance.windows.title');
+    if (a.windows.border !== undefined) {
+      const b = a.windows.border;
+      if (!isObj(b)) fail('theme-invalid', 'appearance.windows.border must be an object');
+      onlyKeys(b, ['width', 'color'], 'appearance.windows.border');
+      out.windows.border = {};
+      if (b.width !== undefined) out.windows.border.width = int(b.width, 0, 3, 'appearance.windows.border.width');
+      if (b.color !== undefined) out.windows.border.color = color(b.color, 'appearance.windows.border.color');
+    }
+    if (a.windows.shadow !== undefined) out.windows.shadow = oneOf(a.windows.shadow, WINDOW_SHADOWS, 'appearance.windows.shadow');
   }
   if (a.widgets !== undefined) {
     if (!isObj(a.widgets)) fail('theme-invalid', 'appearance.widgets must be an object');
-    onlyKeys(a.widgets, ['clock'], 'appearance.widgets');
+    onlyKeys(a.widgets, ['clock', 'card', 'radius'], 'appearance.widgets');
     out.widgets = {};
     if (a.widgets.clock !== undefined) out.widgets.clock = oneOf(a.widgets.clock, CLOCK_WIDGETS, 'appearance.widgets.clock');
+    if (a.widgets.card !== undefined) out.widgets.card = oneOf(a.widgets.card, WIDGET_CARDS, 'appearance.widgets.card');
+    if (a.widgets.radius !== undefined) out.widgets.radius = int(a.widgets.radius, 0, 32, 'appearance.widgets.radius');
   }
+  return out;
+}
+
+function validateColors(c, where) {
+  if (!isObj(c)) fail('theme-invalid', `${where} must be an object`);
+  onlyKeys(c, COLOR_KEYS, where);
+  const out = {};
+  for (const [k, v] of Object.entries(c)) out[k] = color(v, `${where}.${k}`);
   return out;
 }
 
@@ -462,6 +521,8 @@ function themeFiles(theme) {
   if (a.icons && a.icons.start) files.add(a.icons.start);
   if (a.icons && a.icons.apps) Object.values(a.icons.apps).forEach((f) => files.add(f));
   if (a.icons && a.icons.roles) Object.values(a.icons.roles).forEach((f) => files.add(f));
+  if (a.fonts) Object.values(a.fonts).forEach((f) => files.add(f));
+  if (a.variants) Object.values(a.variants).forEach((v) => v.wallpaper && files.add(v.wallpaper));
   if (theme.wallpaper) files.add(theme.wallpaper.file);
   theme.wallpapers.forEach((w) => files.add(w.file));
   if (theme.preview) files.add(theme.preview);
@@ -484,8 +545,9 @@ function classifyPackagePath(name) {
   }
   const lower = parts.map((p) => p.toLowerCase());
   if (IGNORED_DIRS.includes(lower[0]) || IGNORED_NAMES.includes(lower[lower.length - 1]) || lower[lower.length - 1].startsWith('._')) return { action: 'skip' };
+  const known = (d) => PACKAGE_DIRS.includes(d) || OPTIONAL_DIRS.includes(d);
   if (isDir) {
-    if (!PACKAGE_DIRS.includes(lower[0])) fail('type-not-allowed', `folder "${cleanText(parts[0], 40)}" is not part of the skin format`);
+    if (!known(lower[0])) fail('type-not-allowed', `folder "${cleanText(parts[0], 40)}" is not part of the skin format`);
     if (parts.length > 4) fail('zip-unsafe', 'folders are nested too deep');
     return { action: 'dir', parts };
   }
@@ -495,8 +557,12 @@ function classifyPackagePath(name) {
     if (lower[0] === 'theme.json' || ROOT_TEXT_FILES.includes(lower[0])) return { action: 'file', parts, text: true };
     fail('type-not-allowed', `"${cleanText(parts[0], 60)}" is not allowed at the top of a skin package`);
   }
-  if (!PACKAGE_DIRS.includes(lower[0])) fail('type-not-allowed', `folder "${cleanText(parts[0], 40)}" is not part of the skin format`);
+  if (!known(lower[0])) fail('type-not-allowed', `folder "${cleanText(parts[0], 40)}" is not part of the skin format`);
   if (parts.length > 5) fail('zip-unsafe', 'folders are nested too deep');
+  if (lower[0] === 'fonts') {
+    if (!FONT_EXT.includes(ext)) fail('type-not-allowed', `"${cleanText(parts[parts.length - 1], 60)}" is not a WOFF2 font (the fonts/ folder holds fonts only)`);
+    return { action: 'file', parts, text: false, font: true };
+  }
   if (!IMAGE_EXT.includes(ext)) fail('type-not-allowed', `"${cleanText(parts[parts.length - 1], 60)}" is not a PNG, JPEG or WebP image`);
   return { action: 'file', parts, text: false };
 }
@@ -510,8 +576,15 @@ function imageType(buf) {
   return null;
 }
 
+// Real font type from the first bytes: only WOFF2 ("wOF2") is accepted
+function fontType(buf) {
+  if (!buf || buf.length < 12) return null;
+  return buf.toString('latin1', 0, 4) === 'wOF2' ? 'font/woff2' : null;
+}
+
 function typeMatchesExt(type, file) {
   const ext = extname(file);
+  if (type === 'font/woff2') return ext === '.woff2';
   return (type === 'image/png' && ext === '.png') || (type === 'image/jpeg' && (ext === '.jpg' || ext === '.jpeg')) || (type === 'image/webp' && ext === '.webp');
 }
 
@@ -532,9 +605,18 @@ module.exports = {
   WINDOW_BUTTONS,
   WINDOW_TITLES,
   CLOCK_WIDGETS,
+  MOTION_PRESETS,
+  WINDOW_ANIMATIONS,
+  WINDOW_SHADOWS,
+  WIDGET_CARDS,
+  TASKBAR_MAXIMIZED,
+  VARIANT_MODES,
+  FONT_ROLES,
   COLOR_KEYS,
   PACKAGE_DIRS,
+  OPTIONAL_DIRS,
   IMAGE_EXT,
+  FONT_EXT,
   LIMITS,
   ID_RE,
   SkinError,
@@ -544,6 +626,7 @@ module.exports = {
   themeFiles,
   classifyPackagePath,
   imageType,
+  fontType,
   typeMatchesExt,
   httpsUrl,
   compareVersions,

@@ -84,7 +84,10 @@ export function initDesktop(root) {
     applyWidgets();
     renderIcons();
   });
-  on('skin-changed', () => applyWidgets());
+  on('skin-changed', () => {
+    applyWidgets();
+    applyWallpaper();
+  });
   on('taskbar-layout', () => {
     applyWidgetPositions();
     renderIcons();
@@ -120,7 +123,8 @@ export function initDesktop(root) {
 export function applyWallpaper() {
   const s = state.settings;
   // A wallpaper from a skin or wallpaper pack; if its file is missing the default wallpaper is drawn
-  const sw = s.wallpaper === 'skin' ? skinWallpaper(state.skinActive) : null;
+  // (while a skin is being previewed, its own wallpaper is shown whatever the setting)
+  const sw = s.wallpaper === 'skin' || state.skinTrial ? skinWallpaper(state.skinActive) : null;
   if (sw) {
     renderWallpaper(els.wall, 'custom', sw.url);
     document.body.classList.toggle('dark-wall', sw.dark);
