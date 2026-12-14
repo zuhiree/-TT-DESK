@@ -1,0 +1,165 @@
+# TT Desk Gaming — Technical Research and Feasibility
+
+Research date: 2026-12-15. Versions and status change often; every entry lists where it was checked. "Decision" says how TT Desk should use the technology. Nothing here has been integrated yet.
+
+---
+
+## 0. Execution methods (the vocabulary used everywhere in TT Desk Gaming)
+
+Every game in the library must be labelled with exactly one of these, and the UI must say **which device runs the game** and **which device encodes the video**.
+
+| Method | Where the game runs | Example |
+|---|---|---|
+| Native PC | The computer | A Steam game on Windows |
+| Compatibility layer | A device whose OS the game was not built for, translated at run time | Windows game on an Android phone through Wine + Box64 |
+| Emulation | A device emulating another console's hardware | PS2 game in PCSX2 |
+| Android native | The phone/tablet/TV box | An Android game shown in a TT Desk window |
+| Console Remote Play | The user's own PlayStation/Xbox at home | PS Remote Play, Xbox remote play |
+| PC-to-phone streaming | The computer; the phone only shows video and sends input | Sunshine + Moonlight, Steam Link |
+| Cloud gaming | A provider's server | Xbox Cloud Gaming |
+
+Compatibility statuses: **Supported**, **Partially Supported**, **Unsupported**, **Not Tested**. Default is *Not Tested*. A status other than *Not Tested* is only set from a real test or from an official compatibility statement, and the source is stored with it.
+
+---
+
+## 1. Windows games on Android (Wine, Box64, DXVK, Vulkan, Turnip)
+
+**Status.** Winlator is the main open-source Android app combining Wine, Box64/Box86 and a Vulkan graphics stack (DXVK for D3D9–11, VKD3D-Proton for D3D12, Turnip for Adreno GPUs). Upstream (brunodev85) shipped 11.0 in April 2026 and later 11.x builds; several active forks exist (Ludashi, CMOD, WB64, Ajay). Results depend heavily on the phone's GPU and driver (Adreno + Turnip is the best-supported path; Mali/Xclipse vary).
+
+**Fit for TT Desk.** TT Desk is a desktop Electron app. Building and maintaining its own Wine/Box64 Android runtime would be a separate Android project of Winlator's size, with an APK, containers and GPU-driver work. That is not achievable as one task and would duplicate an existing open-source app.
+
+**Decision.** *Integrate as a pathway, not a runtime.* TT Desk will:
+1. detect Winlator (or a fork) installed on the connected phone by package name;
+2. copy a user-owned, DRM-free game folder to phone storage with progress and checksum;
+3. open the compatibility app on the phone (in a TT Desk window) so the user adds/launches the game there;
+4. label the game "Compatibility layer — runs on phone", status *Not Tested* until the user records a result.
+
+A "limited working prototype on real hardware" needs your phone and a legally owned, DRM-free Windows game; it cannot be tested in this cloud workspace. Steam games are not DRM-free in general and are excluded from this pathway.
+
+Sources: androidauthority.com/winlator-v11-stable-release-android-pc-emulator-3657643 · github.com/winebox64/winlator · github.com/Stredohori/Winlator-CMOD · github.com/ajay9634/winlator-ajay (archived June 2026)
+
+## 2. Retro gaming
+
+**Status.** RetroArch is the frontend (GPLv3); the libretro API itself is MIT. **Cores have individual licences**, and several (for example Snes9x, Genesis Plus GX, some FB Alpha and MAME variants, Lakka) are **non-commercial**.
+
+**Decision.** *Launch the user's own RetroArch; never bundle cores or BIOS files.* TT Desk scans user-chosen ROM folders, matches systems by extension, and launches RetroArch (`-L core rom` on PC; an intent on Android). If TT Desk ever sells a paid tier, no emulator or non-commercial core may be part of what is paid for. TT Desk will show a legal note: only games and BIOS files the user dumped from hardware they own.
+
+Sources: docs.libretro.com/development/licenses · retroarch.com/?page=cores · libretro.com (Retron5 licence posts)
+
+## 3. PlayStation
+
+| Console | Pathway | Status (Dec 2026) | Licence | Decision |
+|---|---|---|---|---|
+| PS2 | PCSX2 on PC; ARMSX2 / NetherSX2 on Android (sideload) | PCSX2 mature on PC. ARMSX2 is a PCSX2-based Android fork (1.0 in Oct 2025, GPL-3). | GPL-3 | Launch if installed; user supplies BIOS dumped from own console |
+| PS3 | RPCS3 on PC (x86-64 and ARM64); Android forks experimental | RPCS3 alpha builds through 2026 with growing ARM64 support. Android forks (aPS3e, ARMSX3) are experimental; aPS3e had a public GPL compliance dispute with RPCS3. | GPL-2 | Launch RPCS3 on PC if installed; list Android forks as experimental only |
+| PS4 | shadPS4 on PC (experimental); official **PS Remote Play** | shadPS4 v0.19–0.20 in late 2026, still incomplete. | GPL-2 | Remote Play first; shadPS4 launch as experimental |
+| PS5 | Official **PS Remote Play** only | No PS5 emulator exists. | — | Remote Play only |
+
+**PS Remote Play** official app: Windows 10/11, macOS (Big Sur → Tahoe), Android 9+ (DualShock 4 over Bluetooth on Android 10+, DualSense on Android 12+), iOS, Android TV. Needs the user's own PS4/PS5 and PSN account. Unofficial clients (e.g. chiaki-ng) exist but are not official; TT Desk will not re-implement Sony's protocol.
+
+**Decision.** TT Desk detects the official app on the computer or phone and opens it; it never handles PSN credentials. Console encryption, firmware and DRM are never touched; no BIOS or firmware is distributed.
+
+Sources: playstation.com/remote-play · playstation.com/support/games/playstation-remote-play-on-pc-and-mac · androidauthority.com/armsx2-ps2-emulator-test-build-3592266 · androidcentral.com/gaming/whats-going-on-with-ps3-for-android-emulation · github.com/ARMSX2/ARMSX3
+
+## 4. Xbox
+
+| Console | Pathway | Status | Decision |
+|---|---|---|---|
+| Xbox 360 | Xenia Canary on Windows PC (BSD-3 per its ports' READMEs); Android ports **experimental**: aX360e (Play Store beta since Dec 2025), XenDroid/Xendroid+, X360 Mobile (alpha; Android Authority reported security concerns), Xeo | Launch Xenia on Windows if installed; Android ports listed as experimental and not recommended by default |
+| Xbox One / Series X|S | Official **Xbox app remote play** (Android 6+, iOS, Windows 10/11; Xbox 360/original Xbox back-compat titles excluded on mobile) | Open the official app |
+| Cloud | **Xbox Cloud Gaming** via the Xbox app or xbox.com/play (Game Pass Essential/Premium/Ultimate; Android 12+; region limits) | Open the official app or URL; label "Cloud gaming — runs on Microsoft servers" |
+
+Sources: xbox.com/consoles/remote-play · xbox.com/xbox-on-mobile · news.xbox.com (cloud gaming out of beta) · github.com/xenia-android/xenia-android · androidauthority.com/ax360e-xbox-360-emulator-3625517 · androidauthority.com/new-xbox-360-emulator-android-3672973
+
+## 5. Steam and PC games
+
+**Detection (no login needed).** Steam stores library locations in `libraryfolders.vdf` (Valve KeyValues text) and one `appmanifest_<appid>.acf` per installed game in each library's `steamapps` folder (name, `installdir`, size, state). Install root: Windows registry `HKCU\Software\Valve\Steam\SteamPath`; macOS `~/Library/Application Support/Steam`; Linux `~/.steam/steam` or `~/.local/share/Steam`.
+
+**Launch.** `steam://rungameid/<appid>` asks the official Steam client to start the game, so Steam keeps handling login, DRM and ownership. TT Desk never reads Steam credentials or bypasses DRM.
+
+**Artwork.** Steam's public CDN serves header/capsule images per app ID; cache locally, show attribution, and fall back to the game name if unavailable.
+
+**External libraries.** A Steam library folder on an external drive is a normal library entry; TT Desk reports "drive missing" when the path is absent instead of deleting anything.
+
+**Proton / Wine on PC.** Only relevant on Linux PCs (Steam handles Proton itself). Not planned for macOS/Windows.
+
+Sources: wiki.archlinux.org/title/Steam · docs.rs/game-detector (Steam parser) · steamcommunity.com discussion on `config/libraryfolders.vdf`
+
+## 6. PC-to-phone streaming
+
+TT Desk's current pipeline goes **phone → computer**. PC-to-phone needs a host on the PC and a client on the phone.
+
+| Option | Licence | Notes |
+|---|---|---|
+| **Sunshine** (host) + **Moonlight** (client) | GPL-3 (both) | Mature, hardware encoding (NVIDIA/AMD/Intel), web UI for pairing, Moonlight on Android. Official macOS build exists, but Sunshine on macOS has **no virtual gamepad**; Apple Silicon forks (e.g. Lumen) try to fix this. |
+| Apollo (Sunshine fork) + Artemis | GPL-3 | Windows-first; automatic virtual display matching the phone's resolution. |
+| Steam Remote Play / Steam Link app | Proprietary (Valve) | Works for Steam games; no integration API needed — TT Desk can just point to it. |
+
+**Licence note.** TT Desk is MIT. Sunshine/Moonlight code must not be copied or linked into TT Desk. Running the user's installed Sunshine as a separate program and talking to it over its local web API is aggregation, not a combined work.
+
+**Decision.** TT Desk orchestrates: detects Sunshine on the PC, checks its service is running, helps pair, installs/opens Moonlight on the phone through adb, and shows diagnostics (Wi-Fi band, ping, bitrate). The UI labels these sessions "Runs on PC · encoded on PC". Quality on an older Intel laptop is not promised; it must be measured.
+
+Sources: docs.lizardbyte.dev/projects/sunshine (legal) · github.com/LizardByte/Sunshine · moonlight-stream releases · github.com/ClassicOldSong/Apollo · github.com/orgs/LizardByte/discussions/777
+
+## 7. Live streaming (TT Live Studio)
+
+### 7.1 Destinations
+
+| Platform | Ingest | API / auth | Notes |
+|---|---|---|---|
+| **YouTube Live** | RTMP/RTMPS from a `liveStream` resource | YouTube Data API v3: `liveBroadcasts.insert` → `liveStreams.insert` → `liveBroadcasts.bind` → `liveBroadcasts.transition`. OAuth by the channel owner's Google account. | Needs a Google Cloud project and OAuth consent setup by the developer (sensitive YouTube scopes need Google verification for public use). |
+| **Twitch** | `rtmp(s)://<ingest>/app/<stream_key>`; ingest list from `https://ingest.twitch.tv/ingests` (no auth) | Helix `GET /streams/key` with user token scope `channel:read:stream_key` | Needs a Twitch developer app (client ID). |
+| **Kick** | RTMPS URL + stream key from the Creator Dashboard | Public API `api.kick.com/public/v1`, OAuth 2.1 + PKCE on `id.kick.com`; a `streamkey:read` scope and `channel:write` (title/category) are documented by third-party SDKs | docs.kick.com refused automated fetching during this research; scopes must be re-checked there before coding. OBS has no built-in Kick preset, so "Custom RTMPS" is the standard path. |
+
+**Plan.** Phase 1 = manual mode for all three: user pastes server URL + stream key, stored encrypted with Electron `safeStorage`, never logged, masked in the UI. Phase 2 = OAuth sign-in per platform (requires you to register developer apps; desktop apps must use PKCE / loopback redirects and cannot keep a client secret secret).
+
+**Multi-platform at once.** FFmpeg's `tee` output can send one encode to several RTMP servers, but upload bandwidth multiplies. TT Desk will not advertise simultaneous streaming until it is implemented and tested on a real connection.
+
+### 7.2 Capture and encoding
+
+- **Encoder:** FFmpeg as a separate executable (downloaded like adb, checksum-verified). Use an **LGPL build** with hardware encoders (VideoToolbox on Mac, NVENC/QSV/AMF/Media Foundation on Windows). libx264/libx265 make the binary GPL; that is allowed as a separate program but brings source-offer obligations, so the LGPL build is the default.
+- **Workflow A (PC game):** Electron `desktopCapturer` + `getDisplayMedia` (screen or window). System audio: Windows loopback works; macOS needs 13+ (and the `NSAudioCaptureUsageDescription` Info.plist key on 14.2+, CoreAudio Tap since Electron 39). **macOS 12: no system audio.** Alternative: FFmpeg captures the screen directly (`avfoundation`, `ddagrab/gdigrab`) for lower CPU.
+- **Workflow B (Android game) — the strongest first candidate:** TT Desk already receives the phone's **hardware-encoded H.264** stream. It can be remuxed to FLV/RTMP **without re-encoding** (`-c:v copy`), so the phone does the video encoding and the computer only re-encodes audio (Opus → AAC). To verify: platforms expect a keyframe about every 2 s; the scrcpy server's encoder interval may need setting through its codec-options parameter, and scrcpy 5.1 changed how config packets accompany key frames.
+- **Phone camera:** the scrcpy server can capture an Android camera (Android 12+) as a second source.
+- **Low-power mode:** 720p30 at 2.5–4 Mbps, hardware encoder only, copy-mode for Android sources.
+- **Statistics:** bitrate, FPS, dropped/duplicated frames and speed are read from FFmpeg's `-progress` output — real numbers only.
+
+Sources: developers.google.com/youtube/v3/live/docs · developers.google.com/youtube/v3/live/life-of-a-broadcast · dev.twitch.tv/docs/video-broadcast · help.kick.com/en/articles/7066931 · electronjs.org/docs/latest/api/desktop-capturer · ffmpeg.org/legal.html
+
+## 8. Controllers
+
+- **On the PC:** the Chromium **Gamepad API** (`navigator.getGamepads()`) works in Electron for Xbox, PlayStation, and most USB/Bluetooth pads: detection, live input test, per-game profiles. No native module needed.
+- **To the Android device:** scrcpy has supported gamepads since 2.7 by creating a virtual HID gamepad on the device (**UHID**, default) or via AOA over USB; since 3.3 UHID devices are associated with virtual displays. TT Desk's `protocol.js` already defines `UHID_CREATE/INPUT/DESTROY`. Plan: send a standard HID gamepad report descriptor with `UHID_CREATE`, then translate Gamepad API state into HID reports. Old Android versions may lack UHID support. Needs testing on your phone and TV box.
+- Button remapping is done in TT Desk before the report is sent; nothing is written to the controller's firmware.
+
+Sources: github.com/Genymobile/scrcpy (README, v2.7 and v3.3 release notes) · ubuntuhandbook.org scrcpy 2.7 article
+
+## 9. Storage, security and monitoring building blocks
+
+| Need | Technology | Notes |
+|---|---|---|
+| Drives on the computer | Node `fs.statfs` (capacity) + OS listing (`/Volumes`, drive letters) or `systeminformation` (MIT) `fsSize`/`blockDevices` | Read-only; TT Desk never formats or partitions. |
+| Phone storage | `adb shell df`, `sm list-volumes` | Already have adb. |
+| Transfers | `adb push` per file + SHA-256 compare; resumable = skip files already verified | Integrity manifest per library (`tt-library.json`). |
+| Secrets | Electron `safeStorage` (Keychain on macOS, DPAPI on Windows, libsecret/kwallet on Linux; plain fallback must be detected) | The sync API is deprecated (removal planned in Electron 46) — use the async API. Ad-hoc-signed Mac builds may get Keychain re-prompts after updates. |
+| CPU / RAM | Node `os` module, or `systeminformation.currentLoad()/mem()` | Real values on all platforms. |
+| Temperatures | `systeminformation.cpuTemperature()` | Often unavailable: Windows may need admin rights; macOS needs an extra native package (Intel vs Apple Silicon variants). Show "not exposed" when empty. |
+| GPU usage | NVIDIA via `nvidia-smi`; others limited | Show only when available. |
+| FPS | Android: frame stats via `dumpsys` (to be verified per device); PC: needs a frame-timing tool (e.g. PresentMon on Windows — not yet researched) | Never estimated. |
+| Network latency | ICMP/TCP ping to ingest server or phone | Real measurement. |
+
+Sources: electronjs.org/docs/latest/api/safe-storage · systeminformation.io/issues.html · npmjs.com/package/systeminformation
+
+## 10. Platform versions to track
+
+| Component | In TT Desk | Current upstream (Dec 2026) | Action |
+|---|---|---|---|
+| Electron | 43.8.13 | 44.x (drops macOS 12). 43 series EOL January 2027. | Decide macOS 12 support before Jan 2027. |
+| scrcpy server | 5.0.1 (pinned, checksum) | 5.0.1 (Oct 2026); **5.1** published very recently (key frames now carry codec config; socket send timeout; gamepad duplicate fix) | Do not upgrade blindly: protocol version string and packet behaviour must be re-tested. |
+| Node | 22 | — | Fine. |
+
+Sources: electronjs.org/blog/electron-44-0 · electronjs.org/docs/latest/breaking-changes · en.wikipedia.org/wiki/Scrcpy · newreleases.io (scrcpy v5.1)
+
+## 11. Things TT Desk will never do
+
+Bypass Steam/console/PSN/Xbox authentication, DRM, encryption or ownership checks; distribute games, BIOS, firmware, keys or non-commercial cores; claim a game works without a recorded test; show a Play button without a verified execution method; format, partition or erase drives; store passwords; log stream keys or tokens.
