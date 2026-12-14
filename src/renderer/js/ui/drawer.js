@@ -57,7 +57,8 @@ function tile(app, onOpen) {
   const b = document.createElement('button');
   b.className = 'd-app';
   b.dataset.pkg = app.pkg;
-  b.innerHTML = `<div class="d-app-ico">${app.pkg === '__mirror__' ? fallbackIcon('__mirror__') : appIconHtml(app)}</div><div class="d-app-name">${escapeHtml(app.name)}</div>`;
+  const special = app.pkg === '__mirror__' || app.pkg === '__gaming__';
+  b.innerHTML = `<div class="d-app-ico">${special ? fallbackIcon(app.pkg) : appIconHtml(app)}</div><div class="d-app-name">${escapeHtml(app.name)}</div>`;
   b.onclick = () => {
     if (b.dataset.dragged) return;
     toggleDrawer(false);
@@ -65,7 +66,7 @@ function tile(app, onOpen) {
   };
   // drag an app out of the drawer onto the desktop (or the taskbar to pin it)
   b.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || app.pkg === '__mirror__') return;
+    if (e.button !== 0 || special) return;
     const sx = e.clientX;
     const sy = e.clientY;
     let ghost = null;
@@ -98,7 +99,7 @@ function tile(app, onOpen) {
   });
   b.oncontextmenu = (e) => {
     e.preventDefault();
-    if (app.pkg !== '__mirror__') appContextMenu(e.clientX, e.clientY, app);
+    if (!special) appContextMenu(e.clientX, e.clientY, app);
   };
   return b;
 }
@@ -111,7 +112,7 @@ function section(title, apps) {
   grid.appendChild(h);
   const g = document.createElement('div');
   g.className = 'd-grid';
-  for (const a of apps) g.appendChild(tile(a, () => (a.pkg === '__mirror__' ? openMirror() : openApp(a.pkg))));
+  for (const a of apps) g.appendChild(tile(a, () => (a.pkg === '__mirror__' ? openMirror() : a.pkg === '__gaming__' ? import('./gaming.js').then((m) => m.openGamingCenter()) : openApp(a.pkg))));
   grid.appendChild(g);
 }
 
@@ -124,8 +125,10 @@ function render() {
   }
   const match = (a) => !q || a.name.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q);
   const mirror = { pkg: '__mirror__', name: t('phoneScreen') };
+  const gaming = { pkg: '__gaming__', name: t('gamingCenter') };
   const sys = state.apps.filter((a) => a.system && match(a));
   const user = state.apps.filter((a) => !a.system && match(a));
+  if (match(gaming)) sys.unshift(gaming);
   if (match(mirror)) sys.unshift(mirror);
   if (!sys.length && !user.length) {
     grid.innerHTML = `<div class="d-empty">${icon('search', 28)}<span>${t('noApps')}</span></div>`;

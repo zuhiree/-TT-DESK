@@ -1,6 +1,13 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15. These are limits of the platforms and technologies, found during the audit and research. They apply to the plan, not to bugs in TT Desk 1.3.
+Last updated: 2026-12-15 (T01). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+
+## Gaming Center today (T01)
+
+- Only Android games on the connected device are in the library. Other platforms are planned.
+- Games are recognised by package and app name. Some non-games can appear and some games can be missed; built-in system apps are left out.
+- "Supported" for an Android game means it is installed on the device and runs there natively. Whether a particular game shows correctly inside a TT Desk window still depends on the game and the phone maker (some apps block secondary displays or screen capture).
+- With no device connected, TT Desk's connect screen covers the desktop, so the Gaming Center is used after connecting.
 
 ## Games and platforms
 

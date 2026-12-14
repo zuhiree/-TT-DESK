@@ -31,6 +31,7 @@ export function initTaskbar(root, wm) {
     </div>
     <div class="tb-center">
       <button class="tb-start" title="${t('apps')}">${icon('grid', 20)}</button>
+      <button class="tb-start tb-gaming" title="${t('gamingCenter')}">${icon('gamepad', 22)}</button>
       <div class="tb-apps"></div>
     </div>
     <div class="tb-right">
@@ -45,6 +46,7 @@ export function initTaskbar(root, wm) {
   bar.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => C.deviceKey(b.dataset.k)));
   bar.querySelector('.tb-screen').onclick = () => C.toggleScreen();
   bar.querySelector('.tb-start').onclick = () => toggleDrawer();
+  bar.querySelector('.tb-gaming').onclick = () => import('./gaming.js').then((m) => m.openGamingCenter());
   bar.querySelector('.tb-audio').onclick = () => C.toggleAudio();
   bar.querySelector('.tb-bell').onclick = () => toggleNotifications();
   bar.querySelector('.tb-settings').onclick = () => import('./settings.js').then((m) => m.openSettings('general'));

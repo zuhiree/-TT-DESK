@@ -51,6 +51,7 @@ async function boot() {
       if (what === 'drawer') toggleDrawer(true);
       else if (what === 'notifications') toggleNotifications(true);
       else if (what === 'settings') import('./ui/settings.js').then((m) => m.openSettings('general'));
+      else if (what.startsWith('gaming')) await import('./ui/gaming.js').then((m) => m.openGamingCenter(what.split(':')[1] || 'home'));
       else if (what === '__mirror__') await C.openMirror();
       else await C.openApp(what);
     }

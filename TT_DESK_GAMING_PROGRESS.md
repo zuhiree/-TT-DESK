@@ -1,19 +1,20 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branch: `gaming/00-audit` (main is untouched)
+Working branches: `gaming/00-audit` (T00), `gaming/01-gaming-center` (T01, built on T00). `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**Phase 0 — Audit and research: COMPLETED.**
-No application code has been changed. TT Desk 1.3.0 behaves exactly as before.
+**T01 — Gaming Center shell + Android game library: COMPLETED.**
+TT Desk now has a Gaming Center window (taskbar button and app-drawer tile). Working sections: Gaming Home, Game Library, Android Gaming, Settings. The other nine sections show an honest "Not available yet" page with no buttons. All existing TT Desk features behave as before.
 
 ## Completed tasks
 
 | ID | Task | Date | Result |
 |---|---|---|---|
 | T00 | Audit the existing repository, research feasibility, create the documentation set | 2026-12-15 | Completed |
+| T01 | Gaming Center shell + Android game library | 2026-12-15 | Completed (needs a check with a real phone on your computer) |
 
 ## Current task
 
@@ -21,13 +22,12 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T01 — Gaming Center shell + Android game library.** Add a "Gaming" entry (taskbar and app drawer) that opens a Gaming Center window inside TT Desk with the left navigation from the brief. The first working section is **Game Library**, filled with the real Android games on the connected device (from the existing app list and `isGameApp()`), each with platform "Android", execution method "Android native — runs on the device", status "Supported" (it already runs in TT Desk windows), and a Play button that uses the existing `openApp()`. Sections not built yet show an honest "Coming in a later update" panel with no buttons. English and Arabic strings. Tests: library model unit tests, demo-mode UI check, `npm test` still 23+/23+.
+**T02 — Controller Center on the PC.** Detect Xbox, PlayStation, USB and Bluetooth controllers with the browser Gamepad API (no native module), show connection status, and a live input tester (every button, trigger and stick with real values). Add it as the working "Controller Center" section. Tests: unit tests for the gamepad state/mapping model; UI check with a simulated gamepad; your own controller for a final check.
 
 ## Remaining tasks (proposed order; each is independently testable)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
-| T01 | Gaming Center shell + Android game library | — | — |
 | T02 | Controller Center on the PC: detect gamepads (Gamepad API), live input test, connection status | T01 | A controller to confirm |
 | T03 | Forward a PC gamepad to the Android device (scrcpy UHID gamepad) + per-game profile | T02 | Test on your phone / TV box |
 | T04 | Steam detection: parse `libraryfolders.vdf` + `appmanifest_*.acf`, list installed games with size and drive, launch via `steam://rungameid/` | T01 | Test on a PC with Steam |
@@ -47,29 +47,38 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 | T18 | OAuth sign-in for YouTube / Twitch / Kick (PKCE, loopback) | T08 | Register developer apps |
 | T19 | Security review, Windows CI tests, release notes, user guide, known limitations, builds | all | — |
 
-## Files modified in this session
+## Files modified in this session (T01)
 
-- `TT_DESK_GAMING_PROGRESS.md` (new)
-- `TT_DESK_GAMING_CHANGELOG.md` (new)
-- `TT_DESK_GAMING_AUDIT.md` (new)
-- `TT_DESK_GAMING_TECHNICAL_RESEARCH.md` (new)
-- `TT_DESK_GAMING_USER_GUIDE.md` (new)
-- `TT_DESK_GAMING_KNOWN_LIMITATIONS.md` (new)
+New:
+- `src/renderer/js/gaming/library.js` — pure library model (platforms, execution methods, statuses, Android entries, search/filter, Play rules)
+- `src/renderer/js/ui/gaming.js` — Gaming Center window
+- `test/gaming-library.test.mjs` — 10 unit tests
 
-No source, build or configuration file was changed.
+Changed:
+- `src/renderer/js/ui/taskbar.js` — Gaming Center button next to the apps button
+- `src/renderer/js/ui/drawer.js` — "Gaming Center" tile in the app drawer
+- `src/renderer/js/main.js` — `?open=gaming[:section]` test/screenshot hook (same mechanism as `?open=settings`)
+- `src/renderer/js/icons.js` — 6 generic icons (no brand logos) + Gaming Center tile icon
+- `src/renderer/js/i18n.js` — 116 new strings in English and the same 116 in Arabic
+- `src/renderer/css/app.css` — Gaming Center styles
+- The six `TT_DESK_GAMING_*.md` files
+
+No main-process, IPC, build, dependency or settings-format change.
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm ci` on Linux, Node 22.23.5 (Electron binary download skipped) | OK |
-| `npm test` before writing the documents | 23 passed, 0 failed |
-| `npm test` after writing the documents | 23 passed, 0 failed |
-| Renderer demo mode in headless Chrome | Loads; connect screen and taskbar render; no JavaScript errors |
-| Real Electron + real Android device | Not possible in this environment |
+| `npm test` (old 23 + 10 new library tests) | **33 passed, 0 failed** |
+| English/Arabic string check (every key in both languages, every key used by the Gaming Center defined) | 332/332 keys in both; 0 missing |
+| Demo-mode UI checks in headless Chrome (25 checks): window opens; 13 sections; library lists the demo games and excludes non-games; search and platform chips; details show method, runs-on, encoder, status and reason; Play opens a real game window; running dot and "Show" after launch; Android section; planned sections have no buttons; Settings toggle really changes `gameHints`; opens TT Desk Settings; taskbar button and drawer tile; no-device state; Arabic RTL; TV box shows "Phone Screen"; regression: app window + Phone Screen + Settings still open | **25/25 passed, no page errors** |
+| Real Electron 43.8.13 launch (Linux, virtual display, no phone): preload bridge, taskbar, Gaming Center opens, no-device prompt; main and renderer logs | **4/4 passed, no errors in logs** |
+| Real Android device | **Not possible here** — please check on your computer (see report) |
 
 ## Known problems
 
+- Game detection is by package/app name (the existing TT Desk rule): a few non-games can appear and some games can be missed. System apps are left out of the library (they are game hubs such as "Game Launcher").
+- When no device is connected, TT Desk's connect screen covers the desktop (existing behaviour), so the Gaming Center is reached after connecting.
 - Renderer may write any setting key, including executable paths (see Audit §4.1). Fix planned in T07.
 - CI runs no tests on Windows.
 - Electron 43 (needed for macOS 12) reaches end of life in January 2027.
@@ -86,4 +95,4 @@ No source, build or configuration file was changed.
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Approve T01 as the next task, or pick another one from the list.
+2. Check T01 with your phone (see the report), then approve T02 or pick another task from the list.
