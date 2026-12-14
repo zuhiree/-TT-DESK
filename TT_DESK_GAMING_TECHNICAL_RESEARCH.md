@@ -1,6 +1,6 @@
 # TT Desk Gaming — Technical Research and Feasibility
 
-Research date: 2026-12-15. Versions and status change often; every entry lists where it was checked. "Decision" says how TT Desk should use the technology. Nothing here has been integrated yet.
+Research date: 2026-12-15 (§12 added in A1 the same day). Versions and status change often; every entry lists where it was checked. "Decision" says how TT Desk should use the technology. Nothing here has been integrated yet.
 
 ---
 
@@ -163,3 +163,33 @@ Sources: electronjs.org/blog/electron-44-0 · electronjs.org/docs/latest/breakin
 ## 11. Things TT Desk will never do
 
 Bypass Steam/console/PSN/Xbox authentication, DRM, encryption or ownership checks; distribute games, BIOS, firmware, keys or non-commercial cores; claim a game works without a recorded test; show a Play button without a verified execution method; format, partition or erase drives; store passwords; log stream keys or tokens.
+
+## 12. Console emulators on the Android device (A1)
+
+Direction chosen by the user: console games run **on the phone**; TT Desk on the computer is the interface. TT Desk does not contain or modify any emulator: it detects the emulator apps installed on the phone, compares the phone with each project's **published** minimum, opens the emulator in a TT Desk window, and (from A2) starts games in it. It must work on any Android phone, so nothing is tied to one model.
+
+Phone capabilities are read in one `adb shell` call: `ro.soc.*`, `ro.board.platform`, `ro.product.cpu.abilist`, SDK/release, `MemTotal`, the `GLES:` line of `dumpsys SurfaceFlinger` (GPU vendor and model), `pm list features` (Vulkan version encoded as major<<22 | minor<<12 | patch), the `atomics` CPU flag (ARMv8.1), `df -k /sdcard`, and `pm list packages`.
+
+| Emulator | Console | Android package | Source / licence | Published requirements used by TT Desk |
+|---|---|---|---|---|
+| ARMSX2 | PS2 | `come.nanodata.armsx2` | Google Play; PCSX2-based, GPL-3.0 | 64-bit ARM ("for ARM64 platforms"). Mali support improved in 2026 releases. |
+| NetherSX2 | PS2 | `xyz.aethersx2.android` | github.com/Trixarian/NetherSX2-patch; patch of the closed-source AetherSX2 | Android 8.0+, 64-bit ARM |
+| ARMSX3 | PS3 | `com.armsx3.play` | Google Play; RPCS3-based, GPL-2.0 | Minimum: Android 11, 64-bit ARMv8.1, Snapdragon 865/870 or Mali-G57-class GPU (Adreno 650 with Vulkan 1.1), 8 GB RAM. Recommended: Android 13, Snapdragon 8 Gen 2 / Adreno 740, 12 GB RAM. Supports the MaliSX2 driver for Mali-G31…G720 (Dec 2026). |
+| aPS3e | PS3 | `aenu.aps3e` | Google Play | None verified → always "no published requirements" |
+| hakuX | Original Xbox | not verified (found by app name) | github.com/rfandango/hakuX | 64-bit ARM + Vulkan; no BIOS, MCPX or HDD image needed (README) |
+| X1 BOX | Original Xbox | `com.izzy2lost.x1box` | no verified download page | Android 8.0+; needs the user's own Xbox BIOS, MCPX ROM and HDD image |
+| aX360e | Xbox 360 | `aenu.ax360e` (paid), `aenu.ax360e.free` | Google Play (paid) + github.com/aenu1/ax360e (free) | Android 9+, Vulkan, 64-bit ARM |
+| XenDroid | Xbox 360 | `xendroid.compose` | no verified download page | Android 10+; README: Snapdragon 8 Gen 2+ with Adreno 740+, lower Adreno 7xx untested (treated as "unknown"), other GPUs outside its stated support |
+
+Not listed on purpose: X360 Mobile (Android Authority reported security concerns, June 2026) and unknown "Mali" forks of other emulators (Android Authority advised caution).
+
+Rules TT Desk follows:
+- A requirement the phone does not report stays **unknown** (shown as "?"), never assumed.
+- RAM check allows 15% because Android reports less than the box size (an 8 GB phone shows about 7.3 GiB).
+- Mali GPUs: Valhall generation (G57/G68/G77/G78/G310…G925) counts as "G57 or equivalent"; Bifrost (G31/G51/G52/G71/G72) does not; G76 is unknown.
+- Meeting a minimum is not a compatibility result: games stay "Not tested" until played.
+- First test phone, Xiaomi 15T: Dimensity 8400 Ultra, Mali-G720 MC7, 12 GB RAM (GSMArena). Expected from the tables above: ARMSX2/NetherSX2 meet; ARMSX3 meets its minimum but not the recommended tier; aX360e meets its listed minimum; XenDroid is outside its stated GPU support. To be confirmed on the phone.
+
+Open for A2: how each emulator accepts a game from outside (launch intent and file access). ES-DE's Android launch rules are the reference to study; file paths under scoped storage may need the emulator's own folder or a document URI.
+
+Sources: apkcombo.com/armsx2-ps2-emulator/come.nanodata.armsx2 · androidauthority.com (ARMSX2 Play release, ARMSX2 Mali update, ARMSX3 Play release, ARMSX3 MaliSX2 support, XenDroid, hakuX, X360 Mobile, Mali emulation tips) · cafebazaar.ir/app/com.armsx3.play (ARMSX3 requirements) · cafebazaar.ir/app/aenu.ax360e.free · alternativeto.net/software/ax360e · alternativeto.net/software/xendroid (README requirements) · apkpure.net (NetherSX2 Android 8.0+, XenDroid package) · github.com/Trixarian/NetherSX2-patch · apkcombo.com/x1-box/com.izzy2lost.x1box · gsmarena.com/xiaomi_15t-review-2889.php

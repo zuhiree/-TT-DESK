@@ -2,6 +2,15 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A1: Device capability scan + consoles on Android
+
+- New direction: console games run on the Android phone inside emulator apps; TT Desk is the interface. Works with any Android phone.
+- **Capability scan** (new IPC `device:caps`): chip, GPU vendor and model, Vulkan version, RAM, CPU architecture, ARMv8.1, free storage and installed apps, in one adb call. Values the phone does not report stay "not reported".
+- **PlayStation and Xbox pages are now live.** For PS2, PS3, original Xbox and Xbox 360 they list the Android emulators (ARMSX2, NetherSX2, ARMSX3, aPS3e, hakuX, X1 BOX, aX360e, XenDroid), show whether each is installed, and check the phone against each emulator's published minimum (one ✓ / ✗ / ? chip per requirement). **Open** starts an installed emulator in a landscape TT Desk window; **Google Play** opens the store page on the phone; **Official page** opens the project page in your browser. Emulators the phone is below are not offered. PS4/PS5 and Xbox One/Series are shown as not possible on Android, with the official Remote Play / cloud alternatives.
+- **Android Gaming** shows the new "Gaming capabilities of this device" card with a **Check again** button.
+- `openApp()` accepts `{ game, name }` (existing callers unchanged).
+- 18 new tests (parser + readiness) and an IPC test against a fake device. `npm test`: 51/51.
+
 ## 2026-12-15 — T01: Gaming Center shell + Android game library
 
 - New **Gaming Center** window, opened from a new gamepad button next to the apps button in the taskbar, or from the "Gaming Center" tile in the app drawer.

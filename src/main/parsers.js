@@ -276,6 +276,123 @@ function parsePlayStoreIcon(html) {
   return url;
 }
 
+// ---------------------------------------------------------------- TT Desk Gaming: device capability scan
+// One adb shell round trip that reads what emulators care about. Every field is optional: older devices
+// and TV boxes lack some commands, and a missing value stays null (never guessed).
+const CAPS_SEP = '__TT_CAPS__';
+const CAPS_KEYS = ['manufacturer', 'model', 'socManufacturer', 'socModel', 'platform', 'hardware', 'abilist', 'sdk', 'release', 'meminfo', 'gles', 'vulkan', 'cpuFeatures', 'df', 'packages'];
+
+function deviceCapsCommand() {
+  const parts = [
+    'getprop ro.product.manufacturer',
+    'getprop ro.product.model',
+    'getprop ro.soc.manufacturer',
+    'getprop ro.soc.model',
+    'getprop ro.board.platform',
+    'getprop ro.hardware',
+    'getprop ro.product.cpu.abilist',
+    'getprop ro.build.version.sdk',
+    'getprop ro.build.version.release',
+    'grep MemTotal /proc/meminfo 2>/dev/null',
+    'dumpsys SurfaceFlinger 2>/dev/null | grep GLES',
+    'pm list features 2>/dev/null | grep -i vulkan',
+    'grep -i Features /proc/cpuinfo 2>/dev/null',
+    'df -k /sdcard 2>/dev/null',
+    'pm list packages 2>/dev/null',
+  ];
+  return parts.join(`; echo ${CAPS_SEP}; `);
+}
+
+// Vulkan version as Android reports it: major << 22 | minor << 12 | patch
+function decodeVulkanVersion(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v <= 0) return null;
+  return { major: v >>> 22, minor: (v >>> 12) & 0x3ff, patch: v & 0xfff };
+}
+
+function parseGpu(gles) {
+  const line = String(gles || '').split(/\r?\n/).find((l) => /GLES:/.test(l));
+  if (!line) return null;
+  const body = line.replace(/^.*GLES:\s*/, '');
+  const cut = body.search(/,\s*OpenGL ES/i);
+  const renderer = (cut > 0 ? body.slice(0, cut) : body.split(',').slice(0, 2).join(',')).trim();
+  const low = renderer.toLowerCase();
+  let vendor = 'other';
+  let modelNumber = null;
+  let m;
+  if ((m = renderer.match(/Adreno[^\d]*(\d{3})/i))) {
+    vendor = 'adreno';
+    modelNumber = parseInt(m[1], 10);
+  } else if ((m = renderer.match(/Mali-?G(\d{2,4})/i)) || (m = renderer.match(/Immortalis-?G(\d{3,4})/i))) {
+    vendor = 'mali';
+    modelNumber = parseInt(m[1], 10);
+  } else if (/mali/i.test(low)) {
+    vendor = 'mali';
+  } else if ((m = renderer.match(/Xclipse\s*(\d{3})/i))) {
+    vendor = 'xclipse';
+    modelNumber = parseInt(m[1], 10);
+  } else if (/powervr/.test(low)) {
+    vendor = 'powervr';
+  }
+  return { vendor, renderer, modelNumber };
+}
+
+function parseDf(text) {
+  // toybox: "Filesystem 1K-blocks Used Available Use% Mounted on" + data line; old toolbox: "/sdcard 12.0G 3.1G 8.9G 4096"
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const data = lines.filter((l) => !/^Filesystem/i.test(l)).pop();
+  if (!data) return null;
+  const cols = data.split(/\s+/);
+  const nums = cols.filter((c) => /^\d+$/.test(c)).map(Number);
+  if (nums.length >= 3) return { totalMB: Math.round(nums[0] / 1024), freeMB: Math.round(nums[2] / 1024) };
+  const unit = (s) => {
+    const mm = String(s).match(/^([\d.]+)([KMGT])$/i);
+    if (!mm) return null;
+    const mul = { K: 1 / 1024, M: 1, G: 1024, T: 1024 * 1024 }[mm[2].toUpperCase()];
+    return Math.round(parseFloat(mm[1]) * mul);
+  };
+  const sized = cols.map(unit).filter((x) => x != null);
+  if (sized.length >= 3) return { totalMB: sized[0], freeMB: sized[2] };
+  return null;
+}
+
+function parseDeviceCaps(stdout) {
+  const raw = String(stdout).split(CAPS_SEP).map((s) => s.trim());
+  const get = (k) => raw[CAPS_KEYS.indexOf(k)] || '';
+  const str = (k) => get(k).split(/\r?\n/)[0].trim() || null;
+  const abis = get('abilist').split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+  const sdk = parseInt(get('sdk'), 10) || null;
+  const mem = get('meminfo').match(/MemTotal:\s*(\d+)\s*kB/i);
+  const vk = { supported: false, version: null, level: null };
+  for (const line of get('vulkan').split(/\r?\n/)) {
+    const v = line.match(/android\.hardware\.vulkan\.version=(\d+)/);
+    if (v) {
+      vk.supported = true;
+      vk.version = decodeVulkanVersion(v[1]);
+    }
+    const lv = line.match(/android\.hardware\.vulkan\.level=(\d+)/);
+    if (lv) vk.level = parseInt(lv[1], 10);
+  }
+  const feat = get('cpuFeatures').split(/\r?\n/).find((l) => /features/i.test(l)) || '';
+  const packages = get('packages').split(/\r?\n/).map((l) => l.trim().replace(/^package:/, '')).filter((p) => /^[A-Za-z][\w]*(\.[\w]+)+$/.test(p));
+  return {
+    manufacturer: str('manufacturer'),
+    model: str('model'),
+    soc: { manufacturer: str('socManufacturer'), model: str('socModel'), platform: str('platform'), hardware: str('hardware') },
+    abis,
+    arm64: abis.includes('arm64-v8a'),
+    sdk,
+    release: str('release'),
+    ramMB: mem ? Math.round(parseInt(mem[1], 10) / 1024) : null,
+    gpu: parseGpu(get('gles')),
+    vulkan: vk,
+    // "atomics" (LSE) is the ARMv8.1 marker; null when /proc/cpuinfo did not list features
+    armv81: feat ? /\batomics\b/.test(feat) : null,
+    storage: parseDf(get('df')),
+    packages,
+  };
+}
+
 module.exports = {
   parseDevices,
   deviceInfoCommand,
@@ -290,4 +407,9 @@ module.exports = {
   parseMdnsServices,
   parseScrcpyVersion,
   parsePlayStoreIcon,
+  deviceCapsCommand,
+  parseDeviceCaps,
+  decodeVulkanVersion,
+  parseGpu,
+  parseDf,
 };

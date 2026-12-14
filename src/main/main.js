@@ -199,6 +199,7 @@ function registerIpc() {
   });
   handle('device:info', (serial) => adb.info(serial));
   handle('device:battery', (serial) => adb.battery(serial));
+  handle('device:caps', (serial) => adb.caps(serial));
   handle('device:notifications', (serial) => adb.notifications(serial));
   handle('device:media', (serial) => adb.media(serial));
   handle('device:key', (serial, code) => adb.keyevent(serial, code));

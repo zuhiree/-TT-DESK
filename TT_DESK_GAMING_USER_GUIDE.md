@@ -19,7 +19,22 @@ Open it with the **gamepad button** next to the apps button in the taskbar, or t
 
 Games are found by their name and package, so a few non-games may appear and some games may be missing. Built-in system apps (such as game launchers) are not listed. Any app can still be opened from the app drawer.
 
-Sections marked with a small dot (PC Gaming, Steam, PlayStation, Xbox, Retro Gaming, TT Live Studio, Storage Manager, Controller Center, Performance Center) are **not available yet**. They describe what is planned and have no buttons.
+### PlayStation and Xbox (games run on your Android phone)
+
+Console games run **on your phone** inside an emulator app; TT Desk shows the game in a window and sends your keyboard, mouse and controls.
+
+1. Connect your phone and open **PlayStation** or **Xbox** in the Gaming Center. TT Desk checks the phone (chip, graphics, Vulkan, memory, 64-bit, Android version).
+2. For each console you see the emulators that exist for Android, whether each is installed, and a ✓ / ✗ / ? for every requirement its makers publish (? means your phone does not report that value).
+3. **Open** starts an installed emulator in a TT Desk window. **Google Play** opens the emulator's store page on your phone; **Official page** opens the project's page in your browser. Emulators your phone is below are not offered.
+4. **Check again** re-reads the phone, for example after installing an emulator.
+
+Meeting an emulator's minimum does not guarantee a game runs. You need games from your own discs, and for PS2 a BIOS from your own console, for PS3 the official system software file. TT Desk does not provide games, BIOS or firmware. PS4/PS5 and Xbox One/Series games cannot run on Android; use the official PS Remote Play or Xbox apps.
+
+Starting a game directly from TT Desk comes in the next update.
+
+The **Android Gaming** page also shows the phone's gaming capabilities.
+
+Sections marked with a small dot (PC Gaming, Steam, Retro Gaming, TT Live Studio, Storage Manager, Controller Center, Performance Center) are **not available yet**. They describe what is planned and have no buttons.
 
 ## Playing Android games with keyboard and mouse
 
@@ -33,7 +48,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Controller Center (physical controllers), Steam library, storage manager, performance center and TT Live Studio. See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Starting PS2 games directly from TT Desk, physical controllers forwarded to the phone, Xbox 360 and PS3 games, and an external-drive library. See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

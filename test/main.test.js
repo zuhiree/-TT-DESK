@@ -90,6 +90,15 @@ test('main process boots and answers IPC', async () => {
   assert.strictEqual(s.ok, false);
   assert.strictEqual(s.error, 'server-missing');
 
+  // TT Desk Gaming: capability scan goes through adb and the parser
+  const caps = await call('device:caps', 'FAKE1');
+  assert.strictEqual(caps.ok, true);
+  assert.strictEqual(caps.value.arm64, true);
+  assert.strictEqual(caps.value.gpu.vendor, 'mali');
+  assert.deepStrictEqual(caps.value.vulkan.version, { major: 1, minor: 3, patch: 0 });
+  assert.deepStrictEqual(caps.value.packages, ['come.nanodata.armsx2']);
+  assert.ok(fs.readFileSync(process.env.FAKE_LOG, 'utf8').includes('getprop ro.soc.model'));
+
   const clip = await call('clipboard:read');
   assert.strictEqual(clip.value, 'pc text');
 });

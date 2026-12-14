@@ -8,6 +8,7 @@ import { dd } from '../bridge.js';
 import * as C from '../controller.js';
 import { showConnect } from './connect.js';
 import * as L from '../gaming/library.js';
+import * as K from '../gaming/consoles.js';
 
 // [id, icon, label key]
 const SECTIONS = [
@@ -30,8 +31,6 @@ const SECTIONS = [
 const PLANNED = {
   pc: { text: 'gPlanPc', methods: ['native-pc'], tasks: 'T04 · T16' },
   steam: { text: 'gPlanSteam', methods: ['native-pc', 'pc-to-phone'], tasks: 'T04' },
-  playstation: { text: 'gPlanPlaystation', methods: ['remote-play', 'emulation'], tasks: 'T11 · T13' },
-  xbox: { text: 'gPlanXbox', methods: ['remote-play', 'cloud', 'emulation'], tasks: 'T11 · T13' },
   retro: { text: 'gPlanRetro', methods: ['emulation'], tasks: 'T12' },
   live: { text: 'gPlanLive', methods: [], tasks: 'T07 · T08 · T09 · T10' },
   storage: { text: 'gPlanStorage', methods: [], tasks: 'T05 · T17' },
@@ -73,6 +72,8 @@ let platform = 'all';
 let selectedId = null;
 let offs = [];
 let runningSig = '';
+// Device capability scan (TT Desk Gaming A1), cached per device
+const caps = { serial: null, data: null, loading: false, error: null };
 
 export function isGamingOpen() {
   return !!(win && !win.closed);
@@ -112,9 +113,13 @@ export function openGamingCenter(section = 'home') {
   runningSig = runningPkgs().join(',');
   offs = [
     on('apps', () => refresh()),
-    on('device-selected', () => refresh()),
+    on('device-selected', () => {
+      resetCaps();
+      refresh();
+    }),
     on('device-deselected', () => {
       selectedId = null;
+      resetCaps();
       refresh();
     }),
     on('settings', () => current === 'settings' && refresh()),
@@ -143,6 +148,7 @@ function show(section) {
   if (current === 'home') renderHome(body);
   else if (current === 'library') renderLibrary(body);
   else if (current === 'android') renderAndroid(body);
+  else if (current === 'playstation' || current === 'xbox') renderConsoles(body, current);
   else if (current === 'settings') renderSettings(body);
   else renderPlanned(body, current);
 }
@@ -151,7 +157,7 @@ function refresh() {
   if (!root) return;
   const body = root.querySelector('.g-body');
   if (current === 'library') renderLibraryResults(body);
-  else if (current === 'home' || current === 'android' || current === 'settings') show(current);
+  else if (['home', 'android', 'settings', 'playstation', 'xbox'].includes(current)) show(current);
 }
 
 // ------------------------------------------------------------------ data
@@ -232,8 +238,9 @@ function renderHome(body) {
     : `<div class="g-muted">${escapeHtml(t('gNothingRunning'))}</div>`}</div>`;
   const legend = Object.entries(METHOD_KEYS).map(([id, [label, sub, ic]]) => {
     const live = id === L.METHOD.ANDROID_NATIVE.id;
-    return `<div class="g-method${live ? ' live' : ''}"><div class="g-method-ico">${icon(ic, 18)}</div><div><b>${escapeHtml(t(label))}</b>
-      <span>${escapeHtml(t(sub))}</span><em>${escapeHtml(live ? t('gAvailableNow') : t('gNotYet'))}</em></div></div>`;
+    const partly = id === L.METHOD.EMULATION.id;
+    return `<div class="g-method${live ? ' live' : partly ? ' partly' : ''}"><div class="g-method-ico">${icon(ic, 18)}</div><div><b>${escapeHtml(t(label))}</b>
+      <span>${escapeHtml(t(sub))}</span><em>${escapeHtml(live ? t('gAvailableNow') : partly ? t('gEmuPartly') : t('gNotYet'))}</em></div></div>`;
   }).join('');
   body.innerHTML = `<div class="g-hero"><div><h1>${escapeHtml(t('gHomeTitle'))}</h1><p>${escapeHtml(t('gHomeSub'))}</p></div>${icon('gamepad', 64, 'g-hero-ico')}</div>
     <div class="g-cards">${deviceCard}${libCard}${playingCard}</div>
@@ -374,6 +381,7 @@ function renderAndroid(body) {
   ];
   body.innerHTML = `${header(t('gNavAndroid'), t('gAndroidSub'), `<button class="btn btn-small g-mirror">${icon('phone', 14)}${escapeHtml(t('gOpenPhoneScreen'))}</button>`)}
     <div class="g-card-box"><h4>${icon('phone', 16)}${escapeHtml(deviceName())}</h4><dl class="g-fields g-fields-2">${facts.map(([k, v]) => field(k, v)).join('')}</dl></div>
+    <div class="g-caps-host"></div>
     <h3 class="g-h3">${escapeHtml(t('gAndroidGames'))}</h3>
     ${games.length ? `<div class="g-rows">${games.map((g) => `<div class="g-row" data-pkg="${escapeHtml(g.pkg)}"><div class="g-ico">${gameIcon(g)}</div>
         <div class="g-row-txt"><b>${escapeHtml(g.title)}</b><span>${escapeHtml(g.controls.keyboardMouse === 'saved' ? t('gKbSaved') : t('gMAndroid'))}</span></div>
@@ -381,7 +389,169 @@ function renderAndroid(body) {
         ${L.canPlay(g, { connectedSerial: state.serial }) ? `<button class="btn btn-small btn-primary g-row-play" data-id="${escapeHtml(g.id)}">${icon('play', 13)}${escapeHtml(g.running ? t('gShowWindow') : t('gPlay'))}</button>` : ''}</div>`).join('')}</div>`
     : `<div class="g-muted">${escapeHtml(state.appsLoading ? t('gLoadingGames') : t('gNoGames', deviceName()))}</div>`}`;
   body.querySelector('.g-mirror').onclick = () => C.openMirror();
+  renderCapsCard(body.querySelector('.g-caps-host'));
   body.querySelectorAll('.g-row-play').forEach((b) => (b.onclick = () => play(games.find((g) => g.id === b.dataset.id))));
+}
+
+// ------------------------------------------------------------------ device capability scan (A1)
+
+function resetCaps() {
+  caps.serial = null;
+  caps.data = null;
+  caps.loading = false;
+  caps.error = null;
+}
+
+async function scanCaps(force = false) {
+  const serial = state.serial;
+  if (!serial) return null;
+  if (!force && caps.serial === serial && (caps.data || caps.loading)) return caps.data;
+  caps.serial = serial;
+  caps.loading = true;
+  caps.error = null;
+  if (force) caps.data = null;
+  try {
+    const data = await dd.invoke('device:caps', serial);
+    if (caps.serial === serial) caps.data = data;
+  } catch (e) {
+    if (caps.serial === serial) caps.error = e.message || String(e);
+  }
+  if (caps.serial === serial) caps.loading = false;
+  if (root && ['android', 'playstation', 'xbox'].includes(current)) show(current);
+  return caps.data;
+}
+
+function capsReady() {
+  return caps.serial === state.serial && caps.data ? caps.data : null;
+}
+
+function fmtGB(mb) {
+  return mb == null ? null : `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB`;
+}
+
+function capsFacts(c) {
+  const soc = c.soc || {};
+  const chip = [soc.manufacturer, soc.model].filter(Boolean).join(' ') || soc.platform || soc.hardware;
+  const v = c.vulkan && c.vulkan.version;
+  return [
+    [t('gCapChip'), chip || null],
+    [t('gCapGpu'), c.gpu ? c.gpu.renderer : null],
+    [t('gCapVulkan'), v ? `${v.major}.${v.minor}` : c.vulkan && c.vulkan.supported === false ? t('gCapNoVulkan') : null],
+    [t('gCapRam'), fmtGB(c.ramMB)],
+    [t('gCapAbi'), c.abis && c.abis.length ? c.abis.join(', ') : null],
+    [t('gCapArmv81'), c.armv81 == null ? null : c.armv81 ? t('yes') : t('no')],
+    [t('gCapAndroid'), c.release ? `${c.release}${c.sdk ? ` (API ${c.sdk})` : ''}` : null],
+    [t('gCapStorage'), c.storage ? t('gCapFreeOf', fmtGB(c.storage.freeMB), fmtGB(c.storage.totalMB)) : null],
+  ];
+}
+
+function renderCapsCard(host) {
+  if (!host) return;
+  const c = capsReady();
+  if (!c && !caps.loading && !caps.error) scanCaps();
+  const head = `<h4>${icon('gauge', 16)}${escapeHtml(t('gCapTitle'))}</h4>`;
+  const btn = `<button class="btn btn-small g-rescan">${icon('refresh', 14)}${escapeHtml(t('gRescan'))}</button>`;
+  if (caps.loading || (!c && !caps.error)) {
+    host.innerHTML = `<div class="g-card-box">${head}<div class="g-inline-load"><div class="spinner spinner-small"></div><span>${escapeHtml(t('gScanning'))}</span></div></div>`;
+    return;
+  }
+  if (caps.error) {
+    host.innerHTML = `<div class="g-card-box">${head}<div class="g-note">${escapeHtml(t('gScanFailed', caps.error))}</div>${btn}</div>`;
+  } else {
+    host.innerHTML = `<div class="g-card-box">${head}<dl class="g-fields g-fields-2">${capsFacts(c).map(([k, v]) => field(k, escapeHtml(v == null ? t('gNotReported') : v))).join('')}</dl>
+      <p class="g-muted g-small">${escapeHtml(t('gCapNote'))}</p>${btn}</div>`;
+  }
+  host.querySelector('.g-rescan').onclick = () => scanCaps(true);
+}
+
+// ------------------------------------------------------------------ PlayStation / Xbox on the Android device (A1)
+
+const READY_KEYS = {
+  ready: ['gRdReady', 'ok'],
+  try: ['gRdTry', 'warn'],
+  get: ['gRdGet', 'none'],
+  below: ['gRdBelow', 'bad'],
+  unknown: ['gRdUnknown', 'none'],
+  'no-scan': ['gRdNoScan', 'none'],
+  impossible: ['gRdImpossible', 'bad'],
+};
+const VERDICT_KEYS = { meets: ['gVMeets', 'ok'], below: ['gVBelow', 'bad'], unknown: ['gVUnknown', 'none'] };
+const FILE_KEYS = { [K.FILES.PS2_BIOS]: 'gFilesPs2', [K.FILES.PS3_FIRMWARE]: 'gFilesPs3', [K.FILES.XBOX_SYSTEM]: 'gFilesXbox', [K.FILES.NONE]: 'gFilesNone' };
+const CHECK_KEYS = { android: 'gChkAndroid', arm64: 'gChkArm64', armv81: 'gChkArmv81', vulkan: 'gChkVulkan', ram: 'gChkRam', gpu: 'gChkGpu' };
+
+function badge(key, tone) {
+  return `<span class="g-badge g-st-${tone}">${escapeHtml(t(key))}</span>`;
+}
+
+function checkChip(c) {
+  const mark = c.ok === true ? 'ok' : c.ok === false ? 'bad' : 'none';
+  const sym = c.ok === true ? '✓' : c.ok === false ? '✗' : '?';
+  const have = c.have ? ` · ${c.have}` : '';
+  return `<span class="g-chk g-chk-${mark}" title="${escapeHtml(t(CHECK_KEYS[c.key] || c.key, c.need))}${escapeHtml(have)}">${sym} ${escapeHtml(t(CHECK_KEYS[c.key] || c.key, c.need))}</span>`;
+}
+
+function emulatorRow(e, showFiles = false) {
+  const em = e.emulator;
+  const [vk, vt] = VERDICT_KEYS[e.verdict];
+  const badges = [
+    e.installed ? badge('gInstalled', 'ok') : badge('gNotInstalled', 'none'),
+    capsReady() ? badge(em.req ? vk : 'gVNoReq', em.req ? vt : 'none') : '',
+    em.maturity === 'experimental' ? badge('gExperimental', 'warn') : '',
+    e.recommended === true ? badge('gVRecommended', 'ok') : '',
+  ].join('');
+  const checks = e.checks.length ? `<div class="g-chks">${e.checks.map(checkChip).join('')}</div>` : '';
+  let action = '';
+  if (e.installed) {
+    action = `<button class="btn btn-small btn-primary g-emu-open" data-pkg="${escapeHtml(e.installed.pkg)}" data-name="${escapeHtml(em.name)}">${icon('play', 13)}${escapeHtml(t('gOpenEmu'))}</button>`;
+  } else if (em.get && e.verdict !== 'below') {
+    if (em.get.play) action += `<button class="btn btn-small g-emu-play" data-pkg="${escapeHtml(em.get.play)}">${icon('download', 13)}${escapeHtml(t('gGetPlay'))}</button>`;
+    if (em.get.url) action += `<button class="btn btn-small g-emu-web" data-url="${escapeHtml(em.get.url)}">${icon('external', 13)}${escapeHtml(t('gGetWeb'))}</button>`;
+  }
+  let note = !e.installed && e.verdict === 'below' ? `<div class="g-muted g-small">${escapeHtml(t('gBelowNote'))}</div>` : '';
+  if (showFiles) note += `<div class="g-muted g-small">${escapeHtml(t(FILE_KEYS[em.files]))}</div>`;
+  return `<div class="g-emu"><div class="g-emu-main"><div class="g-emu-name"><b>${escapeHtml(em.name)}</b>${em.license ? `<small>${escapeHtml(t('gOpenSource', em.license))}</small>` : ''}</div>
+      <div class="g-badges g-badges-left">${badges}</div>${checks}${note}</div><div class="g-emu-actions">${action}</div></div>`;
+}
+
+function consoleCard(r) {
+  const con = r.console;
+  const [rk, rt] = READY_KEYS[r.status];
+  if (r.status === 'impossible') {
+    return `<div class="g-con g-con-off"><div class="g-con-head"><h3>${escapeHtml(con.name)}</h3>${badge(rk, rt)}</div>
+      <p class="g-muted">${escapeHtml(t(con.alternative === 'ps-remote' ? 'gAltPs' : 'gAltXbox'))}</p></div>`;
+  }
+  // System files: one line for the console when every emulator needs the same, otherwise one line per emulator
+  const kinds = [...new Set(r.emulators.map((e) => e.emulator.files))];
+  const files = kinds.length === 1 ? `<p class="g-muted g-small">${icon('info', 13)} ${escapeHtml(t(FILE_KEYS[kinds[0]]))}</p>` : '';
+  return `<div class="g-con"><div class="g-con-head"><h3>${escapeHtml(con.name)}</h3>${badge(rk, rt)}</div>
+    <div class="g-emus">${r.emulators.map((e) => emulatorRow(e, kinds.length > 1)).join('')}</div>${files}</div>`;
+}
+
+function renderConsoles(body, family) {
+  const title = t(family === 'playstation' ? 'gNavPlaystation' : 'gNavXbox');
+  if (!state.serial || !state.device) {
+    body.innerHTML = header(title, t('gConsolesSub')) + noDeviceBlock();
+    wireConnect(body);
+    return;
+  }
+  const c = capsReady();
+  if (!c && !caps.loading && !caps.error) scanCaps();
+  const scanLine = caps.loading
+    ? `<div class="g-inline-load"><div class="spinner spinner-small"></div><span>${escapeHtml(t('gScanning'))}</span></div>`
+    : caps.error
+      ? `<div class="g-note">${escapeHtml(t('gScanFailed', caps.error))}</div>`
+      : `<div class="g-scanline">${icon('phone', 15)}<span>${escapeHtml(t('gCheckedOn', deviceName()))}${c && c.gpu ? ` · ${escapeHtml(c.gpu.renderer)}` : ''}${c && c.ramMB ? ` · ${escapeHtml(fmtGB(c.ramMB))}` : ''}</span></div>`;
+  const cards = K.consolesFor(family).map((con) => consoleCard(K.consoleReadiness(con.id, c, state.apps))).join('');
+  body.innerHTML = `${header(title, t('gConsolesSub'), `<button class="btn btn-small g-rescan">${icon('refresh', 14)}${escapeHtml(t('gRescan'))}</button>`)}
+    <div class="g-howruns">${icon('disc', 18)}<div><b>${escapeHtml(t('gMEmulation'))} · ${escapeHtml(t('gRunsOnDevice', deviceName()))}</b><span>${escapeHtml(t('gConsolesHow'))}</span></div></div>
+    ${scanLine}
+    <div class="g-cons">${cards}</div>
+    <p class="g-legal">${icon('lock', 13)} ${escapeHtml(t('gLegalNote'))}</p>`;
+  body.querySelector('.g-rescan').disabled = caps.loading;
+  body.querySelector('.g-rescan').onclick = () => scanCaps(true);
+  body.querySelectorAll('.g-emu-open').forEach((b) => (b.onclick = () => C.openApp(b.dataset.pkg, 'auto', { game: true, name: b.dataset.name })));
+  body.querySelectorAll('.g-emu-play').forEach((b) => (b.onclick = () => C.openWebSearch(K.playStoreUrl(b.dataset.pkg))));
+  body.querySelectorAll('.g-emu-web').forEach((b) => (b.onclick = () => dd.invoke('shell:external', b.dataset.url)));
 }
 
 // ------------------------------------------------------------------ Settings

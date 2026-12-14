@@ -18,6 +18,15 @@ if (cmd === 'push') {
     process.stdout.write('[server] INFO: List of apps:\n * Settings                       com.android.settings\n - Kodi                           org.xbmc.kodi\n');
     process.exit(0);
   }
+  if (/__TT_CAPS__/.test(args[1])) {
+    // TT Desk Gaming capability scan: one section per command, as a real device would print
+    const S = '\n__TT_CAPS__\n';
+    process.stdout.write(['Xiaomi', 'Phone', 'Mediatek', 'MT6899', 'mt6899', 'mt6899', 'arm64-v8a', '36', '16', 'MemTotal: 11734192 kB',
+      'GLES: ARM, Mali-G720 MC7, OpenGL ES 3.2', 'feature:android.hardware.vulkan.version=4206592', 'Features : fp asimd atomics',
+      'Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/fuse 236223104 84213412 151878236 36% /storage/emulated',
+      'package:come.nanodata.armsx2'].join(S) + '\n');
+    process.exit(0);
+  }
   if (/new_display=/.test(args[1])) process.stdout.write('[server] INFO: New display: 1280x800/160 (id=7)\n');
   setInterval(() => {}, 1000);
   process.on('SIGTERM', () => process.exit(0));

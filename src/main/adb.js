@@ -80,6 +80,12 @@ class Adb {
     return P.parseNotifications(out);
   }
 
+  // TT Desk Gaming: chip, GPU, Vulkan, RAM, ABI, ARMv8.1, free storage and installed packages
+  async caps(serial) {
+    const out = await this.shell(serial, P.deviceCapsCommand(), { timeout: 20000 });
+    return P.parseDeviceCaps(out);
+  }
+
   async media(serial) {
     return P.parseMediaSessions(await this.shell(serial, 'dumpsys media_session', { timeout: 8000 }));
   }

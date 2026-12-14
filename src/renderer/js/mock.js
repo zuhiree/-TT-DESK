@@ -35,6 +35,10 @@ export function createMock() {
       ? { manufacturer: 'Amlogic', model: 'HK1 X3', android: '9', sdk: 28, width: 1920, height: 1080, density: 240, isTv: true, canWindows: false, canAudio: false }
       : { manufacturer: 'samsung', model: 'Galaxy S24', android: '15', sdk: 35, width: 1080, height: 2340, density: 450, isTv: false, canWindows: true, canAudio: true }),
     'device:battery': () => ({ level: 72, charging: true, full: false, plugged: true, present: true }),
+    // TT Desk Gaming demo capabilities (a Snapdragon phone and a 32-bit TV box)
+    'device:caps': (serial) => (serial.includes('192.168')
+      ? { manufacturer: 'Amlogic', model: 'HK1 X3', soc: { manufacturer: null, model: null, platform: 'sm1', hardware: 'amlogic' }, abis: ['armeabi-v7a', 'armeabi'], arm64: false, sdk: 28, release: '9', ramMB: 3794, gpu: { vendor: 'mali', renderer: 'ARM, Mali-G31', modelNumber: 31 }, vulkan: { supported: false, version: null, level: null }, armv81: null, storage: { totalMB: 25600, freeMB: 22323 }, packages: [] }
+      : { manufacturer: 'samsung', model: 'Galaxy S24', soc: { manufacturer: 'QTI', model: 'SM8650', platform: 'pineapple', hardware: 'qcom' }, abis: ['arm64-v8a'], arm64: true, sdk: 35, release: '15', ramMB: 7476, gpu: { vendor: 'adreno', renderer: 'Qualcomm, Adreno (TM) 750', modelNumber: 750 }, vulkan: { supported: true, version: { major: 1, minor: 3, patch: 0 }, level: 1 }, armv81: true, storage: { totalMB: 230000, freeMB: 120000 }, packages: ['come.nanodata.armsx2', 'aenu.ax360e.free'] }),
     'device:notifications': () => [
       { key: 'n1', pkg: 'com.whatsapp', title: 'Ahmed', text: 'Salam! Are you coming tonight? 🙂', when: now - 60000 },
       { key: 'n2', pkg: 'com.google.android.gm', title: 'YouTube Studio', text: 'Your video passed 10K views', when: now - 900000 },

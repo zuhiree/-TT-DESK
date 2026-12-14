@@ -1,0 +1,187 @@
+// TT Desk Gaming — console emulation on the Android device.
+// The game runs on the phone inside an emulator app; TT Desk (on the computer) shows it and controls it.
+// This module is pure (no DOM, no IPC): an emulator catalog with *published* requirements, and the
+// checks that compare them with the capabilities read from the connected device (parsers.parseDeviceCaps).
+// Meeting an emulator's published minimum is NOT a compatibility result: games stay "Not tested" until played.
+
+export const CONSOLES = Object.freeze([
+  { id: 'ps2', family: 'playstation', name: 'PlayStation 2', possible: true },
+  { id: 'ps3', family: 'playstation', name: 'PlayStation 3', possible: true },
+  { id: 'ps45', family: 'playstation', name: 'PlayStation 4 / PlayStation 5', possible: false, alternative: 'ps-remote' },
+  { id: 'xbox', family: 'xbox', name: 'Xbox (original)', possible: true },
+  { id: 'x360', family: 'xbox', name: 'Xbox 360', possible: true },
+  { id: 'xone', family: 'xbox', name: 'Xbox One / Series X|S', possible: false, alternative: 'xbox-remote' },
+]);
+
+// System files the user must supply from hardware they own. TT Desk never provides them.
+export const FILES = Object.freeze({ PS2_BIOS: 'ps2-bios', PS3_FIRMWARE: 'ps3-firmware', XBOX_SYSTEM: 'xbox-system', NONE: 'none' });
+
+// Requirements are copied from each project's own listing/README (see TT_DESK_GAMING_TECHNICAL_RESEARCH.md §12).
+// req: null = the project publishes no requirements we could verify.
+// get.play = Google Play package; get.url = official project page. No entry = no verified source, no Get button.
+export const EMULATORS = Object.freeze([
+  {
+    id: 'armsx2', console: 'ps2', name: 'ARMSX2', packages: ['come.nanodata.armsx2'], license: 'GPL-3.0', maturity: 'established',
+    get: { play: 'come.nanodata.armsx2' }, files: FILES.PS2_BIOS,
+    req: { arm64: true },
+  },
+  {
+    id: 'nethersx2', console: 'ps2', name: 'NetherSX2', packages: ['xyz.aethersx2.android'], license: null, maturity: 'established',
+    get: { url: 'https://github.com/Trixarian/NetherSX2-patch' }, files: FILES.PS2_BIOS,
+    req: { minSdk: 26, arm64: true },
+  },
+  {
+    id: 'armsx3', console: 'ps3', name: 'ARMSX3', packages: ['com.armsx3.play'], license: 'GPL-2.0', maturity: 'experimental',
+    get: { play: 'com.armsx3.play' }, files: FILES.PS3_FIRMWARE,
+    req: { minSdk: 30, arm64: true, armv81: true, vulkan: [1, 1], ramGB: 8, gpu: { adreno: 650, mali: 'valhall' } },
+    recommended: { minSdk: 33, ramGB: 12, gpu: { adreno: 740 } },
+  },
+  {
+    id: 'aps3e', console: 'ps3', name: 'aPS3e', packages: ['aenu.aps3e'], license: null, maturity: 'experimental',
+    get: { play: 'aenu.aps3e' }, files: FILES.PS3_FIRMWARE,
+    req: null,
+  },
+  {
+    id: 'hakux', console: 'xbox', name: 'hakuX', packages: [], namePattern: /\bhaku\s?x\b/i, license: null, maturity: 'experimental',
+    get: { url: 'https://github.com/rfandango/hakuX' }, files: FILES.NONE,
+    req: { arm64: true, vulkan: [1, 0] },
+  },
+  {
+    id: 'x1box', console: 'xbox', name: 'X1 BOX', packages: ['com.izzy2lost.x1box'], license: null, maturity: 'experimental',
+    get: null, files: FILES.XBOX_SYSTEM,
+    req: { minSdk: 26 },
+  },
+  {
+    id: 'ax360e', console: 'x360', name: 'aX360e', packages: ['aenu.ax360e', 'aenu.ax360e.free'], license: null, maturity: 'experimental',
+    get: { play: 'aenu.ax360e', url: 'https://github.com/aenu1/ax360e' }, files: FILES.NONE,
+    req: { minSdk: 28, arm64: true, vulkan: [1, 0] },
+  },
+  {
+    id: 'xendroid', console: 'x360', name: 'XenDroid', packages: ['xendroid.compose'], license: null, maturity: 'experimental',
+    get: null, files: FILES.NONE,
+    // README: Snapdragon Gen 2 or newer with Adreno 740+, lower 7xx not tested. Other GPUs are outside its stated support.
+    req: { minSdk: 29, gpu: { adreno: 740, adrenoUntested: 700, only: 'adreno' } },
+  },
+]);
+
+const ANDROID_FOR_SDK = { 26: '8.0', 27: '8.1', 28: '9', 29: '10', 30: '11', 31: '12', 32: '12L', 33: '13', 34: '14', 35: '15', 36: '16' };
+export function androidVersionForSdk(sdk) {
+  return ANDROID_FOR_SDK[sdk] || `API ${sdk}`;
+}
+
+// Mali GPUs of the Valhall generation (G57 era) or newer → true; older Bifrost → false; unknown → null.
+export function maliValhallOrNewer(n) {
+  if (n == null) return null;
+  if ([31, 51, 52, 71, 72].includes(n)) return false;
+  if ([57, 68, 77, 78].includes(n) || n >= 310) return true;
+  return null;
+}
+
+function vulkanAtLeast(caps, [maj, min]) {
+  if (!caps.vulkan) return null;
+  if (!caps.vulkan.supported) return false;
+  const v = caps.vulkan.version;
+  if (!v) return null;
+  return v.major > maj || (v.major === maj && v.minor >= min);
+}
+
+function gpuCheck(caps, g) {
+  const gpu = caps.gpu;
+  if (!gpu) return null;
+  if (gpu.vendor === 'adreno') {
+    if (g.adreno == null) return null;
+    if (gpu.modelNumber == null) return null;
+    if (gpu.modelNumber >= g.adreno) return true;
+    if (g.adrenoUntested != null && gpu.modelNumber >= g.adrenoUntested) return null;
+    return false;
+  }
+  if (g.only && gpu.vendor !== g.only) return false;
+  if (gpu.vendor === 'mali' && g.mali === 'valhall') return maliValhallOrNewer(gpu.modelNumber);
+  return null;
+}
+
+// One check per published requirement: { key, need, have, ok: true | false | null }
+export function checkRequirements(req, caps) {
+  if (!req || !caps) return [];
+  const out = [];
+  if (req.minSdk != null) out.push({ key: 'android', need: androidVersionForSdk(req.minSdk), have: caps.release || (caps.sdk ? androidVersionForSdk(caps.sdk) : null), ok: caps.sdk == null ? null : caps.sdk >= req.minSdk });
+  if (req.arm64) out.push({ key: 'arm64', need: 'arm64-v8a', have: caps.abis && caps.abis.length ? caps.abis[0] : null, ok: caps.abis && caps.abis.length ? !!caps.arm64 : null });
+  if (req.armv81) out.push({ key: 'armv81', need: 'ARMv8.1', have: null, ok: caps.armv81 == null ? null : caps.armv81 });
+  if (req.vulkan) {
+    const v = caps.vulkan && caps.vulkan.version;
+    out.push({ key: 'vulkan', need: `Vulkan ${req.vulkan[0]}.${req.vulkan[1]}`, have: v ? `Vulkan ${v.major}.${v.minor}` : null, ok: vulkanAtLeast(caps, req.vulkan) });
+  }
+  if (req.ramGB) {
+    // Android reports a bit less than the size on the box (an 8 GB phone shows ~7.3 GiB), so allow 15%.
+    const ok = caps.ramMB == null ? null : caps.ramMB >= req.ramGB * 1024 * 0.85;
+    out.push({ key: 'ram', need: `${req.ramGB} GB`, have: caps.ramMB == null ? null : `${Math.round(caps.ramMB / 1024)} GB`, ok });
+  }
+  if (req.gpu) {
+    const parts = [];
+    if (req.gpu.adreno) parts.push(`Adreno ${req.gpu.adreno}+`);
+    if (req.gpu.mali === 'valhall') parts.push('Mali-G57+');
+    out.push({ key: 'gpu', need: parts.join(' / '), have: caps.gpu ? caps.gpu.renderer : null, ok: gpuCheck(caps, req.gpu) });
+  }
+  return out;
+}
+
+// 'meets' (every published minimum checked and met), 'below' (at least one not met), 'unknown'
+export function verdictOf(req, checks) {
+  if (!req) return 'unknown';
+  if (checks.some((c) => c.ok === false)) return 'below';
+  if (checks.length && checks.every((c) => c.ok === true)) return 'meets';
+  return 'unknown';
+}
+
+export function findInstalled(em, caps, appList = []) {
+  const pkgs = new Set((caps && caps.packages) || []);
+  for (const a of appList) if (a && a.pkg) pkgs.add(a.pkg);
+  const byPkg = em.packages.find((p) => pkgs.has(p));
+  if (byPkg) return { pkg: byPkg, by: 'package' };
+  if (em.namePattern) {
+    const app = appList.find((a) => a && a.name && em.namePattern.test(a.name));
+    if (app) return { pkg: app.pkg, by: 'name' };
+  }
+  return null;
+}
+
+export function evaluateEmulator(em, caps, appList = []) {
+  const checks = checkRequirements(em.req, caps);
+  const verdict = caps ? verdictOf(em.req, checks) : 'unknown';
+  let recommended = null;
+  if (em.recommended && caps) {
+    const rc = checkRequirements({ ...em.req, ...em.recommended }, caps);
+    recommended = verdictOf(em.recommended, rc) === 'meets';
+  }
+  return { emulator: em, installed: findInstalled(em, caps, appList), checks, verdict, recommended };
+}
+
+const RANK = { meets: 0, unknown: 1, below: 2 };
+
+// Readiness of one console on the connected device.
+// status: 'impossible' | 'no-scan' | 'ready' (installed + meets) | 'try' (installed, requirements unknown)
+//       | 'get' (a listed emulator meets but is not installed) | 'below' (no listed emulator meets) | 'unknown'
+export function consoleReadiness(consoleId, caps, appList = []) {
+  const con = CONSOLES.find((c) => c.id === consoleId);
+  if (!con) return null;
+  if (!con.possible) return { console: con, status: 'impossible', emulators: [] };
+  const emulators = EMULATORS.filter((e) => e.console === consoleId)
+    .map((e) => evaluateEmulator(e, caps, appList))
+    .sort((a, b) => (!!b.installed - !!a.installed) || RANK[a.verdict] - RANK[b.verdict]);
+  let status;
+  if (!caps) status = 'no-scan';
+  else if (emulators.some((e) => e.installed && e.verdict === 'meets')) status = 'ready';
+  else if (emulators.some((e) => e.installed && e.verdict !== 'below')) status = 'try';
+  else if (emulators.some((e) => e.verdict === 'meets')) status = 'get';
+  else if (emulators.length && emulators.every((e) => e.verdict === 'below')) status = 'below';
+  else status = 'unknown';
+  return { console: con, status, emulators };
+}
+
+export function consolesFor(family) {
+  return CONSOLES.filter((c) => c.family === family);
+}
+
+export function playStoreUrl(pkg) {
+  return `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`;
+}

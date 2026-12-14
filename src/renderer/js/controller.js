@@ -292,9 +292,10 @@ export async function openMirror(startApp) {
   await startSession(id, { mode: 'mirror', startApp: startApp || null }, win);
 }
 
-export async function openApp(pkg, where = 'auto') {
+// opts.game forces the game window shape (used by the Gaming Center for console emulators); opts.name is a fallback title
+export async function openApp(pkg, where = 'auto', opts = {}) {
   if (!state.serial) return;
-  const app = appByPkg(pkg) || { pkg, name: pkg };
+  const app = appByPkg(pkg) || { pkg, name: opts.name || pkg };
   const d = state.device || {};
   if (where === 'main' || (where === 'auto' && !d.canWindows)) {
     const mirror = findMirror();
@@ -324,7 +325,7 @@ export async function openApp(pkg, where = 'auto') {
     return;
   }
   if (existing) wm.close(existing);
-  const isGame = isGameApp(pkg, app.name);
+  const isGame = opts.game ?? isGameApp(pkg, app.name);
   const size = presetSize(isGame);
   const { id, win, view } = streamWindow({ mode: 'app', pkg, name: app.name, iconHtml: appIconHtml(app), width: size.w, height: size.h, isGame });
   const disp = view.initialDisplay(state.settings);

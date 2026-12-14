@@ -1,6 +1,6 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15 (T01). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+Last updated: 2026-12-15 (A1). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
 
 ## Gaming Center today (T01)
 
@@ -8,6 +8,15 @@ Last updated: 2026-12-15 (T01). Limits of the platforms and technologies found d
 - Games are recognised by package and app name. Some non-games can appear and some games can be missed; built-in system apps are left out.
 - "Supported" for an Android game means it is installed on the device and runs there natively. Whether a particular game shows correctly inside a TT Desk window still depends on the game and the phone maker (some apps block secondary displays or screen capture).
 - With no device connected, TT Desk's connect screen covers the desktop, so the Gaming Center is used after connecting.
+
+## Consoles on the Android phone (A1)
+
+- TT Desk checks requirements that each emulator's makers publish. Passing them does not mean a game will run; failing one means the makers do not support that phone.
+- Values a phone does not report (some TV boxes, older Android) are shown as unknown.
+- Most Android console emulators were built for Snapdragon/Adreno first. MediaTek/Mali phones (such as the Xiaomi 15T) are improving in 2026 but some emulators (for example XenDroid) list Adreno only.
+- PS3 and Xbox 360 emulation on Android is experimental: few games, high heat and battery use, flagship phones recommended.
+- Playing through TT Desk adds video encoding on the phone (to send the picture to the computer); a USB cable is better than Wi-Fi.
+- Starting a game directly in the emulator from TT Desk is not available yet (A2).
 
 ## Games and platforms
 

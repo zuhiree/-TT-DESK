@@ -1,0 +1,123 @@
+// TT Desk Gaming: console readiness on Android (src/renderer/js/gaming/consoles.js)
+import test from 'node:test';
+import assert from 'node:assert';
+import * as K from '../src/renderer/js/gaming/consoles.js';
+
+const vk = (major, minor) => ({ supported: true, version: { major, minor, patch: 0 }, level: 1 });
+
+// Shapes as produced by parsers.parseDeviceCaps
+const MALI_PHONE = { // MediaTek Dimensity 8400 class
+  sdk: 36, release: '16', abis: ['arm64-v8a'], arm64: true, armv81: true, ramMB: 11459,
+  gpu: { vendor: 'mali', renderer: 'ARM, Mali-G720 MC7', modelNumber: 720 }, vulkan: vk(1, 3), packages: ['come.nanodata.armsx2'],
+};
+const ADRENO_740 = {
+  sdk: 35, release: '15', abis: ['arm64-v8a', 'armeabi-v7a'], arm64: true, armv81: true, ramMB: 11000,
+  gpu: { vendor: 'adreno', renderer: 'Qualcomm, Adreno (TM) 740', modelNumber: 740 }, vulkan: vk(1, 3), packages: ['xendroid.compose', 'com.armsx3.play'],
+};
+const TV_BOX_32 = {
+  sdk: 28, release: '9', abis: ['armeabi-v7a', 'armeabi'], arm64: false, armv81: null, ramMB: 3794,
+  gpu: { vendor: 'mali', renderer: 'ARM, Mali-G31', modelNumber: 31 }, vulkan: { supported: false, version: null, level: null }, packages: [],
+};
+
+const byId = (r, id) => r.emulators.find((e) => e.emulator.id === id);
+
+test('catalog: every emulator belongs to a possible console and has a package or a name rule', () => {
+  for (const e of K.EMULATORS) {
+    const con = K.CONSOLES.find((c) => c.id === e.console);
+    assert.ok(con && con.possible, e.id);
+    assert.ok(e.packages.length || e.namePattern, e.id);
+    if (e.get && e.get.url) assert.match(e.get.url, /^https:\/\//);
+  }
+  assert.deepStrictEqual(K.consolesFor('playstation').map((c) => c.id), ['ps2', 'ps3', 'ps45']);
+  assert.deepStrictEqual(K.consolesFor('xbox').map((c) => c.id), ['xbox', 'x360', 'xone']);
+});
+
+test('PS4/PS5 and Xbox One/Series are reported as impossible on Android', () => {
+  assert.strictEqual(K.consoleReadiness('ps45', MALI_PHONE).status, 'impossible');
+  assert.strictEqual(K.consoleReadiness('xone', ADRENO_740).status, 'impossible');
+});
+
+test('Mali phone: PS2 ready with the installed ARMSX2', () => {
+  const r = K.consoleReadiness('ps2', MALI_PHONE);
+  assert.strictEqual(r.status, 'ready');
+  assert.strictEqual(r.emulators[0].emulator.id, 'armsx2');
+  assert.deepStrictEqual(r.emulators[0].installed, { pkg: 'come.nanodata.armsx2', by: 'package' });
+  assert.strictEqual(byId(r, 'nethersx2').verdict, 'meets');
+});
+
+test('Mali phone: PS3 meets the ARMSX3 minimum but not its recommended tier', () => {
+  const r = K.consoleReadiness('ps3', MALI_PHONE);
+  assert.strictEqual(r.status, 'get');
+  const a = byId(r, 'armsx3');
+  assert.strictEqual(a.verdict, 'meets');
+  assert.strictEqual(a.recommended, false);
+  assert.ok(a.checks.every((c) => c.ok === true));
+  assert.strictEqual(byId(r, 'aps3e').verdict, 'unknown'); // no published requirements
+});
+
+test('Mali phone: Xbox 360 — aX360e meets its listed minimum, XenDroid is Adreno-only', () => {
+  const r = K.consoleReadiness('x360', MALI_PHONE);
+  assert.strictEqual(byId(r, 'ax360e').verdict, 'meets');
+  assert.strictEqual(byId(r, 'xendroid').verdict, 'below');
+  assert.strictEqual(r.status, 'get');
+});
+
+test('Adreno 740 phone: XenDroid installed and meeting → ready; ARMSX3 meets recommended tier', () => {
+  assert.strictEqual(K.consoleReadiness('x360', ADRENO_740).status, 'ready');
+  const ps3 = K.consoleReadiness('ps3', ADRENO_740);
+  assert.strictEqual(ps3.status, 'ready');
+  assert.strictEqual(byId(ps3, 'armsx3').recommended, true);
+});
+
+test('Adreno 7xx below 740 is "not tested" for XenDroid, Adreno 6xx is below', () => {
+  const a730 = { ...ADRENO_740, gpu: { vendor: 'adreno', renderer: 'Adreno 730', modelNumber: 730 } };
+  const a650 = { ...ADRENO_740, gpu: { vendor: 'adreno', renderer: 'Adreno 650', modelNumber: 650 } };
+  assert.strictEqual(byId(K.consoleReadiness('x360', a730), 'xendroid').verdict, 'unknown');
+  assert.strictEqual(byId(K.consoleReadiness('x360', a650), 'xendroid').verdict, 'below');
+  assert.strictEqual(byId(K.consoleReadiness('ps3', a650), 'armsx3').verdict, 'meets');
+});
+
+test('32-bit TV box: nothing meets, with the reasons listed', () => {
+  for (const id of ['ps2', 'ps3', 'x360']) {
+    const r = K.consoleReadiness(id, TV_BOX_32);
+    assert.notStrictEqual(r.status, 'ready', id);
+  }
+  const ps2 = K.consoleReadiness('ps2', TV_BOX_32);
+  assert.strictEqual(ps2.status, 'below');
+  const arm = byId(ps2, 'armsx2').checks.find((c) => c.key === 'arm64');
+  assert.deepStrictEqual(arm, { key: 'arm64', need: 'arm64-v8a', have: 'armeabi-v7a', ok: false });
+  const ps3 = byId(K.consoleReadiness('ps3', TV_BOX_32), 'armsx3');
+  assert.strictEqual(ps3.checks.find((c) => c.key === 'gpu').ok, false); // Mali-G31 is older than G57
+  assert.strictEqual(ps3.checks.find((c) => c.key === 'vulkan').ok, false);
+  assert.strictEqual(ps3.checks.find((c) => c.key === 'armv81').ok, null); // not reported → unknown, not guessed
+});
+
+test('without a scan the status is "no-scan" and nothing is guessed', () => {
+  const r = K.consoleReadiness('ps2', null);
+  assert.strictEqual(r.status, 'no-scan');
+  assert.ok(r.emulators.every((e) => e.verdict === 'unknown' && e.checks.length === 0));
+});
+
+test('installed emulators are also found by app label when the package is unknown', () => {
+  const r = K.consoleReadiness('xbox', ADRENO_740, [{ pkg: 'io.github.someone.hakux', name: 'hakuX' }]);
+  const h = byId(r, 'hakux');
+  assert.deepStrictEqual(h.installed, { pkg: 'io.github.someone.hakux', by: 'name' });
+  assert.strictEqual(h.verdict, 'meets');
+  assert.strictEqual(r.status, 'ready');
+});
+
+test('RAM tolerance: an "8 GB" phone reporting 7.3 GiB passes, a 6 GB phone does not', () => {
+  const ram = (mb) => K.checkRequirements({ ramGB: 8 }, { ramMB: mb })[0].ok;
+  assert.strictEqual(ram(7476), true);
+  assert.strictEqual(ram(5600), false);
+  assert.strictEqual(ram(null), null);
+});
+
+test('helpers', () => {
+  assert.strictEqual(K.maliValhallOrNewer(720), true);
+  assert.strictEqual(K.maliValhallOrNewer(57), true);
+  assert.strictEqual(K.maliValhallOrNewer(52), false);
+  assert.strictEqual(K.maliValhallOrNewer(76), null);
+  assert.strictEqual(K.androidVersionForSdk(30), '11');
+  assert.strictEqual(K.playStoreUrl('come.nanodata.armsx2'), 'https://play.google.com/store/apps/details?id=come.nanodata.armsx2');
+});
