@@ -114,6 +114,13 @@ test('main process boots and answers IPC', async () => {
   assert.ok(fs.readFileSync(process.env.FAKE_LOG, 'utf8').includes("--display 7 -n 'come.nanodata.armsx2/com.armsx2.MainActivity' -a android.intent.action.VIEW -d 'file:///sdcard/PS2/Test%20Game.iso'"));
   assert.strictEqual((await call('emu:launch', 'FAKE1', { components: ['bad; reboot'], action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/a.iso' })).ok, false);
 
+  // TT Desk Gaming A6a: drives are listed with what is remembered; a scan only accepts a listed drive
+  const dl = await call('drives:list');
+  assert.strictEqual(dl.ok, true);
+  assert.ok(Array.isArray(dl.value.connected) && Array.isArray(dl.value.missing));
+  assert.strictEqual((await call('drives:scan', '/etc')).ok, false);
+  assert.strictEqual((await call('drives:forget', 'nope|0')).value, false);
+
   const clip = await call('clipboard:read');
   assert.strictEqual(clip.value, 'pc text');
 });

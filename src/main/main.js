@@ -9,6 +9,7 @@ const { AppService } = require('./apps');
 const { Session } = require('./session');
 const { NativeScrcpy } = require('./native');
 const { GameScanner } = require('./games');
+const drives = require('./drives');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -205,6 +206,28 @@ function registerIpc() {
   handle('device:uhid', (serial) => adb.uhidCheck(serial));
   // TT Desk Gaming: console games on the device (PS2, Xbox, Xbox 360) and launching them in an emulator
   handle('games:scan', (serial) => games.scanAll(serial));
+  // TT Desk Gaming A6a: drives on this computer (read-only). A scan only accepts a drive from the current list.
+  // Remembered drives (name, size, games found) live in drive-games.json next to the settings; never on the drive.
+  const driveIndexFile = path.join(app.getPath('userData'), 'drive-games.json');
+  handle('drives:list', () => drives.withIndex(drives.listDrives(), drives.readIndex(driveIndexFile)));
+  handle('drives:scan', async (id) => {
+    const d = drives.listDrives().find((x) => x.id === id);
+    if (!d) throw new Error('drive-not-connected');
+    const { files, truncated } = await drives.walk(d.path);
+    const r = await games.scanFiles(drives.localReader, files);
+    const index = drives.readIndex(driveIndexFile);
+    const summary = drives.summarize(d, r);
+    index[summary.key] = summary;
+    drives.writeIndex(driveIndexFile, index);
+    return { drive: { ...d, key: summary.key }, ...r, truncated };
+  });
+  handle('drives:forget', (key) => {
+    const index = drives.readIndex(driveIndexFile);
+    if (typeof key !== 'string' || !index[key]) return false;
+    delete index[key];
+    drives.writeIndex(driveIndexFile, index);
+    return true;
+  });
   handle('emu:launch', (serial, spec) => games.launch(serial, spec || {}));
   handle('device:notifications', (serial) => adb.notifications(serial));
   handle('device:media', (serial) => adb.media(serial));

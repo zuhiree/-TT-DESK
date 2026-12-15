@@ -1,6 +1,6 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15 (A5). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
 
 ## Gaming Center today (T01)
 
@@ -26,6 +26,14 @@ Last updated: 2026-12-15 (A5). Limits of the platforms and technologies found du
 - Sending games from the computer uses the existing drop-to-window copy (to the phone's Download folder) without a progress bar or checksum; verified copying comes with the external-drive library (A6).
 - One emulator window at a time: starting another game in the same emulator closes the previous game window.
 - "Supported" for a PS2 game only ever comes from your own "It works" on that phone.
+
+## Drives on the computer (A6a)
+
+- Searched 5 folders deep and at most 50,000 entries per drive; very large drives may be cut short (TT Desk says so).
+- On Windows, every drive letter except the system drive is listed, including internal second disks.
+- A drive is recognised again by its name and size.
+- Drives that the computer cannot read (for example some Mac or Linux file systems on Windows) do not appear or show no games.
+- Copying to the phone is not available yet (A6b).
 
 ## PS3 games (A5)
 

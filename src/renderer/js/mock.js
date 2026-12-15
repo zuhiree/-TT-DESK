@@ -63,6 +63,27 @@ export function createMock() {
             { path: '/sdcard/X360/Moon Base/default.xex', size: 9437184, title: 'Moon Base', fileTitle: 'Moon Base', serial: '5A5A0002', volumeId: null, identifiedBy: 'xex-folder' },
           ],
         } }),
+    // TT Desk Gaming A6a demo drives: one connected (invented games), one remembered but unplugged
+    'drives:list': () => ({
+      connected: [{ id: '/Volumes/GAMES SSD', path: '/Volumes/GAMES SSD', name: 'GAMES SSD', totalBytes: 1000204886016, freeBytes: 402653184000, key: 'GAMES SSD|1000204886016', connected: true, remembered: null }],
+      missing: (window.__ttForgot || []).includes('OLD USB|64023257088') ? [] : [{ key: 'OLD USB|64023257088', name: 'OLD USB', totalBytes: 64023257088, scannedAt: '2026-12-01T18:20:00.000Z', counts: { ps2: 4, xbox: 1 }, games: [] }],
+    }),
+    'drives:scan': (id) => new Promise((res, rej) => setTimeout(() => (id !== '/Volumes/GAMES SSD' ? rej(new Error('drive-not-connected')) : res({
+      drive: { id, path: id, name: 'GAMES SSD', key: 'GAMES SSD|1000204886016' }, truncated: false, scannedAt: new Date().toISOString(),
+      skipped: { ps1: 0, ps3: 0, other: 1, unreadable: 0, limit: 0 },
+      bios: { ps2: [{ path: `${id}/PS2/bios/demo-bios.bin`, size: 4194304, name: 'demo-bios.bin' }] },
+      firmware: { ps3: [{ path: `${id}/PS3/UPDATE/PS3UPDAT.PUP`, size: 209715200, name: 'PS3UPDAT.PUP', version: '4.93' }] },
+      consoles: {
+        ps2: [{ path: `${id}/PS2/River Run.iso`, size: 1503238553, title: 'River Run', fileTitle: 'River Run', serial: 'SLUS-99911', identifiedBy: 'disc' }],
+        ps3: [{ path: `${id}/PS3/Star Dock`, isFolder: true, size: null, title: 'Star Dock', fileTitle: 'Star Dock', serial: 'ZZZZ99911', identifiedBy: 'ps3-folder' }],
+        xbox: [],
+        x360: [{ path: `${id}/X360/Cloud Rally.iso`, size: 7838695424, title: 'Cloud Rally', fileTitle: 'Cloud Rally', serial: '5A5A0011', identifiedBy: 'disc' }],
+      },
+    })), 400)),
+    'drives:forget': (key) => {
+      (window.__ttForgot ||= []).push(key);
+      return true;
+    },
     // demo: the TV box does not allow virtual controllers, the phone does
     'device:uhid': (serial) => ({ supported: !serial.includes('192.168') }),
     // demo: remember what would be started (lets the launch recipes be checked without a device)

@@ -685,3 +685,19 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-pad-sent { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #c9b5ff; }
 .g-pad-sent .btn { margin: 0; }
 .g-pad-phone .g-note { align-self: stretch; }
+
+/* TT Desk Gaming A6a: Storage Manager */
+.g-st-h { margin: 18px 0 10px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.g-st-card, .g-drv-head { display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; }
+.g-st-card > .ico { flex: none; }
+.g-st-ico { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--g-panel-2); color: #b9c8ff; }
+.g-st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.g-st-main b { font-size: 14px; }
+.g-st-card .btn, .g-drv-head .btn { margin: 0; flex: none; }
+.g-st-bar { height: 6px; border-radius: 3px; background: var(--g-panel-2); overflow: hidden; max-width: 360px; }
+.g-st-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7b3fe4, #4f8bff); }
+.g-drv { margin-bottom: 10px; align-items: stretch; gap: 10px; }
+.g-drv-off { opacity: 0.75; }
+.g-drv-group h4 { margin: 4px 0 6px; font-size: 12.5px; color: var(--g-soft); font-weight: 600; }
+.g-drv .g-row-txt .g-path { color: var(--g-soft); }
+.g-drv p { margin: 0; display: flex; gap: 6px; align-items: flex-start; }

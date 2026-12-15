@@ -1,6 +1,7 @@
 // TT Desk Gaming — Gaming Center window.
 // Working sections: Gaming Home, Game Library, Android Gaming, PlayStation / Xbox (emulators on the phone,
-// PS2, PS3, Xbox and Xbox 360 games found on the phone), Controller Center (controllers on the computer), Settings.
+// PS2, PS3, Xbox and Xbox 360 games found on the phone), Storage Manager (phone storage, drives on the computer and
+// the games on them), Controller Center (controllers on the computer), Settings.
 // Sections that are not built yet show an honest "not available yet" page with no buttons.
 import { state, on, emit } from '../store.js';
 import { t } from '../i18n.js';
@@ -11,6 +12,7 @@ import { showConnect } from './connect.js';
 import * as L from '../gaming/library.js';
 import * as K from '../gaming/consoles.js';
 import { mountControllers, stopControllers } from './controllers.js';
+import { mountStorage, stopStorage } from './storage.js';
 
 // [id, icon, label key]
 const SECTIONS = [
@@ -35,7 +37,6 @@ const PLANNED = {
   steam: { text: 'gPlanSteam', methods: ['native-pc', 'pc-to-phone'], tasks: 'T04' },
   retro: { text: 'gPlanRetro', methods: ['emulation'], tasks: 'T12' },
   live: { text: 'gPlanLive', methods: [], tasks: 'T07 · T08 · T09 · T10' },
-  storage: { text: 'gPlanStorage', methods: [], tasks: 'T05 · T17' },
   performance: { text: 'gPlanPerformance', methods: [], tasks: 'T06' },
 };
 
@@ -116,6 +117,7 @@ export function openGamingCenter(section = 'home') {
   });
   win.onClose = () => {
     stopControllers();
+    stopStorage();
     offs.forEach((off) => off());
     offs = [];
     win = null;
@@ -160,12 +162,27 @@ function show(section) {
   const body = root.querySelector('.g-body');
   body.scrollTop = 0;
   if (current !== 'controllers') stopControllers();
+  if (current !== 'storage') stopStorage();
   if (current === 'home') renderHome(body);
   else if (current === 'library') renderLibrary(body);
   else if (current === 'android') renderAndroid(body);
   else if (current === 'playstation' || current === 'xbox') renderConsoles(body, current);
   else if (current === 'settings') renderSettings(body);
   else if (current === 'controllers') mountControllers(body, { header, isActive: () => !!root && current === 'controllers' });
+  else if (current === 'storage') {
+    if (state.serial && !capsReady() && !caps.loading && !caps.error) scanCaps();
+    mountStorage(body, {
+      header,
+      isActive: () => !!root && current === 'storage',
+      phone: () => {
+        if (!state.serial) return null;
+        const c = capsReady();
+        const g = gamesReady();
+        return { name: deviceName(), storage: c && c.storage, counts: g && g.consoles ? Object.fromEntries(GAME_CONSOLES.map((id) => [id, (g.consoles[id] || []).length])) : null };
+      },
+      openLibrary: () => show('library'),
+    });
+  }
   else renderPlanned(body, current);
 }
 
@@ -569,6 +586,7 @@ async function scanCaps(force = false) {
     if (caps.serial === serial) caps.error = e.message || String(e);
   }
   if (caps.serial === serial) caps.loading = false;
+  emit('gaming-data');
   if (root && ['android', 'playstation', 'xbox'].includes(current)) show(current);
   else if (root && current === 'library') refresh();
   return caps.data;
@@ -606,6 +624,7 @@ async function scanGames(force = false) {
     if (games.serial === serial) games.error = e.message || String(e);
   }
   if (games.serial === serial) games.loading = false;
+  emit('gaming-data');
   if (root && ['library', 'playstation', 'xbox', 'home'].includes(current)) refresh();
   return games.data;
 }

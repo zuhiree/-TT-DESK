@@ -1,17 +1,15 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**A5 — PS3 games on the phone: COMPLETED** (not yet tested with a real phone, emulator and game).
+**A6a — Drives on the computer and the games on them (read-only): COMPLETED.** A6 was split: A6a lists and identifies, A6b copies to the phone.
 Direction set by you on 2026-12-15: console games (PS2, PS3, Xbox, Xbox 360) run **on the Android phone** inside emulator apps; TT Desk on the computer is the interface (library, window, controls). It must work with **any** Android phone, not one model; the first test phone is a Xiaomi 15T (Dimensity 8400 Ultra, Mali-G720).
 
-The game search now also finds PS3 games: disc images (ISO with PS3_DISC.SFB) and game folders (disc layout with PS3_GAME, or hard-disk layout), named and identified from their PARAM.SFO (title and title ID), and the official PS3 system software file PS3UPDAT.PUP with its version (only reported; installed inside the emulator; TT Desk never provides it and links to PlayStation's official page). PS3 games appear on the PlayStation page and in the Library, and **Try** starts them in ARMSX3 or aPS3e. For PS3, ES-DE passes plain file paths, which TT Desk can do over adb, so direct start is more likely to work than for PS2/Xbox.
-
-All four console families with Android emulators (PS2, PS3, Xbox, Xbox 360) are now covered.
+The Gaming Center's **Storage Manager** is now live. It shows the Android device's storage (free/total and its console games) and the drives connected to the computer (macOS /Volumes without the startup disk, Windows drive letters without the system drive, Linux /media, /run/media and /mnt), updated every few seconds. **Find games** searches a drive with exactly the same identification as on the phone (PS2, PS3, Xbox, Xbox 360, PS2 BIOS, PS3 system software). What was found is remembered (in TT Desk's own folder, never on the drive), so unplugged drives still appear with their last results and can be forgotten. Nothing is ever written to a drive.
 
 ## Completed tasks
 
@@ -25,6 +23,7 @@ All four console families with Android emulators (PS2, PS3, Xbox, Xbox 360) are 
 | A3b | Controllers sent to the phone as real game controllers (scrcpy UHID), per window, with a device support check | 2026-12-15 | Completed (needs a check with your phone and controller) |
 | A4 | Xbox 360 and original Xbox games on the phone: find + identify (XDVDFS, title ID), library, start in aX360e / XenDroid / hakuX / X1 BOX | 2026-12-15 | Completed (needs a check with a real phone, emulator and your own game) |
 | A5 | PS3 games on the phone: ISO and game folders via PARAM.SFO, system software file check, start in ARMSX3 / aPS3e | 2026-12-15 | Completed (needs a check with a real phone, emulator, system software and your own game) |
+| A6a | Storage Manager: phone storage, drives on the computer, console games on them (read-only), remembered drives | 2026-12-15 | Completed (needs a check with your own external drive) |
 
 ## Current task
 
@@ -32,14 +31,13 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**A6 — External drive library and verified copying to the phone.** Detect a drive plugged into the computer, list the console games on it (same identification as on the phone: PS2, PS3, Xbox, Xbox 360), and copy a chosen game to the phone with a progress bar, free-space check before starting, and a checksum check after copying (SHA-256 on both sides), including whole PS3 game folders. Handles a drive that is unplugged mid-copy. Never formats, partitions or deletes anything on the drive. Needs an external drive to confirm.
+**A6b — Copy a game from a drive to the phone, verified.** A **Copy to phone** button on each game found on a drive: free-space check on the phone first, copy with a progress bar and speed (adb push, whole PS3 folders included), then a SHA-256 check of the copy on the phone against the file on the drive; if anything differs or the drive is unplugged, the incomplete copy on the phone is removed (after confirmation) and TT Desk says so. Copies go to a TT Desk games folder per console on the phone, so the emulators and TT Desk's game search find them. Never writes to the drive.
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
-| A6 | External drive library + sending games: detect the drive on the computer, list its games, copy to the phone with progress and checksum verification (also from the computer), missing-drive handling | A2 | An external drive |
-| T05 | Storage Manager (read-only): computer drives, phone storage | — | — |
+| A6b | Copy a game from a drive (or the computer) to the phone with progress, free-space check and SHA-256 verification | A6a | An external drive + your phone |
 | T06 | Performance Center: phone temperature/battery while playing, CPU/RAM | — | — |
 | T07 | Hardening before credentials: whitelist renderer-writable settings; `safeStorage` | — | — |
 | T08–T10 | TT Live Studio (manual keys → Android game to RTMPS → PC capture) | T07 | Your stream keys |
@@ -49,28 +47,30 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (A5)
+## Files modified in this session (A6a)
+
+New:
+- `src/main/drives.js` — mount points per platform (startup disk / system drive excluded), free/total space, a read-only walk (5 folders deep, at most 50,000 entries, skipping hidden, trash and system folders and symbolic links), a local sector reader, and the remembered-drives index (`drive-games.json` in TT Desk's user-data folder)
+- `src/renderer/js/ui/storage.js` — the Storage Manager page (phone card, connected drives with Find games and results per console, unplugged drives with Forget), refreshed every 4 seconds while open
+- `test/gaming-drives.test.js` — 5 tests (walk on a temporary folder with synthetic images, identification, local reads, index, no system drive)
 
 Changed:
-- `src/main/discs.js` — PARAM.SFO reader (format as in RPCS3's PSF loader), PS3 check (category DG/HG with PS3_SYSTEM_VER), game folder for a PARAM.SFO, PS3UPDAT.PUP header ("SCEUF", as in RPCS3's PUP loader) and version text (entry 0x100); `PARAM.SFO` and `*.pup` in the search; aPS3e action and the PS3 emulators in the allow-list
-- `src/main/games.js` — PS3 discs read PS3_GAME/PARAM.SFO; PS3 game folders; system software files with version; `firmware.ps3` in the result
-- `src/renderer/js/gaming/consoles.js` — launch recipes: ARMSX3 (no action, `path` extra with the plain path; Play build assumed to share the activity), aPS3e (own action; ISO as `iso_uri`, folder as plain `game_dir`); `launchSpec(em, pkg, kind)` with a folder variant
-- `src/renderer/js/gaming/library.js` — game folders use the emulator's folder recipe
-- `src/renderer/js/ui/gaming.js` — PS3 games block on the PlayStation page with the system software status and a button to PlayStation's official page; PS3 details
-- `src/renderer/js/mock.js` (demo PS3 games and system software file, invented; demo launches recorded), `src/renderer/js/i18n.js` (9 new strings each language)
-- Tests: `test/iso-helper.js` (sub-folders in ISO images, PARAM.SFO and PUP builders), `test/gaming-discs.test.js` (+4), `test/gaming-consoles.test.mjs`, `test/gaming-library.test.mjs` (+1)
+- `src/main/games.js` — probes read through a device serial or a local reader; `scanFiles()` shared by the phone and drive searches
+- `src/main/main.js`, `src/main/preload.js` — IPC `drives:list`, `drives:scan` (only a drive from the current list), `drives:forget`
+- `src/renderer/js/ui/gaming.js` — Storage Manager is live (removed from "not available yet"); capability and game scans announce new data
+- `src/renderer/js/mock.js` (a demo drive with invented games and an unplugged one), `src/renderer/js/i18n.js` (26 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/main.test.js`
 - The six `TT_DESK_GAMING_*.md` files
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **98 passed, 0 failed** (93 before + 4 PS3 + 1 library) |
-| Strings: every key in English and Arabic, every key used defined | 490/490, 0 missing |
-| PS3 UI checks (13): PS3 card lists a disc and a folder game with title IDs; system software found with version 4.93 and install note; Try with aPS3e; folder game sent with `game_dir` (plain path), ISO with `iso_uri`; second game in the same emulator replaces the first window; Library count; folder and disc details; TV box: no games, system software missing, official page button opens Sony's page; Arabic | **13/13 passed, no page errors** |
-| Earlier UI checks re-run | A4 17/17, A3b 25/25, A3a 27/27, A2 23/23 (PlayStation count now 5), A1 20/20, T01 25/25 |
-| Real Electron 43.8.13: `games:scan` allowed; a valid PS3 launch passes validation and stops only at adb (no device); an unknown action is refused before adb | **9/9 passed, no errors in logs** |
-| Real phone, real emulator, real game | **Not possible here** — see the report |
+| `npm test` | **103 passed, 0 failed** (98 before + 5 drives); the drive walk test also checks that the drive's contents are unchanged afterwards |
+| Strings: every key in English and Arabic, every key used defined | 516/516, 0 missing |
+| Storage Manager UI checks (16): live page; phone storage; connected drive with free space; unplugged drive with last results; read-only note; scan progress; games per console with IDs, sizes and paths on the drive; BIOS and system software found; copying described as next update (no button); Forget; leaving and returning; Library button; phone game counts; Arabic | **16/16 passed, no page errors** |
+| Earlier UI checks re-run | A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13 with a test drive (a folder with synthetic PS2, Xbox and PS3 games in the Linux drive folder): drive listed, games identified, scan remembered, a non-drive path refused, Storage Manager shows it | **11/11 passed, no errors in logs** |
+| Your external drive on macOS or Windows | **Not possible here** — see the report |
 
 ## Known problems
 
@@ -84,6 +84,8 @@ Changed:
 - Compressed games (CHD/CSO/ZSO/GZ…) are not opened: they are listed only when they sit in a folder named like PS2/AetherSX2/NetherSX2/ARMSX2, and their disc ID is unknown.
 - The BIOS check reports what is on the phone; TT Desk cannot set the emulator's BIOS folder. The emulators' own app folders under Android/data may not be readable over adb on every phone.
 - The game scan checks at most 150 disc files and 20 BIOS candidates per search, 5 folders deep.
+- Drives: tested on Linux with a folder standing in for a drive; macOS /Volumes and Windows drive letters are covered by code paths not run here. On Windows every drive letter except the system drive is listed (internal second disks too), because telling removable from fixed drives needs a system call TT Desk does not make yet.
+- A drive is recognised again by its name and size; two drives with the same name and size would share remembered results.
 - Controller Center was tested with simulated controllers only. Button order and labels depend on how your computer's system reports each controller; controllers without the standard layout are shown by number.
 - Controllers appear only after a button is pressed on them (browser privacy rule), and only while TT Desk's window is visible.
 - **Controllers on the phone are untested on real hardware.** On Android 15+ scrcpy ties the virtual controllers to the window's display; on older Android they may act on whichever app has focus (click inside the game window once). Whether each game or emulator reacts to the virtual Xbox 360 controller must be tried.
@@ -108,4 +110,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–A5 with your phone and controller (see the report), then write CONTINUE DEVELOPMENT for the next task (A6 recommended).
+2. Check T01–A6a with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for A6b.

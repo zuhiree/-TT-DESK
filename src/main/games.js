@@ -13,7 +13,10 @@ class GameScanner {
     this.adb = adb;
   }
 
+  // src: a device serial (reads over adb) or a reader object { read(path, sectorSize, skip, count) } for files on
+  // this computer (external drives, A6a). Every probe below takes src the same way.
   async read(serial, path, sectorSize, skip, count) {
+    if (serial && typeof serial.read === 'function') return serial.read(path, sectorSize, skip, count);
     const r = await this.adb.run(['exec-out', D.ddCommand(path, sectorSize, skip, count)], { serial, binary: true, timeout: 20000 });
     return Buffer.isBuffer(r.stdout) ? r.stdout : Buffer.from(r.stdout || '');
   }
@@ -120,7 +123,11 @@ class GameScanner {
   // → { consoles: { ps2, xbox, x360, ps3: [game] }, bios: { ps2: [file] }, firmware: { ps3: [file] }, skipped, scannedAt }
   async scanAll(serial) {
     const out = await this.adb.shell(serial, D.scanCommand(), { timeout: 180000 });
-    const files = D.parseFindStat(out);
+    return this.scanFiles(serial, D.parseFindStat(out));
+  }
+
+  // Identifies the candidate files ([{ size, path }]) read through src (serial or local reader)
+  async scanFiles(serial, files) {
     const consoles = { ps2: [], xbox: [], x360: [], ps3: [] };
     const bios = { ps2: [] };
     const firmware = { ps3: [] };

@@ -270,3 +270,10 @@ Plain paths (`%ROM%`) are what TT Desk can pass over adb, so for PS3 the hand-ov
 **PS3UPDAT.PUP** (RPCS3 `rpcs3/Loader/PUP.h/.cpp`): magic "SCEUF\0\0\0", then big-endian package version, image version, file count, header length, data length; 32-byte file entries (id, offset, length) from 0x30. Entry 0x100 is the version text; RPCS3 reads it the same way. Sony publishes the file on its PS3 system software page (latest 4.93 when checked) and asks that it be saved as PS3UPDAT.PUP.
 
 Sources: ES-DE `es_systems.xml` / `es_find_rules.xml` · RPCS3 `PSF.cpp`, `PUP.cpp`, `main_window.cpp` · playstation.com PS3 system software update page.
+
+## 17. Drives on the computer (A6a)
+
+- **Where drives appear**: macOS mounts volumes under `/Volumes`, where the startup disk is a symbolic link to `/` (skipped). Windows uses drive letters; the system drive is `%SystemDrive%` (skipped). Linux desktops mount removable media under `/media/<user>` or `/run/media/<user>`; `/mnt` is checked too.
+- **Free space** comes from Node's `fs.statfs` (blocks × block size; available blocks for free space), available in the Node versions used by Electron 43 and by the tests (Node 22).
+- **Identification** reuses the phone's code: the same probes read sectors through a local reader (`fs` read at an offset) instead of `adb exec-out dd`.
+- Telling removable from fixed drives on Windows needs a system query (for example WMI / `Get-Volume`), not used yet; on macOS `diskutil info` could tell internal from external. Both are candidates for later.

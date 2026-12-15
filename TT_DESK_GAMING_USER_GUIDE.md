@@ -55,6 +55,14 @@ The **Android Gaming** page also shows the phone's gaming capabilities.
 3. Open **Xbox** in the Gaming Center. Each console's card lists the games found, with the title ID and, for Xbox games, the name stored on the disc. **Find games again** searches again.
 4. Click **Try**; after playing, mark the game **It works** or **It doesn't work** in the Game Library, as for PS2.
 
+### Storage Manager (your phone and your drives)
+
+1. Plug a USB drive, SSD or memory card into the computer and open **Storage Manager** in the Gaming Center. The drive appears within a few seconds with its free space; the phone's storage is shown at the top.
+2. Click **Find games**. TT Desk lists the PS2, PS3, Xbox and Xbox 360 games on the drive (and any PS2 BIOS or PS3 system software files) with the same checks it uses on the phone.
+3. When you unplug the drive, it stays in the list as "Not connected" with what was on it. **Forget** removes it from the list.
+
+TT Desk only reads the drive. Copying a game from the drive to the phone comes in the next update.
+
 ### Controller Center (controllers on your computer)
 
 1. Connect a controller to the computer by USB, or pair it in the computer's Bluetooth settings.

@@ -2,6 +2,15 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A6a: Storage Manager — drives on the computer and the games on them
+
+- **Storage Manager is live.** The Android device's storage (free and total space, number of console games) and the drives connected to this computer with their free space, refreshed every few seconds.
+- **Find games** on a drive uses the same identification as on the phone: PS2, PS3, Xbox and Xbox 360 games, PS2 BIOS files and the PS3 system software file. Results are grouped by console with the game ID, size and where the file is on the drive.
+- **Remembered drives**: what was found is kept in TT Desk's own settings folder. An unplugged drive still appears with when it was checked and what was on it; **Forget** removes that memory.
+- **Read-only**: TT Desk never writes to, formats, partitions or erases a drive. The startup disk / system drive is not listed; trash, system and hidden folders are not searched; a scan only accepts a drive from the current list.
+- Copying a game to the phone is the next step (A6b).
+- 5 new tests on a temporary folder with synthetic game images. `npm test`: 103/103.
+
 ## 2026-12-15 — A5: PS3 games on the phone
 
 - The game search now also finds **PS3 games**: disc images (ISO with PS3_DISC.SFB) and game folders (disc layout with PS3_GAME, or hard-disk layout). Their **name and title ID** come from PARAM.SFO; PARAM.SFO files of other consoles are ignored.

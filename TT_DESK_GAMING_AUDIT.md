@@ -114,6 +114,7 @@ Added by TT Desk Gaming so far (A1–A2), with how each is kept safe:
 - `games:scan` runs a fixed `find`/`stat` command and `dd` reads of the files it found; file paths are single-quoted and only read.
 - `emu:launch` builds `am start` in the main process from validated parts only: an allow-listed emulator package (PS2, PS3, Xbox and Xbox 360 emulators), one of four known actions (VIEW, MAIN, aX360e's and aPS3e's own) or none, string extras with checked names, a path under `/sdcard/` or `/storage/` without `..` or control characters, and single-quoted arguments. Anything else is refused before adb runs.
 - `device:uhid` runs one fixed command that opens and closes `/dev/uhid` (creates nothing). Controller messages go over the existing scrcpy control socket of the window the user chose.
+- `drives:list` / `drives:scan` / `drives:forget` (A6a) only read: `drives:scan` accepts a drive id from the current list (not a free path), never follows symbolic links, and the remembered results are written only to `drive-games.json` in TT Desk's user-data folder.
 - Gaming settings (`gamingTests`, `gamingEmulators`) are plain data and are never executed; they will be on the T07 allow-list.
 
 ## 5. Platform constraints that shape the gaming plan
@@ -138,7 +139,7 @@ Connect screen and components panel; USB/Wi-Fi/pairing; desktop, wallpapers, wid
 | Android games | Yes (launch, window, key mapping) | Everything in §2.3–2.4 |
 | PlayStation / Xbox hubs | Yes since A1–A5: emulator detection and readiness; PS2, PS3, Xbox and Xbox 360 games found, identified and started in the emulator | `shell:external`, adb `am start` |
 | Retro | No | — |
-| Storage manager | No | `adb push`, device info |
+| Storage manager | Partly since A6a: phone storage, drives on the computer and their games (read-only); copying is A6b | `adb push`, device info |
 | Android connectivity | Yes | Whole adb layer |
 | Windows games on Android | No | adb push/launch of a compatibility app |
 | PC-to-phone streaming | No | — |
