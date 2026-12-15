@@ -1,6 +1,6 @@
 // TT Desk Gaming — Gaming Center window.
 // Working sections: Gaming Home, Game Library, Android Gaming, PlayStation / Xbox (emulators on the phone,
-// PS2 games found on the phone), Settings.
+// PS2 games found on the phone), Controller Center (controllers on the computer), Settings.
 // Sections that are not built yet show an honest "not available yet" page with no buttons.
 import { state, on, emit } from '../store.js';
 import { t } from '../i18n.js';
@@ -10,6 +10,7 @@ import * as C from '../controller.js';
 import { showConnect } from './connect.js';
 import * as L from '../gaming/library.js';
 import * as K from '../gaming/consoles.js';
+import { mountControllers, stopControllers } from './controllers.js';
 
 // [id, icon, label key]
 const SECTIONS = [
@@ -35,7 +36,6 @@ const PLANNED = {
   retro: { text: 'gPlanRetro', methods: ['emulation'], tasks: 'T12' },
   live: { text: 'gPlanLive', methods: [], tasks: 'T07 · T08 · T09 · T10' },
   storage: { text: 'gPlanStorage', methods: [], tasks: 'T05 · T17' },
-  controllers: { text: 'gPlanControllers', methods: [], tasks: 'T02 · T03' },
   performance: { text: 'gPlanPerformance', methods: [], tasks: 'T06' },
 };
 
@@ -107,6 +107,7 @@ export function openGamingCenter(section = 'home') {
     minH: 460,
   });
   win.onClose = () => {
+    stopControllers();
     offs.forEach((off) => off());
     offs = [];
     win = null;
@@ -150,11 +151,13 @@ function show(section) {
   root.querySelectorAll('[data-sec]').forEach((b) => b.classList.toggle('active', b.dataset.sec === current));
   const body = root.querySelector('.g-body');
   body.scrollTop = 0;
+  if (current !== 'controllers') stopControllers();
   if (current === 'home') renderHome(body);
   else if (current === 'library') renderLibrary(body);
   else if (current === 'android') renderAndroid(body);
   else if (current === 'playstation' || current === 'xbox') renderConsoles(body, current);
   else if (current === 'settings') renderSettings(body);
+  else if (current === 'controllers') mountControllers(body, { header, isActive: () => !!root && current === 'controllers' });
   else renderPlanned(body, current);
 }
 

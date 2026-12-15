@@ -42,7 +42,18 @@ The game runs on the phone; the phone also encodes the picture that TT Desk show
 
 The **Android Gaming** page also shows the phone's gaming capabilities.
 
-Sections marked with a small dot (PC Gaming, Steam, Retro Gaming, TT Live Studio, Storage Manager, Controller Center, Performance Center) are **not available yet**. They describe what is planned and have no buttons.
+### Controller Center (controllers on your computer)
+
+1. Connect a controller to the computer by USB, or pair it in the computer's Bluetooth settings.
+2. Open **Controller Center** in the Gaming Center and **press any button** on the controller. Controllers only appear after a button press; each connected controller gets a tab.
+3. You see the controller's maker, USB ID, layout and whether it can vibrate, and a live picture: buttons light up, triggers fill, sticks move.
+4. **Button test**: press every button, pull both triggers fully and push both sticks all the way up, down, left and right. TT Desk shows what is still missing and says when everything responded. **Reset test** starts again.
+5. **Test vibration** (and **Test trigger vibration** on controllers that have it) makes the controller vibrate briefly.
+6. If TT Desk says a stick **moves while untouched**, that stick may be drifting: recalibrate or clean it.
+
+Using the controller in games on your phone comes in the next update; until then, use TT Desk's keyboard controls in game windows.
+
+Sections marked with a small dot (PC Gaming, Steam, Retro Gaming, TT Live Studio, Storage Manager, Performance Center) are **not available yet**. They describe what is planned and have no buttons.
 
 ## Playing Android games with keyboard and mouse
 
@@ -56,7 +67,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Physical controllers forwarded to the phone, Xbox 360 and PS3 games, and an external-drive library with verified copying to the phone. See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Controllers sent to the phone as real game controllers, Xbox 360 and PS3 games, and an external-drive library with verified copying to the phone. See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

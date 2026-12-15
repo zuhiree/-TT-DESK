@@ -1,15 +1,15 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**A2 — PS2 games on the phone, started from TT Desk: COMPLETED** (scope note: sending games with progress and a checksum check moved to A6, which handles all copying to the phone).
+**A3a — Controllers on the computer: COMPLETED.**
 Direction set by you on 2026-12-15: console games (PS2, PS3, Xbox, Xbox 360) run **on the Android phone** inside emulator apps; TT Desk on the computer is the interface (library, window, controls). It must work with **any** Android phone, not one model; the first test phone is a Xiaomi 15T (Dimensity 8400 Ultra, Mali-G720).
 
-TT Desk now finds PS2 game files on the phone (internal storage and SD card), recognises real PS2 discs by reading the disc's own boot file (SYSTEM.CNF → disc ID such as SLUS-20946), checks whether a real PS2 BIOS file is on the phone (report only), lists the games in the Game Library and on the PlayStation page, and starts a game in ARMSX2 or NetherSX2 inside a TT Desk window. Games stay **Not tested** with a **Try** button until you mark them **It works** (then **Play**) or **It doesn't work**.
+The Gaming Center's **Controller Center** is now live. It lists the game controllers connected to the computer (USB or Bluetooth), shows each one's maker and USB ID, layout and vibration support, draws the controller with live buttons, triggers and sticks, runs a button test (every button, both triggers, all four directions of both sticks), warns about a stick that moves while untouched, and tests vibration (including trigger vibration where the controller reports it). Sending the controller to the phone is A3b.
 
 ## Completed tasks
 
@@ -19,6 +19,7 @@ TT Desk now finds PS2 game files on the phone (internal storage and SD card), re
 | T01 | Gaming Center shell + Android game library | 2026-12-15 | Completed (needs a check with a real phone) |
 | A1 | Device capability scan (any phone) + emulator detection + console readiness pages | 2026-12-15 | Completed (needs a check with a real phone) |
 | A2 | PS2 games on the phone: find + identify, BIOS check, library entries, start in the emulator, your test results | 2026-12-15 | Completed (needs a check with a real phone, a PS2 emulator, your own game and BIOS) |
+| A3a | Controller Center: controllers on the computer, live view, button test, drift warning, vibration test | 2026-12-15 | Completed (needs a check with your own controller) |
 
 ## Current task
 
@@ -26,15 +27,13 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**A3 — Controllers.** Detect gamepads connected to the computer (Gamepad API), show a live tester, and forward the gamepad to the phone as a real Android gamepad through scrcpy's UHID messages, so PS2 games (and every Android game) can be played with a controller. Splits into A3a (detection + tester, no phone needed) and A3b (forwarding to the phone).
-
-Alternative if you prefer more consoles first: **A4** (Xbox 360 / original Xbox games, same flow as A2).
+**A3b — Send the controller to the phone.** TT Desk creates a virtual game controller on the Android device through scrcpy's UHID messages (the same way scrcpy's own `--gamepad=uhid` works, available since scrcpy 2.7) and sends the computer controller's buttons, triggers and sticks to it, so Android games and the PS2 emulators see a real controller. Includes: one controller per player, start/stop per game window, what happens when a controller is unplugged, and a clear message on phones whose Android has no UHID support. Needs your phone and a controller to confirm.
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
-| A3 | Controllers: detect PC gamepads (Gamepad API), live tester, forward to the phone as a real gamepad (scrcpy UHID) | A1 | A controller + your phone |
+| A3b | Controllers to the phone: virtual HID gamepad on the device via scrcpy UHID, per game window | A3a | A controller + your phone |
 | A4 | Xbox 360 and original Xbox games: same flow as A2 for aX360e / hakuX (no BIOS needed) | A2 | Test on your phone |
 | A5 | PS3 games: firmware file check, same flow for ARMSX3 | A2 | Test on your phone |
 | A6 | External drive library + sending games: detect the drive on the computer, list its games, copy to the phone with progress and checksum verification (also from the computer), missing-drive handling | A2 | An external drive |
@@ -48,36 +47,30 @@ Alternative if you prefer more consoles first: **A4** (Xbox 360 / original Xbox 
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (A2)
+## Files modified in this session (A3a)
 
 New:
-- `src/main/discs.js` — pure: ISO 9660 reading (2048- and raw 2352-byte sectors), SYSTEM.CNF parsing (PS2 / PS1 / PS3 told apart), PS2 BIOS header check, device scan command, safe `am start` builder (allow-listed emulator packages, VIEW/MAIN only, shared-storage paths only, quoted arguments)
-- `src/main/games.js` — `GameScanner`: lists files over adb, reads only the few sectors needed (`adb exec-out dd`), checks BIOS candidates, launches with fallback to the next known activity
-- `test/gaming-discs.test.js` — 12 tests (synthetic ISO images, raw CD images, BIOS check, launch command validation, scanner against an in-memory device, allow-list in step with the catalog)
-- `test/iso-helper.js` — builds tiny synthetic ISO images for tests (no real games)
+- `src/renderer/js/gaming/gamepads.js` — pure: controller name/USB-ID parsing (Windows/Linux and macOS formats), maker and button labels (Xbox, PlayStation, Nintendo, generic), vibration support, snapshots, dead zone, drift check, button test
+- `src/renderer/js/ui/controllers.js` — the Controller Center page: controller tabs, live picture, axis bars, button test, drift warning, vibration tests; runs only while the page is open
+- `test/gaming-gamepads.test.mjs` — 8 tests
 
 Changed:
-- `src/main/main.js`, `src/main/preload.js` — IPC channels `games:scan` and `emu:launch`
-- `src/renderer/js/gaming/consoles.js` — launch recipes for ARMSX2 and NetherSX2 (from ES-DE's Android rules), more package names (ARMSX2 builds, NetherSX2 Turnip builds, `com.armsx3`, `aenu.aps3e.premium`, hakuX `com.rfandango.haku_x`), `launchSpec()`, `gameLaunchers()`
-- `src/renderer/js/gaming/library.js` — emulated game entries, `LAUNCH.EMULATOR`, `canTry()` (Try vs Play), test records, search by disc ID / file location
-- `src/renderer/js/controller.js` — `openEmulatorGame()`: new TT Desk window → virtual display → `am start` on that display; if the emulator refuses, the emulator opens in the window instead and TT Desk says so
-- `src/renderer/js/ui/gaming.js` — PS2 games block on the PlayStation page (games, BIOS status, emulator choice, Find games again, how to add games), PS2 games in the Game Library with their own details panel and It works / It doesn't work / Clear
-- `src/renderer/js/mock.js` — demo PS2 scan (invented titles, no real games) and launch
-- `src/renderer/js/i18n.js` — 33 new strings in each language
-- `src/renderer/css/app.css`, `test/fake-adb.js`, `test/main.test.js`, `test/gaming-library.test.mjs`, `test/gaming-consoles.test.mjs`
+- `src/renderer/js/ui/gaming.js` — Controller Center is a live page (removed from the "not available yet" list); the live view stops when you leave the page or close the window
+- `src/renderer/js/i18n.js` — 36 new strings in each language (1 obsolete removed)
+- `src/renderer/css/app.css`
 - The six `TT_DESK_GAMING_*.md` files
+- No main-process, IPC, settings or build changes.
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **69 passed, 0 failed** (51 before + 12 disc/scanner + 4 library + 2 catalog; the main-process test now also scans a synthetic PS2 disc on a fake device through IPC and launches it) |
-| Strings: every key in English and Arabic, every key used defined | 415/415, 0 missing (one dynamic key, `supportCups1–3`, was already like that) |
-| Demo-mode UI checks for A2 (23): PS2 games listed with disc IDs; **Try** (never Play) while not tested; Try opens the game in a new TT Desk window named after the game; running game shows **Show** and does not open twice; Library PlayStation chip and filter; details (emulation, runs in ARMSX2 on the device, disc ID, path, how it was recognised); It works → Supported + Play; It doesn't work → Unsupported + Try; Clear; search by disc ID; Find games again; TV box: no games + BIOS guidance; Arabic | **23/23 passed, no page errors** |
-| A1 UI checks re-run (regression) | **20/20 passed** |
-| T01 UI checks re-run | **25/25 passed** (one check updated: the Library now also has a PlayStation chip in demo mode) |
-| Real Electron 43.8.13: Gaming Center, PlayStation page, `games:scan` and `emu:launch` allowed by the preload, launch refused without an emulator | **9/9 passed, no errors in logs** |
-| Real phone, real emulator, real game | **Not possible here** — see the report |
+| `npm test` | **77 passed, 0 failed** (69 before + 8 controller tests) |
+| Strings: every key in English and Arabic, every key used defined | 450/450, 0 missing |
+| Controller Center UI checks with simulated controllers (27): empty state; Xbox controller with maker, USB ID, layout, vibration; button press lights the picture and counts in the test; half trigger = half bar; stick moves; full test completes; reset; vibration call; drift warning shows and clears; second controller (DualSense) with PlayStation labels, touchpad as extra button, trigger vibration sent to the right controller; non-standard controller by numbers; unplug; leaving and returning to the page; Arabic | **27/27 passed, no page errors** |
+| Earlier UI checks re-run (regression) | A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13 (Chromium 150): Gamepad API available in TT Desk's window (secure context), Controller Center shows the no-controller state | **8/8 passed, no errors in logs** |
+| Real controller | **Not possible here** (no controller in this environment) — see the report |
 
 ## Known problems
 
@@ -87,6 +80,8 @@ Changed:
 - Compressed games (CHD/CSO/ZSO/GZ…) are not opened: they are listed only when they sit in a folder named like PS2/AetherSX2/NetherSX2/ARMSX2, and their disc ID is unknown.
 - The BIOS check reports what is on the phone; TT Desk cannot set the emulator's BIOS folder. The emulators' own app folders under Android/data may not be readable over adb on every phone.
 - The game scan checks at most 150 disc files and 20 BIOS candidates per search, 5 folders deep.
+- Controller Center was tested with simulated controllers only. Button order and labels depend on how your computer's system reports each controller; controllers without the standard layout are shown by number.
+- Controllers appear only after a button is pressed on them (browser privacy rule), and only while TT Desk's window is visible.
 - The capability scan and the game scan have only been tested against recorded outputs, synthetic discs and a fake device; real phones may behave differently (check on your phone).
 - Game detection is by package/app name (the existing TT Desk rule): a few non-games can appear and some games can be missed. System apps are left out of the library (they are game hubs such as "Game Launcher").
 - When no device is connected, TT Desk's connect screen covers the desktop (existing behaviour), so the Gaming Center is reached after connecting.
@@ -106,4 +101,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01 + A1 + A2 with your phone (see the report), then write CONTINUE DEVELOPMENT for the next task (A3 recommended, or say A4).
+2. Check T01, A1, A2 with your phone and A3a with your controller (see the report), then write CONTINUE DEVELOPMENT for the next task (A3b recommended, or say A4).

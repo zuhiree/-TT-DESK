@@ -1,6 +1,6 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15 (A2). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+Last updated: 2026-12-15 (A3a). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
 
 ## Gaming Center today (T01)
 
@@ -26,6 +26,14 @@ Last updated: 2026-12-15 (A2). Limits of the platforms and technologies found du
 - Sending games from the computer uses the existing drop-to-window copy (to the phone's Download folder) without a progress bar or checksum; verified copying comes with the external-drive library (A6).
 - One emulator window at a time: starting another game in the same emulator closes the previous game window.
 - "Supported" for a PS2 game only ever comes from your own "It works" on that phone.
+
+## Controllers on the computer (A3a)
+
+- TT Desk sees controllers through the browser engine's Gamepad API: a controller appears only after one of its buttons is pressed, and input is read only while TT Desk's window is visible.
+- Which controllers work, and in what button order, depends on the computer's system and drivers. Controllers the system does not map to the standard layout are shown by number, and their maker may be unknown.
+- Connection type (USB or Bluetooth), battery level and the DualSense touch surface and motion sensors are not available through this API.
+- Vibration tests only appear when the controller reports vibration; some controllers vibrate only with their maker's driver.
+- The controllers are not yet sent to the phone (A3b).
 
 ## Games and platforms
 

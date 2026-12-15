@@ -213,3 +213,15 @@ ES-DE's PS2 extensions: .bin .chd .ciso .cso .dump .elf .gz .m3u .mdf .img .iso 
 **Recognising a PS2 disc.** ISO 9660: the primary volume descriptor is in sector 16 ("CD001" at byte 1); raw CD images use 2352-byte sectors with the 2048 data bytes at offset 24 (Mode 2 Form 1) or 16 (Mode 1). The root directory record sits at byte 156 of the descriptor (extent LBA at +2, size at +10, little-endian). A PS2 disc's SYSTEM.CNF has `BOOT2 = cdrom0:\SLUS_209.46;1` → disc ID SLUS-20946; PS1 discs use `BOOT =`; PS3 discs have `PS3_DISC.SFB`. TT Desk reads at most 1 + 1 + 8 + 1 sectors per disc with `adb exec-out dd`.
 
 **PS2 BIOS check.** A PS2 BIOS image is 4 MB (some 8 MB) and starts with a ROMDIR table whose first entries are `RESET` and `ROMDIR`. TT Desk checks the first 16 KB of 4/8 MB `.bin` files for that pattern and reports the file; the BIOS folder itself is chosen in each emulator's setup wizard (NetherSX2's default is `Android/data/xyz.aethersx2.android/files/bios`; ARMSX2 asks for BIOS, games and data folders).
+
+## 14. Controllers (A3a, and the plan for A3b)
+
+**On the computer (done in A3a).** TT Desk reads controllers with the W3C Gamepad API inside its own window (Electron 43.8.13 = Chromium 150; the page is a secure context, checked in the real app). Facts the implementation relies on:
+- Controllers are exposed only after a button press, and `navigator.getGamepads()` returns a fixed-length array with empty slots.
+- The `standard` mapping has 17 buttons (A/B/X/Y order = bottom/right/left/top, bumpers, triggers, View/Menu, stick presses, D-pad, home) and 4 axes; anything else is shown by number. Chromium adds extra buttons after index 16 (for example the DualSense touchpad press).
+- Chromium names controllers as `Name (… Vendor: 045e Product: 028e)` on Windows/Linux and `045e-028e-Name` on macOS; TT Desk reads the USB vendor ID from either to name the maker and label the buttons.
+- Vibration: `vibrationActuator.effects` lists `dual-rumble` and, since Chrome 126, `trigger-rumble` (Xbox impulse triggers); TT Desk only shows a vibration test for effects the controller lists.
+
+**To the phone (A3b).** scrcpy added gamepad support in version 2.7: `--gamepad=uhid` simulates a physical HID gamepad on the device through the Linux UHID kernel module (may not work on old Android versions); `--gamepad=aoa` does it over USB only. TT Desk already has the UHID_CREATE / UHID_INPUT / UHID_DESTROY control message IDs in its scrcpy 5.0.1 protocol client but does not use them yet. A3b will send a HID gamepad report descriptor with UHID_CREATE and the controller state with UHID_INPUT, one virtual controller per physical controller.
+
+Sources: web.dev "Play the Chrome dino game with your gamepad" (Gamepad API, mapping, haptics) · MDN GamepadHapticActuator.effects · caniuse (trigger-rumble from Chrome 126) · scrcpy v2.7 release notes and doc/gamepad.md.

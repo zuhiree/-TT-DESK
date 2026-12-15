@@ -141,7 +141,7 @@ Connect screen and components panel; USB/Wi-Fi/pairing; desktop, wallpapers, wid
 | Android connectivity | Yes | Whole adb layer |
 | Windows games on Android | No | adb push/launch of a compatibility app |
 | PC-to-phone streaming | No | — |
-| Controller Center | No (keyboard/mouse mapping only) | `UHID_*` message IDs already in `protocol.js` |
+| Controller Center | Partly since A3a: controllers on the computer detected and tested; not yet sent to the phone | `UHID_*` message IDs already in `protocol.js` |
 | Performance Center | Battery only | `dumpsys battery`, device info |
 | TT Live Studio | No | Device H.264 stream (could be sent to RTMP without re-encoding), audio stream, camera control IDs |
 | Secure credentials | No | — |

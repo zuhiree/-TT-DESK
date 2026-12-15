@@ -628,3 +628,51 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-test .g-t-fails.active { background: rgba(239, 68, 68, 0.2); color: #f87171; }
 .g-test .g-t-clear { background: none; color: var(--g-soft); }
 .g-inline-load + .g-grid { margin-top: 10px; }
+
+/* TT Desk Gaming A3a: Controller Center (controllers on the computer) */
+.g-pads { margin-bottom: 12px; }
+.g-pads-empty ol { margin: 4px 0; padding-inline-start: 20px; text-align: start; font-size: 13px; line-height: 1.55; max-width: 460px; }
+.g-pad-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.g-pad-tab { position: relative; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 30px 0 12px; border-radius: 10px; border: 1px solid var(--g-line);
+  background: var(--g-panel); color: var(--g-text); font: inherit; font-size: 13px; cursor: pointer; max-width: 320px; }
+.g-pad-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-pad-tab.active { border-color: rgba(123, 63, 228, 0.7); background: rgba(123, 63, 228, 0.18); }
+.g-pad-tab .g-live { top: 13px; inset-inline-end: 11px; }
+.g-pad-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; align-items: start; }
+.g-pad-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.g-pad-live, .g-pad-test, .g-pad-side .g-card-box { align-items: stretch; }
+.g-pad-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.g-pad-title h3 { margin: 0; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-pad-title .btn { margin: 0; }
+.g-pad-svg { width: 100%; max-height: 260px; margin: 4px 0; }
+.g-pad-svg .pbody { fill: #222c44; stroke: rgba(255, 255, 255, 0.1); stroke-width: 2; }
+.g-pad-svg .pb circle, .g-pad-svg .pb rect { fill: #2f3a57; stroke: rgba(255, 255, 255, 0.14); transition: fill 0.06s; }
+.g-pad-svg .pb text, .g-pad-svg .ptrig text { fill: #c7d0e4; font: 700 13px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
+.g-pad-svg text.sm { font-size: 10.5px; }
+.g-pad-svg .pb.on circle, .g-pad-svg .pb.on rect { fill: #7b3fe4; stroke: #b79bff; }
+.g-pad-svg .pb.on text { fill: #fff; }
+.g-pad-svg .pring { fill: #161d2e; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2; }
+.g-pad-svg .pstick.active .pring { stroke: rgba(123, 63, 228, 0.8); }
+.g-pad-svg .ptrig-bg { fill: #161d2e; stroke: rgba(255, 255, 255, 0.12); }
+.g-pad-svg .ptrig-fill { fill: #7b3fe4; }
+.g-pad-extra, .g-pad-raw, .g-pad-tbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-tb { min-width: 30px; height: 26px; padding: 0 7px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
+  background: var(--g-panel-2); border: 1px solid var(--g-line); color: var(--g-soft); }
+.g-tb.ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(74, 222, 128, 0.4); color: #4ade80; }
+.g-tb.pbx.on { background: #7b3fe4; border-color: #b79bff; color: #fff; }
+.g-pad-axes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 14px; }
+.g-axis { display: grid; grid-template-columns: 92px 1fr 42px; align-items: center; gap: 8px; font-size: 11.5px; color: var(--g-soft); }
+.g-axis-bar { position: relative; height: 8px; border-radius: 4px; background: var(--g-panel-2); overflow: hidden; }
+.g-axis-bar::after { content: ''; position: absolute; inset-inline-start: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.25); }
+.g-axis-bar i { position: absolute; top: 0; bottom: 0; background: #7b3fe4; }
+.g-axis code { font-size: 11px; color: var(--g-text); text-align: end; }
+.g-pad-fields { width: 100%; }
+.g-pad-vibs { display: flex; gap: 6px; flex-wrap: wrap; }
+.g-pad-vibs:empty { display: none; }
+.g-pad-tline { font-size: 12.5px; color: var(--g-soft); }
+.g-pad-tline.ok { color: #4ade80; }
+.g-pad-done { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #4ade80; }
+.g-pad-done[hidden], .g-pad-drift[hidden] { display: none; }
+.g-pad-phone { margin-top: 12px; }
+.g-pad-phone h3 { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
+.g-pad-phone p { margin: 0; font-size: 12.5px; color: var(--g-soft); line-height: 1.5; }

@@ -2,6 +2,17 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A3a: Controller Center (controllers on the computer)
+
+- **Controller Center is live.** It lists every game controller connected to the computer by USB or Bluetooth, with a tab per controller.
+- For each controller: name, maker (from the USB vendor ID), USB ID, layout (standard or not), number of buttons and axes, and vibration support.
+- **Live view**: a controller picture with the face buttons labelled for the controller family (A/B/X/Y, ✕/○/□/△, Nintendo B/A/Y/X), bumpers, triggers (filling as you pull them), sticks that move, D-pad, View/Menu (Create/Options), and the home button; extra buttons (such as the DualSense touchpad) and stick values as bars and numbers. Controllers without the standard layout are shown by button and axis number.
+- **Button test**: every button, both triggers fully, and all four directions of both sticks; shows what is left and says when everything responded. **Reset test** starts again.
+- **Drift warning** when a stick reports movement for over a second while nothing is touched.
+- **Test vibration** and **Test trigger vibration**, only when the controller reports them.
+- Using the controller in games on the phone is described as the next update (no button).
+- New pure module `gaming/gamepads.js` with 8 tests. No main-process, IPC, settings or build changes. `npm test`: 77/77.
+
 ## 2026-12-15 — A2: PS2 games on the phone, started from TT Desk
 
 - **Game scan** (new IPC `games:scan`): looks for disc images (ISO, BIN, IMG, MDF, NRG) in the phone's storage and SD cards, 5 folders deep, and reads only the disc's first sectors over adb to find its boot file. Real PS2 discs are recognised by SYSTEM.CNF and get their disc ID (for example SLUS-20946); PS1 and PS3 discs, DVD videos and other images are skipped. Compressed images (CHD, CSO, ZSO, GZ…) are listed only when they are in a PS2-named folder.
