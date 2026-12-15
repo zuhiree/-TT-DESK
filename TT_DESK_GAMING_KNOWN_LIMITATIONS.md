@@ -120,7 +120,7 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 - Whether a phone honours the 2-second keyframe request depends on its video encoder; if a platform warns about keyframes, tell us the phone model.
 - The bit rate is the window's video bit rate (Settings → Video, default 8 Mbps) and the phone decides constant or variable bit rate; lower it if your upload is slow or the platform limits it.
 - The server check only opens a connection: a wrong stream key shows up after Go LIVE as "the server rejected the stream".
-- **No automatic reconnect**: if the network drops, the stream ends; check and go live again.
+- **Reconnecting** (T08c): about 45 seconds of automatic attempts after a drop. Whether viewers see one continuous broadcast or a new one depends on the platform and its settings. A stream that was never live, or that the server rejects (wrong key), is not retried. Not tested with real platforms.
 - One destination at a time; no multi-platform streaming.
 - While streaming, the stream key is on ffmpeg's command line, where other programs running under your account could read it. It never appears in TT Desk's screens, logs or settings.
 - While live, the window's picture size is locked; making the window bigger scales the picture instead of adding pixels.

@@ -329,3 +329,11 @@ Sources: ES-DE `es_systems.xml` / `es_find_rules.xml` · RPCS3 `PSF.cpp`, `PUP.c
 - **Battery**: `dumpsys battery` gives the temperature in tenths of °C and the voltage in mV.
 - **GPU**: only `/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage` (Adreno, "NN %") is read; other GPUs expose vendor-specific files whose formats were not verified, so they are not read.
 - **Checked here**: the command runs in a real POSIX shell on Linux (same /proc formats) and its output parses; the Android-only parts were checked against representative outputs built from the formats above.
+
+## 24. Reconnecting a live stream (T08c)
+
+- **Detection**: ffmpeg exits with an error when the RTMP connection breaks (broken pipe, connection reset, refused). A connection can also die silently (no error, writes block); `-rw_timeout` (a generic I/O option, in microseconds) makes ffmpeg give up on a blocked write, and TT Desk also watches ffmpeg's progress: no bytes leaving for 12 s while live → the connection is ended. ffmpeg's RTMP `-timeout` option was not used: it is for listening and implies `-rtmp_listen 1`.
+- **Connect time limit**: a new connection to an unreachable address can wait for the operating system's TCP timeout (minutes); TT Desk abandons an attempt that has sent nothing after 20 s.
+- **What is retried**: only after the stream has been live, and only network-type failures. A rejected publish (for example `NetStream.Publish.BadName`) or a TLS failure is not retried.
+- **Each attempt**: a new ffmpeg with a new Matroska header; the relay waits for the next keyframe (at most 2 s away with the 2-second keyframe interval), so the platform's new segment starts cleanly.
+- **Tested**: the local test server (`ffmpeg -listen 1`) killed with SIGKILL during a live stream and a new one started on the same port; the relay reconnected and the new server received H.264 + AAC beginning with a keyframe.

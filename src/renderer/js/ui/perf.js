@@ -196,7 +196,7 @@ function renderWindows() {
   const wm = windowManager();
   const wins = wm ? wm.windows.filter((w) => w.kind === 'stream' && !w.closed && w.view) : [];
   host.innerHTML = `<h4>${icon('gamepad', 14)}${escapeHtml(t('gPerfWindows'))}</h4>
-    ${wins.length ? `<ul class="g-perf-list">${wins.map((w) => `<li><span>${escapeHtml(w.view.name || w.title || '')}${state.live && state.live.sessionId === w.view.id && ['connecting', 'live'].includes(state.live.status) ? ' <i class="g-perf-live">LIVE</i>' : ''}</span><b>${w.view.fpsNow == null ? '—' : `${w.view.fpsNow} fps`}</b></li>`).join('')}</ul>
+    ${wins.length ? `<ul class="g-perf-list">${wins.map((w) => `<li><span>${escapeHtml(w.view.name || w.title || '')}${state.live && state.live.sessionId === w.view.id && ['connecting', 'live', 'reconnecting'].includes(state.live.status) ? ' <i class="g-perf-live">LIVE</i>' : ''}</span><b>${w.view.fpsNow == null ? '—' : `${w.view.fpsNow} fps`}</b></li>`).join('')}</ul>
       <p class="g-muted g-small">${escapeHtml(t('gPerfFpsNote', state.settings.maxFps || 60))}</p>`
       : `<p class="g-muted g-small">${escapeHtml(t('gPerfNoWindows'))}</p>`}`;
 }

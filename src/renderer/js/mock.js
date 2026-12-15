@@ -199,13 +199,32 @@ export function createMock() {
       if (!c || !c.ok || c.sessionId !== sessionId || c.keyId !== keyId) throw new Error('check-needed');
       const k = demoKeys.find((x) => x.id === keyId);
       demoLive.check = null;
+      demoLive.dropped = 0;
       const silent = new URLSearchParams(location.search).get('sound') === 'none';
       demoLive.state = { id: `live-${Date.now()}`, sessionId, keyId, platform: k.platform, host: k.host, status: 'connecting', startedAt: Date.now(), liveAt: null, endedAt: null, frames: 0, droppedFrames: 0, bitrateKbps: 0, sentBytes: 0, reason: null, detail: null,
         sound: { source: 'silent', why: silent ? 'sound-unavailable' : 'sound-starting', levelDb: null, silentMs: 0 } };
       const tick = () => {
         const s = demoLive.state;
-        if (!s || !['connecting', 'live'].includes(s.status)) return;
-        if (s.status === 'connecting') Object.assign(s, { status: 'live', liveAt: Date.now() });
+        if (!s || !['connecting', 'live', 'reconnecting'].includes(s.status)) return;
+        if (s.status === 'connecting') Object.assign(s, { status: 'live', liveAt: Date.now(), reconnect: null, reconnects: 0, offlineMs: 0 });
+        // ?drop=1: the connection drops after 3 s and comes back 3 s later (T08c)
+        const drop = new URLSearchParams(location.search).get('drop') === '1';
+        if (drop && s.status === 'live' && !s.reconnects && !demoLive.dropped && Date.now() - s.liveAt > 3000) {
+          demoLive.dropped = Date.now();
+          Object.assign(s, { status: 'reconnecting', bitrateKbps: 0, sound: { ...s.sound, levelDb: null }, reconnect: { attempt: 1, of: 6, since: Date.now(), reason: 'connection-lost', nextAt: Date.now() + 1000 } });
+          emit('live:event', { ...s });
+          demoLive.timer = setTimeout(tick, 1000);
+          return;
+        }
+        if (s.status === 'reconnecting') {
+          if (Date.now() - demoLive.dropped < 3000) {
+            s.reconnect = { ...s.reconnect, attempt: Math.min(6, s.reconnect.attempt + 1), nextAt: Date.now() + 1000 };
+            emit('live:event', { ...s });
+            demoLive.timer = setTimeout(tick, 1000);
+            return;
+          }
+          Object.assign(s, { status: 'live', reconnects: 1, offlineMs: Date.now() - s.reconnect.since, reconnect: null });
+        }
         s.frames += 30;
         s.bitrateKbps = 5800 + Math.round(Math.random() * 300);
         if (s.sound.why !== 'sound-unavailable') s.sound = { source: 'phone', why: null, levelDb: -18 - Math.round(Math.random() * 12), silentMs: 0 };
@@ -220,7 +239,7 @@ export function createMock() {
     },
     'live:stop': () => {
       const s = demoLive.state;
-      if (!s || !['connecting', 'live'].includes(s.status)) return false;
+      if (!s || !['connecting', 'live', 'reconnecting'].includes(s.status)) return false;
       clearTimeout(demoLive.timer);
       Object.assign(s, { status: 'ended', endedAt: Date.now() });
       emit('live:event', { ...s });

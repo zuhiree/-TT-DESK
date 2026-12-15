@@ -87,7 +87,7 @@ export function mountLive(body, ctx) {
   ];
   clearInterval(gl.timer);
   gl.timer = setInterval(() => {
-    if (st.body && gl.live && gl.live.status === 'live') renderLiveClock();
+    if (st.body && gl.live && ['live', 'reconnecting'].includes(gl.live.status)) renderLiveClock();
   }, 1000);
   dd.invoke('live:status').then((s) => {
     gl.live = s;
@@ -125,7 +125,7 @@ const REASON_KEYS = {
   'tool-no-protocol': 'gLrToolNoProtocol', 'server-refused': 'gLrServerRefused', 'server-timeout': 'gLrServerTimeout', 'server-unknown': 'gLrServerUnknown',
   'server-tls': 'gLrServerTls', 'server-unreachable': 'gLrServerUnreachable', 'bad-server': 'gLrBadServer', 'server-rejected': 'gLrServerRejected',
   'connection-lost': 'gLrConnectionLost', 'stream-failed': 'gLrStreamFailed', 'window-closed': 'gLrWindowClosed', 'app-closed': 'gLrAppClosed',
-  'no-keyframe': 'gLrNoKeyframe', 'source-ended': 'gLrSourceEnded', busy: 'gLrBusy', 'check-needed': 'gLrCheckNeeded',
+  'no-keyframe': 'gLrNoKeyframe', 'source-ended': 'gLrSourceEnded', busy: 'gLrBusy', 'check-needed': 'gLrCheckNeeded', 'connection-stalled': 'gLrStalled',
 };
 function reasonLine(reason, info) {
   const k = REASON_KEYS[reason];
@@ -146,7 +146,7 @@ function itemLine(it) {
   return t('gLiveOkServer', i.host || '');
 }
 
-const activeLive = () => gl.live && ['connecting', 'live', 'stopping'].includes(gl.live.status);
+const activeLive = () => gl.live && ['connecting', 'live', 'reconnecting', 'stopping'].includes(gl.live.status);
 const checkMatches = () => gl.check && gl.check.ok && gl.check.keyId === gl.keyId && gl.check.sessionId === gl.sessionId && Date.now() - gl.check.at < 110000;
 
 function renderGoLive() {
@@ -266,10 +266,14 @@ function liveHtml() {
   const l = gl.live;
   const key = (st.list || []).find((k) => k.id === l.keyId);
   const win = liveWindows().find((w) => w.sessionId === l.sessionId);
-  const label = l.status === 'live' ? t('gLiveOn') : l.status === 'stopping' ? t('gLiveStopping') : t('gLiveConnecting');
+  const label = l.status === 'live' ? t('gLiveOn') : l.status === 'stopping' ? t('gLiveStopping') : l.status === 'reconnecting' ? t('gLiveReconnecting') : t('gLiveConnecting');
+  const rc = l.status === 'reconnecting' && l.reconnect
+    ? `<div class="g-small g-live-rc">${escapeHtml(t('gLiveRcLine', reasonLine(l.reconnect.reason), l.reconnect.attempt, l.reconnect.of))} <b class="g-live-off"></b></div>`
+    : l.reconnects ? `<div class="g-small g-muted">${escapeHtml(t('gLiveRcDone', l.reconnects, fmtClock(l.offlineMs)))}</div>` : '';
   return `<div class="g-card-box g-live-on g-live-${escapeHtml(l.status)}">
       <div class="g-live-head"><span class="g-live-badge">${l.status === 'live' ? '<i></i>' : ''}${escapeHtml(label)}</span><b class="g-live-clock"></b></div>
       <div class="g-small">${escapeHtml(key ? entryName(key) : platformName(l.platform))} · ${escapeHtml(platformName(l.platform))} · ${escapeHtml(l.host || '')}${win ? ` · ${escapeHtml(win.name)}` : ''}</div>
+      ${rc}
       <div class="g-small g-live-stats">${escapeHtml(t('gLiveStats', fmtRate(l.bitrateKbps), (l.frames || 0).toLocaleString(), (l.droppedFrames || 0).toLocaleString()))}</div>
       ${soundHtml(l.sound)}
       <div class="g-job-actions"><button class="btn btn-small btn-danger g-live-stop" ${l.status === 'stopping' ? 'disabled' : ''}>${icon('close', 14)}${escapeHtml(t('gLiveStop'))}</button></div>
@@ -289,14 +293,22 @@ function soundHtml(sound) {
 }
 
 function renderLiveClock() {
+  const l = gl.live;
   const el = st.body && st.body.querySelector('.g-live-clock');
-  if (el && gl.live) el.textContent = gl.live.status === 'live' && gl.live.liveAt ? fmtClock(Date.now() - gl.live.liveAt) : '';
+  if (el && l) el.textContent = ['live', 'reconnecting'].includes(l.status) && l.liveAt ? fmtClock(Date.now() - l.liveAt) : '';
+  const off = st.body && st.body.querySelector('.g-live-off');
+  if (off && l && l.reconnect) {
+    const next = Math.max(0, Math.ceil((l.reconnect.nextAt - Date.now()) / 1000));
+    off.textContent = `${t('gLiveOffAir', fmtClock(Date.now() - l.reconnect.since))}${next ? ` · ${t('gLiveNextTry', next)}` : ''}`;
+  }
 }
 
 function endedHtml(l) {
   const dur = l.liveAt && l.endedAt ? fmtClock(l.endedAt - l.liveAt) : '00:00:00';
   const failed = l.status === 'failed';
-  const text = failed ? t('gLiveFailed', reasonLine(l.reason)) : l.reason && l.reason !== 'user' ? `${t('gLiveEnded', dur)} ${reasonLine(l.reason)}` : t('gLiveEnded', dur);
+  let text = failed ? t('gLiveFailed', reasonLine(l.reason)) : l.reason && l.reason !== 'user' ? `${t('gLiveEnded', dur)} ${reasonLine(l.reason)}` : t('gLiveEnded', dur);
+  if (failed && l.attempts) text += ` ${t('gLiveTried', l.attempts)}`;
+  if (l.reconnects) text += ` ${t('gLiveRcDone', l.reconnects, fmtClock(l.offlineMs))}`;
   const log = gl.showLog && gl.log && gl.log.length ? `<pre class="g-live-log">${escapeHtml(gl.log.join('\n'))}</pre>` : '';
   return `<div class="${failed ? 'g-note' : 'g-keys-ok'} g-live-ended">${escapeHtml(text)}${failed && gl.log && gl.log.length ? ` <button class="btn btn-small g-live-details">${escapeHtml(t('gLiveDetails'))}</button>` : ''}${log}</div>`;
 }

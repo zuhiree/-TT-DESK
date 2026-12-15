@@ -104,7 +104,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Keeping a stream going through short network drops (T08c). See `TT_DESK_GAMING_PROGRESS.md` for the order.
+PS5 / PS4 / Xbox Series / Xbox One through their official apps on the phone (T11). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 
@@ -130,6 +130,8 @@ If TT Desk says it cannot save keys securely (Linux without a keyring), start GN
 3. In **TT Live Studio → Go live**, choose the destination and the game window and press **Check**. Every line must get a ✓: the key, the window, ffmpeg, and the server answering.
 4. Press **Go LIVE** and confirm. The game window gets a red LIVE badge; the card shows the time, bit rate, frames sent and dropped frames.
 5. Press **Stop** to end. Closing the game window also ends the stream.
+
+If your internet drops for a moment, the card shows **RECONNECTING** and TT Desk connects again by itself for about 45 seconds; keep playing. If it cannot, it tells you why and you can press Check and Go LIVE again.
 
 The stream carries the phone's sound (Android 11+) in sync with the picture; the live card shows a level meter. Everything the phone plays goes into the stream, so silence notifications first. If the sound stops on the phone while you stream, turn on "Keep playing audio on the device too" in Settings (Android 13+) or the phone sound on this computer. Start with a private or unlisted stream to check how it looks. Don't resize the game window while live — the picture keeps its size.
 

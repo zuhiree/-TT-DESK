@@ -669,3 +669,171 @@ e2eSound('end to end with TT Desk\'s session code, picture and sound: fake phone
   const mean = parseFloat((/mean_volume: ([-\d.]+) dB/.exec(vol) || [])[1]);
   assert.ok(mean > -40, `the phone's tone is in the stream (${mean} dB)`);
 });
+
+// ---------------------------------------------------------------- reconnecting (T08c)
+
+function ffStub(list) {
+  return (file, args) => {
+    const p = new EventEmitter();
+    p.writes = [];
+    p.args = args;
+    p.stdin = Object.assign(new EventEmitter(), { writable: true, writableLength: 0, write: (b) => p.writes.push(b), end: () => setTimeout(() => p.emit('exit', 0), 5) });
+    p.stdout = new EventEmitter();
+    p.stderr = new EventEmitter();
+    p.kill = () => setTimeout(() => p.emit('exit', null), 1);
+    list.push(p);
+    return p;
+  };
+}
+const progress = (ff, bytes) => ff.stdout.emit('data', `bitrate=5000.0kbits/s\ntotal_size=${bytes}\nout_time_us=${bytes * 10}\nprogress=continue\n`);
+const dropWith = (ff, text, code = 1) => {
+  ff.stderr.emit('data', `${text}\n`);
+  ff.emit('exit', code);
+};
+const keyframe = (w, pts) => w.emit('video-packet', { config: false, key: true, pts, data: annexB(nal(5, 30)) });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function liveManager(opts = {}) {
+  const ffs = [];
+  const m = manager({ spawnImpl: ffStub(ffs), openAudio: null });
+  Object.assign(m.mgr, opts);
+  await m.mgr.check('w1', 'k1');
+  await m.mgr.start('w1', 'k1');
+  const w = m.sessions.get('w1');
+  keyframe(w, 1e6);
+  progress(ffs[0], 4000);
+  assert.strictEqual(m.mgr.status().status, 'live');
+  return { ...m, ffs, w };
+}
+
+test('a dropped connection after going live is retried with growing waits; back on air counts one reconnect', async () => {
+  const { mgr, ffs, w, events } = await liveManager({ reconnectDelays: [40, 80, 120] });
+  dropWith(ffs[0], `[out#0/flv] Error writing trailer of rtmp://ingest.example.net/app/${KEY}: Broken pipe`);
+  let st = mgr.status();
+  assert.deepStrictEqual([st.status, st.reconnect.attempt, st.reconnect.of, st.reconnect.reason], ['reconnecting', 1, 3, 'connection-lost']);
+  assert.ok(!JSON.stringify(st).includes(KEY) && !mgr.log().join('\n').includes(KEY), 'the key stays out of the status and the details');
+  keyframe(w, 2e6); // frames during the gap are not kept
+  assert.strictEqual(ffs.length, 1, 'waits before trying again');
+  await wait(60);
+  assert.strictEqual(ffs.length, 2, 'second connection started');
+  assert.deepStrictEqual([...ffs[1].writes[0].subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3], 'it starts with a new stream header');
+  assert.ok(ffs[1].args.includes('-rw_timeout'), 'a blocked network write ends ffmpeg');
+  w.emit('video-packet', { config: false, key: false, pts: 3e6, data: annexB(nal(1, 30)) });
+  assert.strictEqual(ffs[1].writes.length, 1, 'waits for a keyframe before sending picture again');
+  keyframe(w, 3.1e6);
+  progress(ffs[1], 1500);
+  st = mgr.status();
+  assert.deepStrictEqual([st.status, st.reconnects, st.reconnect], ['live', 1, null]);
+  assert.ok(st.offlineMs >= 40, `off air ${st.offlineMs} ms`);
+  assert.strictEqual(st.sentBytes, 4000 + 1500, 'bytes counted over both connections');
+  assert.ok(events.some((e) => e.status === 'reconnecting'));
+  mgr.stop();
+  await wait(20);
+  assert.strictEqual(mgr.status().status, 'ended');
+});
+
+test('when the retries run out the stream fails with the reason and the number of attempts', async () => {
+  const { mgr, ffs } = await liveManager({ reconnectDelays: [10, 10] });
+  dropWith(ffs[0], 'Connection reset by peer');
+  for (let i = 1; i <= 2; i++) {
+    await wait(25);
+    assert.strictEqual(ffs.length, i + 1);
+    dropWith(ffs[i], 'Connection to tcp://ingest.example.net:443 failed: Connection refused');
+  }
+  const st = mgr.status();
+  assert.deepStrictEqual([st.status, st.reason, st.attempts], ['failed', 'server-refused', 2]);
+  await wait(30);
+  assert.strictEqual(ffs.length, 3, 'no more attempts');
+});
+
+test('no retries before the stream was ever live, or when the server rejects the stream', async () => {
+  const ffs = [];
+  const m = manager({ spawnImpl: ffStub(ffs), openAudio: null });
+  m.mgr.reconnectDelays = [10];
+  await m.mgr.check('w1', 'k1');
+  await m.mgr.start('w1', 'k1');
+  dropWith(ffs[0], 'Connection refused');
+  assert.deepStrictEqual([m.mgr.status().status, m.mgr.status().reason], ['failed', 'server-refused']);
+  const { mgr, ffs: f2 } = await liveManager({ reconnectDelays: [10] });
+  dropWith(f2[0], 'Server error: NetStream.Publish.BadName');
+  await wait(25);
+  assert.deepStrictEqual([mgr.status().status, mgr.status().reason, f2.length], ['failed', 'server-rejected', 1]);
+});
+
+test('Stop or closing the window while reconnecting ends the stream at once, with no further attempts', async () => {
+  const a = await liveManager({ reconnectDelays: [60] });
+  dropWith(a.ffs[0], 'Broken pipe');
+  assert.strictEqual(a.mgr.stop(), true);
+  assert.strictEqual(a.mgr.status().status, 'ended');
+  assert.ok(a.mgr.status().offlineMs >= 0);
+  await wait(90);
+  assert.strictEqual(a.ffs.length, 1);
+  const b = await liveManager({ reconnectDelays: [60] });
+  dropWith(b.ffs[0], 'Broken pipe');
+  b.w.emit('closed', {});
+  assert.deepStrictEqual([b.mgr.status().status, b.mgr.status().reason], ['ended', 'window-closed']);
+  await wait(90);
+  assert.strictEqual(b.ffs.length, 1);
+});
+
+test('a silently dead connection (no bytes leaving) is ended and retried; a server that never answers is given up', async () => {
+  const { mgr, ffs } = await liveManager({ reconnectDelays: [20], stallMs: 200 });
+  await wait(1300); // the check runs every second
+  let st = mgr.status();
+  assert.deepStrictEqual([st.status, st.reconnect && st.reconnect.reason], ['reconnecting', 'connection-stalled']);
+  await wait(40);
+  assert.strictEqual(ffs.length, 2);
+  mgr.stop();
+  const fresh = [];
+  const m = manager({ spawnImpl: ffStub(fresh), openAudio: null });
+  m.mgr.connectTimeoutMs = 200;
+  await m.mgr.check('w1', 'k1');
+  await m.mgr.start('w1', 'k1');
+  await wait(1300);
+  st = m.mgr.status();
+  assert.deepStrictEqual([st.status, st.reason], ['failed', 'server-timeout']);
+});
+
+e2e('end to end: the server goes away mid-stream and comes back; the stream reconnects and carries on', { timeout: 60000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-live-'));
+  const { config, frames } = makeH264(dir, 10);
+  const port = await freePort();
+  const window = fakeWindow({ lastVideoConfig: config });
+  const events = [];
+  const mgr = new LiveManager({
+    sessions: () => new Map([['w1', window]]),
+    streamKeys: { secret: async () => ({ platform: 'custom', server: `rtmp://127.0.0.1:${port}/live`, key: KEY }) },
+    tool: () => findFfmpeg(),
+    emit: (st) => events.push(st),
+    reconnectDelays: [1500, 1500, 1500],
+  });
+  const { server: first } = await checkThenListen(mgr, port, path.join(dir, 'first.flv'));
+  await mgr.start('w1', 'k1');
+  let i = 0;
+  const feed = setInterval(() => {
+    if (i < frames.length) window.emit('video-packet', { config: false, key: frames[i].key, pts: 1e6 + i * 33333, data: frames[i].data });
+    i++;
+  }, 33);
+  for (let k = 0; k < 60 && mgr.status().status !== 'live'; k++) await wait(100);
+  assert.strictEqual(mgr.status().status, 'live');
+  await wait(1500);
+  first.kill('SIGKILL'); // the server disappears
+  for (let k = 0; k < 60 && mgr.status().status !== 'reconnecting'; k++) await wait(100);
+  assert.strictEqual(mgr.status().status, 'reconnecting', JSON.stringify(mgr.status()));
+  const second = await listen(port, path.join(dir, 'second.flv')); // ... and comes back
+  for (let k = 0; k < 100 && !(mgr.status().status === 'live' && mgr.status().reconnects === 1); k++) await wait(100);
+  const st = mgr.status();
+  assert.deepStrictEqual([st.status, st.reconnects], ['live', 1], JSON.stringify(st) + mgr.log().join('\n'));
+  assert.ok(st.offlineMs > 0 && st.offlineMs < 10000, `off air ${st.offlineMs} ms`);
+  await wait(2000);
+  clearInterval(feed);
+  mgr.stop();
+  for (let k = 0; k < 100 && mgr.status().status !== 'ended'; k++) await wait(100);
+  await second.exited;
+  assert.strictEqual(mgr.status().status, 'ended');
+  assert.ok(!JSON.stringify(events).includes(KEY) && !mgr.log().join('\n').includes(KEY));
+  const info = probe(path.join(dir, 'second.flv'));
+  assert.deepStrictEqual(info.streams.map((x) => x.codec_name).sort(), ['aac', 'h264'], 'the server got picture and sound again');
+  const firstPacket = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=flags', '-of', 'csv=p=0', '-read_intervals', '%+#1', path.join(dir, 'second.flv')], { encoding: 'utf8' }).trim();
+  assert.match(firstPacket, /^K/, 'the reconnected stream starts with a keyframe');
+});

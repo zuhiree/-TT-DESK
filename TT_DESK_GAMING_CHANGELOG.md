@@ -2,6 +2,17 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T08c: streams reconnect after short network drops
+
+- A stream that has been live and loses its connection (broken/reset connection, refused, timed out, name not found, or no data leaving for 12 s) is **retried automatically**: after 1, 2, 4, 8, 15 and 15 seconds (6 attempts, about 45 s). The game window and its sound keep running.
+- **RECONNECTING** card: the reason, attempt n of 6, time off air and the next try counting down; the game window keeps its badge and size lock; the sound meter drops to zero.
+- Each new connection starts with a fresh stream header and waits for a keyframe, so the platform gets a clean picture.
+- **Back on air**: "Reconnected N time(s), off air … in total"; bytes and frames are counted over the whole stream. The end summary keeps these totals; when the retries run out it says how many times TT Desk tried.
+- **No retries** when the stream was never live (a setup problem) or when the server rejects the stream (for example a wrong key).
+- ffmpeg gives up on a blocked network write after 10 s (`-rw_timeout`), and a connection that sends nothing 20 s after starting is abandoned, so TT Desk never waits minutes on a dead network.
+- Stop, or closing the game window, ends the stream at once, also while waiting to retry. The stream's address (with the key) is dropped from memory when the stream ends.
+- 6 new tests, including the real ffmpeg reconnecting after the local RTMP server was killed and restarted. `npm test`: 164/164.
+
 ## 2026-12-15 — T06: Performance Center
 
 - **Performance Center is live** in the Gaming Center: readings from the phone every 2 seconds while the page is open, in one read-only adb command.

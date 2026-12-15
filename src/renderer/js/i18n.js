@@ -380,6 +380,8 @@ const STRINGS = {
     gLiveSoundOldAndroid: 'silent track: this phone runs Android 10 or older, which cannot share its sound', gLiveSoundUnavailable: 'silent track: TT Desk cannot capture this phone\'s sound',
     gLiveSound: 'Sound', gLiveSoundPhone: 'from the phone', gLiveSoundSilent: 'silent', gLiveSoundStarting: 'starting…', gLiveSoundGap: 'the phone sent no sound for a moment',
     gLiveSoundClosed: 'the sound capture stopped', gLiveSoundCannot: 'this phone\'s sound cannot be captured',
+    gLiveReconnecting: 'RECONNECTING', gLiveRcLine: 'Connection lost ({0}) — trying again, attempt {1} of {2}. The game keeps running.', gLiveOffAir: 'off air {0}', gLiveNextTry: 'next try in {0} s',
+    gLiveRcDone: 'Reconnected {0} time(s), off air {1} in total.', gLiveTried: 'TT Desk tried to reconnect {0} times.', gLrStalled: 'no data reached the server for 12 seconds',
     // T06: Performance Center
     gPerfSub: 'What your phone reports about its heat, battery, processor and memory while you play and stream — read every 2 seconds.',
     gPerfConnect: 'Connect your phone to see its readings.', gPerfReading: 'Reading the phone…', gPerfFailed: 'The phone did not answer ({0}). Trying again.',
@@ -788,6 +790,8 @@ const STRINGS = {
     gLiveSoundOldAndroid: 'مسار صامت: هذا الهاتف يعمل بـ Android 10 أو أقدم، ولا يستطيع مشاركة صوته', gLiveSoundUnavailable: 'مسار صامت: لا يستطيع TT Desk التقاط صوت هذا الهاتف',
     gLiveSound: 'الصوت', gLiveSoundPhone: 'من الهاتف', gLiveSoundSilent: 'صامت', gLiveSoundStarting: 'جارٍ البدء…', gLiveSoundGap: 'لم يرسل الهاتف صوتاً للحظة',
     gLiveSoundClosed: 'توقف التقاط الصوت', gLiveSoundCannot: 'لا يمكن التقاط صوت هذا الهاتف',
+    gLiveReconnecting: 'إعادة الاتصال', gLiveRcLine: 'انقطع الاتصال ({0}) — جارٍ المحاولة من جديد، المحاولة {1} من {2}. اللعبة تستمر في العمل.', gLiveOffAir: 'خارج البث {0}', gLiveNextTry: 'المحاولة التالية بعد {0} ث',
+    gLiveRcDone: 'أُعيد الاتصال {0} مرة، وخرج البث {1} في المجموع.', gLiveTried: 'حاول TT Desk إعادة الاتصال {0} مرات.', gLrStalled: 'لم تصل بيانات إلى الخادم لمدة 12 ثانية',
     // T06: مركز الأداء
     gPerfSub: 'ما يقوله هاتفك عن حرارته وبطاريته ومعالجه وذاكرته أثناء اللعب والبث — يُقرأ كل ثانيتين.',
     gPerfConnect: 'وصّل هاتفك لترى قراءاته.', gPerfReading: 'جارٍ قراءة الهاتف…', gPerfFailed: 'لم يردّ الهاتف ({0}). جارٍ المحاولة مرة أخرى.',

@@ -534,7 +534,7 @@ export async function uninstall(app) {
 export function applyLiveState(st) {
   state.live = st || null;
   if (!wm) return;
-  const active = st && ['connecting', 'live', 'stopping'].includes(st.status);
+  const active = st && ['connecting', 'live', 'reconnecting', 'stopping'].includes(st.status);
   for (const w of wm.windows) {
     if (w.kind !== 'stream' || !w.view || w.closed) continue;
     const on = !!(active && w.view.id === st.sessionId);

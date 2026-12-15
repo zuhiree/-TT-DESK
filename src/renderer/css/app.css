@@ -815,3 +815,9 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-perf-live { font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: #dc2626; color: #fff; margin-inline-start: 4px; }
 .g-perf-chip { white-space: nowrap; }
 .g-perf-meaning { margin: -4px 0 0; }
+
+/* TT Desk Gaming T08c: reconnecting */
+.g-live-reconnecting { border-inline-start-color: #f59e0b; }
+.g-live-reconnecting .g-live-badge { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+.g-live-rc { color: #fcd34d; }
+.g-live-rc b { font-weight: 600; font-variant-numeric: tabular-nums; }

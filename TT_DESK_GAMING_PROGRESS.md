@@ -1,14 +1,16 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06) → `gaming/t08c-reconnect` (T08c); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**T06 — Performance Center: COMPLETED** (tested with representative phone outputs, a fake phone and the real command on a Linux shell; not yet with your phone).
+**T08c — Keep a stream going through short network drops: COMPLETED** (tested end to end: the local RTMP server was killed mid-stream and brought back; the stream reconnected by itself).
 
 Direction set by you on 2026-12-15: console games (PS2, PS3, Xbox, Xbox 360) run **on the Android phone** inside emulator apps; TT Desk on the computer is the interface (library, window, controls). It must work with **any** Android phone, not one model; the first test phone is a Xiaomi 15T (Dimensity 8400 Ultra, Mali-G720).
+
+**Streams survive short drops.** When a stream that has been live loses its connection (broken or reset connection, refused, timed out, name not found, or no data leaving for 12 seconds), TT Desk keeps the game window and its sound running, shows **RECONNECTING** with the reason, the attempt (of 6), the time off air and the next try, and connects again after 1, 2, 4, 8, 15 and 15 seconds (about 45 seconds in all). Each new connection starts with a fresh stream header and a keyframe. Back on air, the card says how many times it reconnected and how long it was off air. If the server rejects the stream (for example a wrong key) or it was never live, TT Desk does not retry and says why. Stop works at any moment. ffmpeg also gives up on a network write after 10 s, and a connection that sends nothing for 20 s is abandoned, so a dead network never leaves TT Desk waiting for minutes.
 
 **Performance Center** (Gaming Center): every 2 seconds while the page is open, TT Desk reads what the phone reports in one adb command — Android's own **thermal status** (none … shutdown, Android's scale) and the temperature sensors the phone lists (`dumpsys thermalservice`), the **battery** (level, charging, temperature, voltage), **processor** load (between two readings of `/proc/stat`) and each core's speed with any cap below its maximum, **memory** in use, and **graphics** load where the format is known (Adreno). It also shows the **frames per second** TT Desk receives for each open window. Warnings come first (Android's status light/moderate → warning, severe or worse → alert; battery ≥ 40/45 °C; processor held back; memory or battery low). Anything the phone does not report is said plainly — nothing is estimated. Small charts show the last 3 minutes.
 
@@ -43,6 +45,7 @@ The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It
 | T08a | Go live: one game window → one saved destination through your own ffmpeg; pre-flight check; 2-second keyframes; silent AAC track; live stats; Stop | 2026-12-15 | Completed (end to end with a local RTMP server; needs a real stream from you) |
 | T08b | The phone's sound in the stream: Opus → AAC, in sync, shared or own capture, silence filler, Sound line and level meter | 2026-12-15 | Completed (end to end with a fake phone; needs your phone) |
 | T06 | Performance Center: thermal status and sensors, battery, CPU load and speeds, memory, GPU (Adreno), frames per second per window, warnings, 3-minute charts | 2026-12-15 | Completed (needs a check with your phone) |
+| T08c | Streams reconnect after short drops: 6 attempts with growing waits, stall and connect time limits, RECONNECTING state with off-air time, totals | 2026-12-15 | Completed (tested with a local server going away and back) |
 
 ## Current task
 
@@ -50,44 +53,38 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T08c — Keep a stream going through short network drops.** When the connection to the platform breaks, TT Desk keeps the game window and the sound running, retries the same destination a few times with growing waits (as long as the platform accepts the broadcast back), shows "Reconnecting… (attempt 2 of 5)" and the time without signal, and stops with a clear reason only when the retries run out. Testable here by stopping and restarting the local RTMP server during a stream. (Alternatives: T11 — open the official PS Remote Play / Xbox apps on the phone from TT Desk; T16 — one "how will this game run" decision across all methods.)
+**T11 — PS5 / PS4 / Xbox Series / Xbox One through the official apps on the phone.** These consoles cannot run on Android (and never will in TT Desk), but their makers' own apps stream your console to your phone: PS Remote Play and the Xbox app (remote play from your own console, or Xbox Cloud Gaming with Game Pass Ultimate). In the PlayStation and Xbox pages, TT Desk finds which of these apps are on the phone, opens them in a TT Desk window (controller sent like for other games, ready for TT Live Studio), or offers the Play Store page to install them. It is clearly labelled Remote Play / Cloud gaming, never "runs on the phone". Package names are verified first; sign-in and console pairing stay in the official apps. (Alternative: T16 — one "how will this game run" decision across all methods.)
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
-| T08c–T10 | TT Live Studio: reconnect after drops (T08c), then overlays, PC capture | T08b | Your stream keys |
+| T09–T10 | TT Live Studio: overlays (webcam, text), PC capture | T08c | Your stream keys |
 | T11 | Console Hub extras: open official PS Remote Play / Xbox apps on the phone | — | — |
 | T16 | Routing engine across all methods | A2–A6 | — |
 | T18 | OAuth sign-in for streaming platforms | T08 | Developer apps |
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (T06)
-
-New:
-- `src/main/perf.js` — one read-only shell command (battery service, thermal service up to the cooling devices, `/proc/stat`, `/proc/meminfo`, each CPU's online/current/allowed/max frequency, Adreno GPU load); parsers for Android's thermal status (ThrottlingSeverity 0–6) and HAL temperatures (TemperatureType; battery-current-limiter readings that are not °C are left out), CPU load between two readings, capped cores, memory, battery temperature and voltage; warnings
-- `src/renderer/js/ui/perf.js` — the Performance Center page: warnings, Heat, Battery, Processor (per core), Memory, Graphics, Game windows (frames per second received), 3-minute charts; reads every 2 s while open
-- `test/perf.test.js` (6 tests, one runs the real command in a Linux shell), `test/fixtures/perf-sample.txt` (representative phone output)
+## Files modified in this session (T08c)
 
 Changed:
-- `src/main/adb.js` (`perfRaw`), `src/main/main.js` (IPC `perf:read`, keeps the previous reading per phone), `src/main/preload.js`
-- `src/renderer/js/stream.js` — counts frames per second in each window (phone frames, and the demo)
-- `src/renderer/js/ui/gaming.js` — Performance Center is live (no "coming later" dot)
-- `src/renderer/js/mock.js` (demo readings; `?perf=hot`, `?perf=bare`), `src/renderer/js/i18n.js` (56 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/fake-adb.js` (answers the readings command), `test/main.test.js`
+- `src/main/live.js` — one stream, possibly several connections: `launch()` (new ffmpeg, new stream header, picture from the next keyframe, `-rw_timeout 10 s`), `connectionEnded()` (stopping → ended; after going live a network failure → retry; otherwise failed with the reason and the attempts), `scheduleReconnect()` (1, 2, 4, 8, 15, 15 s), `checkStall()` (no bytes leaving for 12 s while live → end the connection and retry; nothing sent 20 s after starting → give up the attempt); bytes and frames counted over all connections; reconnect count and time off air; Stop or a closed window during a wait ends at once; DNS failures recognised; the stream's URL is dropped from memory when it ends
+- `src/renderer/js/ui/live.js` (RECONNECTING card: reason, attempt n of 6, off-air time, next try; totals after reconnecting and at the end), `src/renderer/js/controller.js` (the window keeps its badge and size lock while reconnecting), `src/renderer/js/ui/perf.js`, `src/renderer/js/mock.js` (`?drop=1` simulates a drop), `src/renderer/js/i18n.js` (7 new strings each language), `src/renderer/css/app.css`
+- `test/live.test.js` — 6 new tests: retry with growing waits and a fresh header/keyframe, retries running out, no retry before live or when rejected, Stop / window closed while waiting, stall and connect time limits, and end to end with the real ffmpeg: the local RTMP server killed mid-stream and restarted → the stream reconnects, the server receives picture and sound again starting with a keyframe
 - The six `TT_DESK_GAMING_*.md` files
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **158 passed, 0 failed** (152 before + 6 Performance Center tests; `main.test.js` extended) |
-| The real readings command in a real POSIX shell (Linux test machine, same /proc formats as Android) | runs; memory and CPU load parse; without a thermal or battery service nothing is invented |
-| Strings | 704/704 in English and Arabic, 0 missing |
-| Performance Center UI in the demo (17): live page; all six cards; status in plain words; sensors with type and °C; battery; per-core speeds and a resting core; memory; graphics "not readable"; fps per window with the Max FPS note; charts; a new reading every 2 s; cool phone without warnings and without falsely "hot" processor; hot phone with the four warnings, red status, capped cores; a phone that reports little; no phone; Arabic | **17/17 passed, no page errors** |
-| Earlier UI checks re-run | T08b 6/6, T08a 17/17, T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
-| Real Electron 43.8.13: `perf:read` allowed and needs a phone; an unknown phone gives an error, not readings; the page opens and asks for a phone | **3/3 passed, no errors** |
-| Your phone's real readings | **Not possible here** |
+| `npm test` | **164 passed, 0 failed**, two runs in a row (158 before + 6 reconnect tests) |
+| End to end: local RTMP server killed during a live stream, a new one started on the same port 1–2 s later | the relay went to reconnecting, connected again by itself, the new server received H.264 + AAC starting with a keyframe; reconnects = 1, time off air measured; the key in no status or log line |
+| Strings | 711/711 in English and Arabic, 0 missing |
+| Reconnect UI in the demo (9): RECONNECTING with reason and attempt; off-air time and next try counting; window badge and size lock kept; meter at zero; Stop available; back on air with the totals; totals in the end summary; Stop while reconnecting; Arabic | **9/9 passed, no page errors** |
+| Earlier UI checks re-run | T06 17/17, T08b 6/6, T08a 17/17, T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13 live checks | **7/7 passed** |
+| A real drop with YouTube/Twitch | **Not possible here** — how long a platform keeps the broadcast open after a drop depends on the platform and its settings |
 
 ## Known problems
 
@@ -119,7 +116,8 @@ Changed:
 - **Going live (T08a) is untested against real platforms and a real phone.** Tested end to end with a local RTMP server, a fake phone and real H.264. RTMPS was tested only for the connection check.
 - Performance Center (T06): what appears depends on the phone — sensor names and how many come from the manufacturer; some phones hide `/proc/stat` or frequency files from adb (then "not readable"); graphics load only on Adreno (Snapdragon) phones. The frame rate is what TT Desk receives, not the game's internal rate. Not yet seen on a real phone.
 - Live sound (T08b) is untested with a real phone: whether two captures of one phone coexist, and how much the phone's sound lags its picture, can only be seen on a device. While the stream captures the sound, Android may mute it on the phone unless "Keep playing audio on the device too" (Android 13+) is on. The captured sound is everything the phone plays, not only the game.
-- Live: the stream key is on ffmpeg's command line while streaming (other programs running as you could read it in the process list); no automatic reconnect; the phone's encoder decides the bit-rate mode (platforms prefer constant bit rate); whether a phone honours the 2-second keyframe request is device-dependent.
+- Reconnecting (T08c): about 45 seconds of attempts; whether the viewers see one continuous broadcast or a new one after a drop depends on the platform (YouTube keeps a broadcast open for a while; others may end it). Not tested with real platforms.
+- Live: the stream key is on ffmpeg's command line while streaming (other programs running as you could read it in the process list); the phone's encoder decides the bit-rate mode (platforms prefer constant bit rate); whether a phone honours the 2-second keyframe request is device-dependent.
 - Stream keys (T07b): tested with a real GNOME keyring on Linux; macOS Keychain and Windows DPAPI are the same Electron calls but not run here. Unsigned Mac builds may make the Keychain ask for permission again after an update. Saved keys are not used until T08.
 - Settings the window may change are a fixed list (T07a). A new setting added later must be put on that list; a test fails if the window's code saves one that is not.
 - CI runs no tests on Windows.
@@ -137,4 +135,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T08c recommended).
+2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T11 recommended).

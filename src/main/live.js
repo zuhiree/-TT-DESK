@@ -17,6 +17,15 @@ const CHECK_TTL_MS = 2 * 60 * 1000;
 const KEYFRAME_WAIT_MS = 10000;
 const SAME_CLOCK_US = 3e6; // audio and video timestamps closer than this come from the same clock (one device)
 const FILL_EVERY_MS = 100;
+// T08c: a stream that has been live and loses its connection is retried with growing waits (about a minute in all)
+const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 15000, 15000];
+const RETRYABLE = new Set(['connection-lost', 'connection-stalled', 'server-refused', 'server-timeout', 'server-unreachable', 'server-unknown', 'stream-failed']);
+const RW_TIMEOUT_US = 10000000; // ffmpeg gives up on a network write after 10 s
+const STALL_MS = 12000; // no bytes leaving for this long while live -> the connection is treated as dead
+const CONNECT_TIMEOUT_MS = 20000; // a connection that sends nothing for this long after starting is given up
+// a stream is running in these states (connected, trying to connect or reconnect, finishing)
+const ACTIVE = ['connecting', 'live', 'reconnecting', 'stopping'];
+const RUNNING = ['connecting', 'live', 'reconnecting'];
 const SOUND_QUIET_MS = 1000; // no phone sound for this long -> "silent" in the status
 // ffmpeg logs the sound level (RMS, dB) 5 times a second, for the meter. Through its log (info level) rather than
 // ametadata's file= option, whose output is buffered and arrives only in large bursts.
@@ -39,6 +48,7 @@ function redactor(secretKey, url) {
 function failureReason(text) {
   const s = String(text || '');
   if (/Connection refused/i.test(s)) return 'server-refused';
+  if (/Failed to resolve hostname|Name or service not known|nodename nor servname|No address associated/i.test(s)) return 'server-unknown';
   if (/timed out|Operation timed out/i.test(s)) return 'server-timeout';
   if (/certificate|tls|ssl/i.test(s)) return 'server-tls';
   if (/Unknown error occurred|Server error|NetStream\.Publish\.(BadName|Denied)|403|Forbidden|Unauthorized/i.test(s)) return 'server-rejected';
@@ -90,8 +100,8 @@ class LiveManager {
    * @param {(serial) => Promise<Session>} [o.openAudio]  starts a sound capture session on the phone (owned by the stream)
    * @param {(serial) => Promise<object>} [o.deviceInfo]  { canAudio } for the check
    */
-  constructor({ sessions, streamKeys, tool, emit = () => {}, spawnImpl = spawn, reachImpl = reach, openAudio = null, deviceInfo = null }) {
-    Object.assign(this, { sessions, streamKeys, tool, emit, spawnImpl, reachImpl, openAudio, deviceInfo });
+  constructor({ sessions, streamKeys, tool, emit = () => {}, spawnImpl = spawn, reachImpl = reach, openAudio = null, deviceInfo = null, reconnectDelays = RECONNECT_DELAYS, stallMs = STALL_MS, connectTimeoutMs = CONNECT_TIMEOUT_MS }) {
+    Object.assign(this, { sessions, streamKeys, tool, emit, spawnImpl, reachImpl, openAudio, deviceInfo, reconnectDelays, stallMs, connectTimeoutMs });
     this.live = null; // the current stream (one at a time)
     this.lastCheck = null; // { sessionId, keyId, ok, at }
     this.seq = 1;
@@ -165,7 +175,9 @@ class LiveManager {
   publicState(l) {
     const { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail } = l;
     const sound = { source: l.soundSource, why: l.soundWhy, levelDb: l.levelDb, silentMs: Math.round(l.silentMs || 0) };
-    return { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail, sound };
+    const reconnect = l.reconnect ? { attempt: l.reconnect.attempt, of: l.reconnect.of, since: l.reconnect.since, reason: l.reconnect.reason, nextAt: l.reconnect.nextAt } : null;
+    return { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail, sound,
+      reconnect, reconnects: l.reconnects || 0, offlineMs: l.offlineMs || 0, attempts: l.attempts || 0 };
   }
 
   update(l, patch) {
@@ -174,7 +186,7 @@ class LiveManager {
   }
 
   async start(sessionId, keyId) {
-    if (this.live && ['connecting', 'live', 'stopping'].includes(this.live.status)) throw new Error('busy');
+    if (this.live && ACTIVE.includes(this.live.status)) throw new Error('busy');
     const c = this.lastCheck;
     if (!c || !c.ok || c.sessionId !== String(sessionId) || c.keyId !== String(keyId) || Date.now() - c.at > CHECK_TTL_MS) throw new Error('check-needed');
     const s = this.sessions().get(String(sessionId));
@@ -184,31 +196,59 @@ class LiveManager {
     if (!tool || !tool.ok) throw new Error('tool-missing');
     const dest = await this.streamKeys.secret(String(keyId));
     const url = joinUrl(dest.server, dest.key);
-    const redact = redactor(dest.key, url);
     const l = {
       id: `live-${this.seq++}`, sessionId: String(sessionId), keyId: String(keyId), platform: dest.platform, host: new URL(dest.server).hostname,
       status: 'connecting', startedAt: Date.now(), liveAt: null, endedAt: null, frames: 0, droppedFrames: 0, bitrateKbps: 0, sentBytes: 0,
       reason: null, detail: null, soundSource: 'silent', soundWhy: 'sound-starting', levelDb: null, silentMs: 0,
+      // reconnecting (T08c): attempt n of N while the connection is being restored; totals for the whole stream
+      reconnect: null, reconnects: 0, offlineMs: 0,
     };
     this.live = l;
     this.lastCheck = null; // a new check is needed for the next stream
+    // kept in memory for reconnecting while this stream runs (never shown, logged or sent to the window)
+    Object.assign(l, { url, toolPath: tool.path, redact: redactor(dest.key, url), lastErr: [], configRecord: cfg.record, lastVideoPts: null, lastLevelEmit: 0, bytesBefore: 0 });
+    dest.key = null;
+    // video from the window
+    l.onPacket = (p) => this.onPacket(l, p);
+    l.onClosed = () => this.stop('window-closed');
+    s.on('video-packet', l.onPacket);
+    s.once('closed', l.onClosed);
+    l.session = s;
+    l.fillTimer = setInterval(() => this.fillSilence(l), FILL_EVERY_MS);
+    l.stallTimer = setInterval(() => this.checkStall(l), 1000);
+    this.launch(l);
+    // sound: share the one already running for this phone, or open one for the stream
+    const shared = this.findAudio(s.serial);
+    if (shared) this.attachAudio(l, shared, false);
+    else this.openOwnAudio(l, s.serial);
+    this.emit(this.publicState(l));
+    return this.publicState(l);
+  }
+
+  // One connection to the server: a new ffmpeg, a new stream header, picture from the next keyframe
+  launch(l) {
+    const s = l.session;
+    const size = (s && s.videoSize) || {};
     const args = [
       '-hide_banner', '-nostdin', '-nostats', '-loglevel', 'info', '-progress', 'pipe:1', '-stats_period', '1',
       // the picture's format is known from the stream header: no need to analyse seconds of video before sending
       // (not "-fflags nobuffer": it drops the frames read while probing)
       '-thread_queue_size', '1024', '-probesize', '65536', '-analyzeduration', '300000', '-f', 'matroska', '-i', 'pipe:0',
       '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy', '-af', METER, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
-      '-flvflags', 'no_duration_filesize', '-f', 'flv', url,
+      // a network write that blocks this long ends ffmpeg, so a dead connection is noticed (then reconnected)
+      '-rw_timeout', String(RW_TIMEOUT_US),
+      '-flvflags', 'no_duration_filesize', '-f', 'flv', l.url,
     ];
-    const ff = this.spawnImpl(tool.path, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    dest.key = null; // not kept here any longer than needed
+    const ff = this.spawnImpl(l.toolPath, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     Object.assign(l, {
-      ff, redact, lastErr: [], mkv: new MkvWriter({ avcRecord: cfg.record, width: (s.videoSize || {}).width, height: (s.videoSize || {}).height }),
-      configRecord: cfg.record, waitKey: true, t0: null, vArrival0: null, lastTs: -1, lastVideoPts: null,
-      lastAudioTs: -OPUS_FRAME_MS, audioMap: null, lastPhoneSoundAt: 0, lastLevelEmit: 0,
+      ff, accepting: true, connStart: Date.now(), connFrames: 0, lastGrowth: Date.now(), lastBytes: 0, killedFor: null,
+      mkv: new MkvWriter({ avcRecord: l.configRecord, width: size.width, height: size.height }),
+      waitKey: true, t0: null, vArrival0: null, lastTs: -1, lastAudioTs: -OPUS_FRAME_MS, audioMap: null, lastPhoneSoundAt: 0,
     });
     ff.stdin.on('error', () => {}); // ffmpeg gone: handled by 'exit'
-    ff.stdout.on('data', (d) => this.onProgress(l, String(d)));
+    ff.stdout.on('data', (d) => {
+      if (l.ff === ff) this.onProgress(l, String(d));
+    });
     let errBuf = '';
     ff.stderr.on('data', (d) => {
       errBuf += String(d);
@@ -216,28 +256,58 @@ class LiveManager {
       errBuf = lines.pop();
       for (const line of lines) this.onErrLine(l, line);
     });
-    ff.on('error', () => this.finish(l, 'failed', 'tool-missing'));
-    ff.on('exit', (code) => {
-      if (l.status === 'stopping') this.finish(l, 'ended', l.stopReason || null);
-      else this.finish(l, code === 0 ? 'ended' : 'failed', code === 0 ? 'source-ended' : failureReason(l.lastErr.join('\n')));
+    ff.on('error', () => {
+      if (l.ff === ff) this.finish(l, 'failed', 'tool-missing');
     });
-    // video from the window
-    l.onPacket = (p) => this.onPacket(l, p);
-    l.onClosed = () => this.stop('window-closed');
-    s.on('video-packet', l.onPacket);
-    s.once('closed', l.onClosed);
-    l.session = s;
+    ff.on('exit', (code) => {
+      if (l.ff !== ff) return;
+      this.connectionEnded(l, code);
+    });
     this.write(l, l.mkv.header());
+    clearTimeout(l.keyTimer);
     l.keyTimer = setTimeout(() => {
-      if (l.waitKey && l.status === 'connecting') this.stop('no-keyframe');
+      if (l.waitKey && l.ff === ff && ['connecting', 'reconnecting'].includes(l.status)) this.stop('no-keyframe');
     }, KEYFRAME_WAIT_MS);
-    l.fillTimer = setInterval(() => this.fillSilence(l), FILL_EVERY_MS);
-    // sound: share the one already running for this phone, or open one for the stream
-    const shared = this.findAudio(s.serial);
-    if (shared) this.attachAudio(l, shared, false);
-    else this.openOwnAudio(l, s.serial);
-    this.emit(this.publicState(l));
-    return this.publicState(l);
+  }
+
+  // ffmpeg ended. Stopping -> ended; after the stream has been live, a network problem -> try again; else failed.
+  connectionEnded(l, code) {
+    l.accepting = false;
+    l.bytesBefore += l.lastBytes || 0;
+    l.ff = null;
+    if (l.status === 'stopping') return this.finish(l, 'ended', l.stopReason || null);
+    if (code === 0 && !l.killedFor) return this.finish(l, 'ended', 'source-ended');
+    const reason = l.killedFor || failureReason(l.lastErr.join('\n'));
+    const attempt = l.reconnect ? l.reconnect.attempt : 0;
+    if (l.liveAt && RETRYABLE.has(reason) && attempt < this.reconnectDelays.length) return this.scheduleReconnect(l, reason, attempt + 1);
+    return this.finish(l, 'failed', reason, attempt ? { attempts: attempt } : null);
+  }
+
+  scheduleReconnect(l, reason, attempt) {
+    const delay = this.reconnectDelays[attempt - 1];
+    const since = l.reconnect ? l.reconnect.since : Date.now();
+    this.update(l, { status: 'reconnecting', bitrateKbps: 0, levelDb: null, reconnect: { attempt, of: this.reconnectDelays.length, since, reason, nextAt: Date.now() + delay } });
+    clearTimeout(l.retryTimer);
+    l.retryTimer = setTimeout(() => {
+      if (l.status === 'reconnecting' && l.session) this.launch(l);
+    }, delay);
+  }
+
+  // Data stopped leaving while frames keep coming (a silently dead connection), or a connection that never starts
+  // sending (a server that does not answer): end this ffmpeg; connectionEnded() then reconnects or fails
+  checkStall(l) {
+    if (!l.ff || l.killedFor) return;
+    const now = Date.now();
+    let why = null;
+    if (l.status === 'live' && now - l.lastGrowth > this.stallMs) why = 'connection-stalled';
+    else if (['connecting', 'reconnecting'].includes(l.status) && !l.lastBytes && now - l.connStart > this.connectTimeoutMs) why = 'server-timeout';
+    if (!why) return;
+    l.killedFor = why;
+    try {
+      l.ff.kill('SIGKILL');
+    } catch {
+      /* ignore */
+    }
   }
 
   // ------------------------------------------------------------ sound
@@ -249,13 +319,13 @@ class LiveManager {
     }
     try {
       const a = await this.openAudio(serial);
-      if (!['connecting', 'live'].includes(l.status)) {
+      if (!RUNNING.includes(l.status)) {
         a.stop('live-ended');
         return;
       }
       this.attachAudio(l, a, true);
     } catch {
-      if (['connecting', 'live'].includes(l.status)) this.update(l, { soundWhy: 'sound-unavailable' });
+      if (RUNNING.includes(l.status)) this.update(l, { soundWhy: 'sound-unavailable' });
     }
   }
 
@@ -283,7 +353,7 @@ class LiveManager {
     const wasShared = l.audio && !l.audio.own;
     const serial = l.audio && l.audio.session.serial;
     this.detachAudio(l);
-    if (!['connecting', 'live'].includes(l.status)) return;
+    if (!RUNNING.includes(l.status)) return;
     this.update(l, { soundSource: 'silent', soundWhy: why });
     // the phone sound on this computer was turned off: keep the stream's sound with a capture of its own
     if (wasShared && why === 'sound-closed' && serial) this.openOwnAudio(l, serial);
@@ -293,13 +363,13 @@ class LiveManager {
   // shared (two captures of the same phone can take the sound from each other)
   audioSessionStarted(a) {
     const l = this.live;
-    if (!l || !['connecting', 'live'].includes(l.status) || !l.session || a.serial !== l.session.serial) return;
+    if (!l || !RUNNING.includes(l.status) || !l.session || a.serial !== l.session.serial) return;
     if (l.audio && l.audio.session === a) return;
     this.attachAudio(l, a, false);
   }
 
   onAudio(l, p) {
-    if (p.config || l.t0 === null || !['connecting', 'live'].includes(l.status)) return;
+    if (p.config || l.t0 === null || !l.accepting) return;
     const now = Date.now();
     l.lastPhoneArrival = now; // the phone is sending sound (even if this packet is older than what was filled)
     if (!l.audioMap) {
@@ -318,7 +388,7 @@ class LiveManager {
 
   // Keep the sound track continuous: silent 20 ms frames up to just behind the picture when the phone sends none
   fillSilence(l) {
-    if (l.t0 === null || !['connecting', 'live'].includes(l.status)) return;
+    if (l.t0 === null || !l.accepting) return;
     const now = Date.now();
     if (now - (l.lastPhoneArrival || 0) < 150) return; // phone sound is flowing: let it catch up instead of filling
     const target = l.lastTs - 60;
@@ -339,7 +409,6 @@ class LiveManager {
   }
 
   onPacket(l, p) {
-    if (!['connecting', 'live'].includes(l.status)) return;
     if (p.config) {
       const cfg = H.parseConfig(p.data);
       if (cfg && !cfg.record.equals(l.configRecord)) {
@@ -351,6 +420,7 @@ class LiveManager {
       return;
     }
     l.lastVideoPts = p.pts;
+    if (!l.accepting) return; // between connections: frames are not kept (the next connection starts at a keyframe)
     if (l.waitKey && !p.key) return;
     if (l.ff.stdin.writableLength > MAX_QUEUE) {
       // the connection is not keeping up: drop frames until the next keyframe so the picture recovers cleanly
@@ -374,7 +444,10 @@ class LiveManager {
     if (!avcc) return;
     if (keepParams) l.paramsPending = false;
     l.lastTs = ts;
-    if (this.write(l, l.mkv.video(ts, p.key, avcc))) l.sentFrames = (l.sentFrames || 0) + 1;
+    if (this.write(l, l.mkv.video(ts, p.key, avcc))) {
+      l.sentFrames = (l.sentFrames || 0) + 1;
+      l.connFrames++;
+    }
   }
 
   onErrLine(l, line) {
@@ -383,7 +456,7 @@ class LiveManager {
       const v = parseFloat(m[1]);
       l.levelDb = Number.isFinite(v) ? Math.round(v * 10) / 10 : -100; // -inf: silence
       const now = Date.now();
-      if (now - l.lastLevelEmit > 240 && ['connecting', 'live'].includes(l.status)) {
+      if (now - l.lastLevelEmit > 240 && RUNNING.includes(l.status)) {
         l.lastLevelEmit = now;
         this.emit(this.publicState(l));
       }
@@ -402,7 +475,12 @@ class LiveManager {
     }
     // with stream copy ffmpeg reports no frame count: frames are counted by the relay, "live" = ffmpeg is sending
     const patch = { frames: l.sentFrames || 0 };
-    if (v.total_size && /^\d+$/.test(v.total_size)) patch.sentBytes = parseInt(v.total_size, 10);
+    if (v.total_size && /^\d+$/.test(v.total_size)) {
+      const bytes = parseInt(v.total_size, 10);
+      if (bytes > l.lastBytes) l.lastGrowth = Date.now(); // data is leaving (for the stall check)
+      l.lastBytes = bytes;
+      patch.sentBytes = l.bytesBefore + bytes; // the whole stream, over all connections
+    }
     const outUs = /^\d+$/.test(v.out_time_us || '') ? parseInt(v.out_time_us, 10) : 0;
     if (v.bitrate) {
       const b = parseFloat(v.bitrate);
@@ -412,17 +490,28 @@ class LiveManager {
       l.ffDropped = parseInt(v.drop_frames, 10) || 0;
       patch.droppedFrames = (l.relayDropped || 0) + l.ffDropped;
     }
-    if (l.status === 'connecting' && patch.frames > 0 && outUs > 0 && patch.sentBytes > 0) {
+    if (['connecting', 'reconnecting'].includes(l.status) && l.connFrames > 0 && outUs > 0 && l.lastBytes > 0) {
       patch.status = 'live';
-      patch.liveAt = Date.now();
+      if (!l.liveAt) patch.liveAt = Date.now();
+      if (l.reconnect) {
+        // back on air after a drop
+        patch.reconnects = (l.reconnects || 0) + 1;
+        patch.offlineMs = (l.offlineMs || 0) + (Date.now() - l.reconnect.since);
+        patch.reconnect = null;
+      }
     }
     this.update(l, patch);
   }
 
   stop(reason = 'user') {
     const l = this.live;
-    if (!l || !['connecting', 'live'].includes(l.status)) return false;
+    if (!l || !RUNNING.includes(l.status)) return false;
     l.stopReason = reason === 'user' ? null : reason;
+    if (!l.ff) {
+      // between two connections (reconnecting): nothing to finish
+      this.finish(l, 'ended', l.stopReason);
+      return true;
+    }
     this.update(l, { status: 'stopping' });
     this.detach(l);
     try {
@@ -442,7 +531,9 @@ class LiveManager {
 
   detach(l) {
     clearTimeout(l.keyTimer);
+    clearTimeout(l.retryTimer);
     clearInterval(l.fillTimer);
+    clearInterval(l.stallTimer);
     this.detachAudio(l);
     if (l.session) {
       l.session.removeListener('video-packet', l.onPacket);
@@ -451,12 +542,19 @@ class LiveManager {
     }
   }
 
-  finish(l, status, reason) {
+  finish(l, status, reason, extra = null) {
     if (['ended', 'failed'].includes(l.status)) return;
     this.detach(l);
     clearTimeout(l.killTimer);
-    this.update(l, { status, reason: reason || null, endedAt: Date.now(), levelDb: null });
+    const patch = { status, reason: reason || null, endedAt: Date.now(), levelDb: null, attempts: extra && extra.attempts ? extra.attempts : 0 };
+    if (l.reconnect) {
+      patch.offlineMs = (l.offlineMs || 0) + (Date.now() - l.reconnect.since);
+      patch.reconnect = null;
+    }
+    this.update(l, patch);
     l.ff = null;
+    l.accepting = false;
+    l.url = null; // the key is not kept after the stream
   }
 
   // last lines ffmpeg printed, with the key removed (for the "details" view)
