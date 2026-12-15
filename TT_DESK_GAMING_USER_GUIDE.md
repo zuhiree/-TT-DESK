@@ -125,7 +125,7 @@ If TT Desk says it cannot save keys securely (Linux without a keyring), start GN
 
 ## TT Live Studio: going live
 
-1. Install **ffmpeg** on your computer if you don't have it (free, from ffmpeg.org; on a Mac `brew install ffmpeg`, on Windows `winget install ffmpeg`). TT Desk finds it, or use **Choose ffmpeg…**.
+1. Install **ffmpeg** on your computer if you don't have it (free; the download page at ffmpeg.org links to builds for each system, and on a Mac with Homebrew `brew install ffmpeg` works). TT Desk finds it, or use **Choose ffmpeg…**.
 2. Save a stream key (above), then open your game in a window (Game Library → Play). Game windows are ready for streaming.
 3. In **TT Live Studio → Go live**, choose the destination and the game window and press **Check**. Every line must get a ✓: the key, the window, ffmpeg, and the server answering.
 4. Press **Go LIVE** and confirm. The game window gets a red LIVE badge; the card shows the time, bit rate, frames sent and dropped frames.
