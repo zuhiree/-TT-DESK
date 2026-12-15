@@ -2,6 +2,14 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T16a: one answer to "how does this game run?" on every page
+
+- New `route.js` decides, for every game, the one button it gets — **Show window**, **Play** (verified), **Try** (a real way to start it, not confirmed) — or no button with the reason (device not connected, game on another device, no emulator TT Desk can start it in, the emulator cannot take a game folder, not possible in TT Desk yet).
+- Game Library, details, Android Gaming, PlayStation, Xbox and Gaming Home all use it, so they always agree. The console pages' buttons (emulators, Google Play, project pages, PS Remote Play, Xbox pages) come from it too.
+- PC, compatibility-layer and PC-to-phone methods cannot get a button until they are built.
+- Console game details show a **Launch status** line. A game folder whose emulator cannot take folders now names that emulator instead of saying no emulator is installed.
+- 8 new tests (174/174), including a check that no page decides Play/Try on its own.
+
 ## 2026-12-15 — T11: PS5/PS4 and Xbox Series/One through the makers' own apps and pages
 
 - The **PlayStation 4 / 5** and **Xbox One / Series** cards still say plainly that these consoles cannot run on Android. They now also list the official ways to play them on the phone, each with a real action. No Play/Try button and no "runs on the phone" claim appear on these cards.

@@ -11,6 +11,7 @@ import * as C from '../controller.js';
 import { showConnect } from './connect.js';
 import * as L from '../gaming/library.js';
 import * as K from '../gaming/consoles.js';
+import * as R from '../gaming/route.js';
 import { mountControllers, stopControllers } from './controllers.js';
 import { mountStorage, stopStorage } from './storage.js';
 import { mountLive, stopLive } from './live.js';
@@ -255,23 +256,53 @@ function deviceName() {
   return d.model || state.serial || '';
 }
 
+// T16a: every page asks route.js how a game runs and which one button it gets
+function routeOf(g) {
+  return R.gameRoute(g, { connectedSerial: state.serial });
+}
+
 function play(entry) {
   if (!entry) return;
-  const opts = { connectedSerial: state.serial };
-  if (!L.canPlay(entry, opts) && !L.canTry(entry, opts)) return;
+  if (!R.canStart(routeOf(entry))) return;
   if (entry.launch.kind === L.LAUNCH.ANDROID_APP) C.openApp(entry.launch.pkg);
   else if (entry.launch.kind === L.LAUNCH.EMULATOR) C.openEmulatorGame({ gameId: entry.id, title: entry.title, emulatorName: entry.emulator.name, launch: entry.launch });
 }
 
-// Label of the start button: "Play" only for games that are known to work; "Try" otherwise
+// Label of the start button: "Play" only for games that are known to work; "Try" otherwise; "Show window" when running
 function playLabel(g) {
-  if (g.running) return t('gShowWindow');
-  return L.canPlay(g, { connectedSerial: state.serial }) ? t('gPlay') : t('gTry');
+  const r = routeOf(g);
+  return r && r.label ? t(r.label) : '';
 }
 
 function startable(g) {
-  const opts = { connectedSerial: state.serial };
-  return L.canPlay(g, opts) || L.canTry(g, opts);
+  return R.canStart(routeOf(g));
+}
+
+// The sentence for a game that has no start button, from its route
+function whyText(g, r = routeOf(g)) {
+  switch (r && r.why) {
+    case R.WHY.NOT_YET: return t('gWhyNotYet');
+    case R.WHY.NO_DEVICE: return t('gWhyNoDevice');
+    case R.WHY.OTHER_DEVICE: return t('gWhyOtherDevice', (g.storage && g.storage.deviceName) || '');
+    case R.WHY.NO_EMULATOR: return t('gNoEmulatorFor', CONSOLE_SHORT[g.console] || '');
+    case R.WHY.NO_FOLDERS: return t('gWhyNoFolders', r.engine || '', t(CONSOLE_PAGE[g.console] === 'xbox' ? 'gNavXbox' : 'gNavPlaystation'));
+    default: return t('gCannotPlay');
+  }
+}
+
+// The "Start" line of the details panel
+function startText(g, r = routeOf(g)) {
+  if (r.action === R.ACTION.SHOW) return t('gLaunchRunning');
+  if (r.action === R.ACTION.PLAY) return t('gLaunchReady');
+  if (r.action === R.ACTION.TRY) return t(g.status === L.STATUS.UNSUPPORTED ? 'gLaunchTryFailed' : 'gLaunchTry');
+  return whyText(g, r);
+}
+
+// One start button for a game, or nothing; cls is the page's own button class
+function startButton(g, cls, size = 'btn-small') {
+  const r = routeOf(g);
+  if (!R.canStart(r)) return '';
+  return `<button class="btn${size ? ` ${size}` : ''} btn-primary ${cls}" data-id="${escapeHtml(g.id)}" data-action="${r.action}">${icon('play', size === 'btn-small' ? 13 : 15)}${escapeHtml(t(r.label))}</button>`;
 }
 
 // The user's own result after playing: 'works' | 'fails' | null (clear)
@@ -337,11 +368,10 @@ function renderHome(body) {
         <button class="btn btn-small g-show" data-id="${escapeHtml(g.id)}">${escapeHtml(t('gShowWindow'))}</button></div>`).join('')}</div>`
     : `<div class="g-muted">${escapeHtml(t('gNothingRunning'))}</div>`}</div>`;
   const legend = Object.entries(METHOD_KEYS).map(([id, [label, sub, ic]]) => {
-    const live = id === L.METHOD.ANDROID_NATIVE.id;
-    const partly = id === L.METHOD.EMULATION.id;
-    const official = id === L.METHOD.REMOTE_PLAY.id || id === L.METHOD.CLOUD.id; // T11: through the makers' apps and pages
-    return `<div class="g-method${live ? ' live' : partly || official ? ' partly' : ''}"><div class="g-method-ico">${icon(ic, 18)}</div><div><b>${escapeHtml(t(label))}</b>
-      <span>${escapeHtml(t(sub))}</span><em>${escapeHtml(live ? t('gAvailableNow') : partly ? t('gEmuPartly') : official ? t('gViaOfficial') : t('gNotYet'))}</em></div></div>`;
+    const st = R.methodState(id);
+    const [cls, key] = { available: [' live', 'gAvailableNow'], partial: [' partly', 'gEmuPartly'], official: [' partly', 'gViaOfficial'] }[st] || ['', 'gNotYet'];
+    return `<div class="g-method${cls}" data-method="${id}" data-state="${st}"><div class="g-method-ico">${icon(ic, 18)}</div><div><b>${escapeHtml(t(label))}</b>
+      <span>${escapeHtml(t(sub))}</span><em>${escapeHtml(t(key))}</em></div></div>`;
   }).join('');
   body.innerHTML = `<div class="g-hero"><div><h1>${escapeHtml(t('gHomeTitle'))}</h1><p>${escapeHtml(t('gHomeSub'))}</p></div>${icon('gamepad', 64, 'g-hero-ico')}</div>
     <div class="g-cards">${deviceCard}${libCard}${playingCard}</div>
@@ -446,20 +476,18 @@ function renderDetails(host, g) {
   }
   const d = state.device || {};
   const [mLabel, mSub] = METHOD_KEYS[g.method] || ['', ''];
-  const playable = L.canPlay(g, { connectedSerial: state.serial });
+  const r = routeOf(g);
   const where = (who) => (who === 'device' ? t('gOnDevice', g.storage.deviceName) : who === 'pc' ? t('gOnPc') : t('gUnknown'));
   host.innerHTML = `<div class="g-d-head"><div class="g-ico g-ico-big">${gameIcon(g)}</div><div><h3>${escapeHtml(g.title)}</h3>
       <div class="g-badges">${platformBadge(g.platform)}${statusBadge(g.status)}</div></div></div>
-    ${playable
-      ? `<button class="btn btn-primary g-play">${icon('play', 15)}${escapeHtml(g.running ? t('gShowWindow') : t('gPlay'))}</button>`
-      : `<div class="g-note">${escapeHtml(t('gCannotPlay'))}</div>`}
+    ${R.canStart(r) ? startButton(g, 'g-play', '') : `<div class="g-note g-why" data-why="${escapeHtml(r.why)}">${escapeHtml(whyText(g, r))}</div>`}
     <dl class="g-fields">
       ${field(t('gFMethod'), `<b>${escapeHtml(t(mLabel))}</b><small>${escapeHtml(t(mSub))}</small>`)}
-      ${field(t('gFRunsOn'), escapeHtml(where(g.runsOn)))}
-      ${field(t('gFEncodedOn'), escapeHtml(where(g.encodedOn)))}
+      ${field(t('gFRunsOn'), escapeHtml(where(r.runsOn)))}
+      ${field(t('gFEncodedOn'), escapeHtml(where(r.encodedOn)))}
       ${field(t('gFStatus'), `${escapeHtml(t(STATUS_KEYS[g.status][0]))}<small>${escapeHtml(g.statusSource === L.STATUS_SOURCE.INSTALLED_NATIVE ? t('gSrcInstalled', g.storage.deviceName) : '')}</small>`)}
       ${field(t('gFDisplay'), escapeHtml(g.display === 'window' ? t('gDispWindow') : t('gDispPhone', d.android || '?')))}
-      ${field(t('gFLaunch'), escapeHtml(g.running ? t('gLaunchRunning') : playable ? t('gLaunchReady') : t('gLaunchOffline')))}
+      ${field(t('gFLaunch'), escapeHtml(startText(g, r)))}
       ${field(t('gFStorage'), `${escapeHtml(g.storage.deviceName)}<small>${escapeHtml(g.storage.location)}</small>`)}
       ${field(t('gFArch'), escapeHtml(g.cpuArch || t('gNotReported')))}
       ${field(t('gFKeyboard'), escapeHtml(g.controls.keyboardMouse === 'saved' ? t('gKbSaved') : t('gKbAvailable')))}
@@ -491,17 +519,18 @@ function identifiedKey(g) {
 function renderEmulatedDetails(host, g) {
   const d = state.device || {};
   const [mLabel] = METHOD_KEYS[g.method];
-  const can = startable(g);
+  const r = routeOf(g);
   const emuName = g.emulator ? g.emulator.name : null;
   let action;
-  if (can) {
-    action = `<button class="btn btn-primary g-play">${icon('play', 15)}${escapeHtml(playLabel(g))}</button>`;
-    if (!g.running && g.status === L.STATUS.NOT_TESTED) action += `<div class="g-muted g-small">${escapeHtml(t('gTryNote', emuName))}</div>`;
-  } else if (!g.emulator) {
-    const page = CONSOLE_PAGE[g.console] || 'playstation';
-    action = `<div class="g-note">${escapeHtml(t('gNoEmulatorFor', CONSOLE_SHORT[g.console] || ''))}</div><button class="btn btn-small g-go-ps">${icon(page === 'xbox' ? 'gamepad' : 'disc', 14)}${escapeHtml(t(page === 'xbox' ? 'gNavXbox' : 'gNavPlaystation'))}</button>`;
+  if (R.canStart(r)) {
+    action = startButton(g, 'g-play', '');
+    if (r.action === R.ACTION.TRY && g.status === L.STATUS.NOT_TESTED) action += `<div class="g-muted g-small">${escapeHtml(t('gTryNote', emuName))}</div>`;
   } else {
-    action = `<div class="g-note">${escapeHtml(t('gLaunchOffline'))}</div>`;
+    action = `<div class="g-note g-why" data-why="${escapeHtml(r.why)}">${escapeHtml(whyText(g, r))}</div>`;
+    if (r.next === 'console-page') {
+      const page = CONSOLE_PAGE[g.console] || 'playstation';
+      action += `<button class="btn btn-small g-go-ps">${icon(page === 'xbox' ? 'gamepad' : 'disc', 14)}${escapeHtml(t(page === 'xbox' ? 'gNavXbox' : 'gNavPlaystation'))}</button>`;
+    }
   }
   const testBtns = g.emulator ? `<div class="g-test"><span>${escapeHtml(t('gDidItWork'))}</span>
       <button class="btn btn-small g-t-works${g.test && g.test.result === 'works' ? ' active' : ''}">${icon('check', 13)}${escapeHtml(t('gItWorks'))}</button>
@@ -515,6 +544,7 @@ function renderEmulatedDetails(host, g) {
       ${field(t('gFRunsOn'), escapeHtml(t('gOnDevice', g.storage.deviceName)))}
       ${field(t('gFEncodedOn'), escapeHtml(t('gOnDevice', g.storage.deviceName)))}
       ${field(t('gFStatus'), `${escapeHtml(t(STATUS_KEYS[g.status][0]))}<small>${escapeHtml(testSourceText(g))}</small>`)}
+      ${field(t('gFLaunch'), escapeHtml(startText(g, r)))}
       ${field(t('gFConsole'), escapeHtml((K.CONSOLES.find((c) => c.id === g.console) || {}).name || ''))}
       ${field(t(g.console === 'ps2' ? 'gFDiscId' : 'gFTitleId'), escapeHtml(g.discId || t('gNotReported')))}
       ${g.fileTitle && g.fileTitle !== g.title ? field(t('gFFileName'), escapeHtml(g.fileTitle)) : ''}
@@ -565,7 +595,7 @@ function renderAndroid(body) {
     ${games.length ? `<div class="g-rows">${games.map((g) => `<div class="g-row" data-pkg="${escapeHtml(g.pkg)}"><div class="g-ico">${gameIcon(g)}</div>
         <div class="g-row-txt"><b>${escapeHtml(g.title)}</b><span>${escapeHtml(g.controls.keyboardMouse === 'saved' ? t('gKbSaved') : t('gMAndroid'))}</span></div>
         ${g.running ? `<i class="g-live" title="${escapeHtml(t('gRunning'))}"></i>` : ''}
-        ${L.canPlay(g, { connectedSerial: state.serial }) ? `<button class="btn btn-small btn-primary g-row-play" data-id="${escapeHtml(g.id)}">${icon('play', 13)}${escapeHtml(g.running ? t('gShowWindow') : t('gPlay'))}</button>` : ''}</div>`).join('')}</div>`
+        ${startButton(g, 'g-row-play')}</div>`).join('')}</div>`
     : `<div class="g-muted">${escapeHtml(state.appsLoading ? t('gLoadingGames') : t('gNoGames', deviceName()))}</div>`}`;
   body.querySelector('.g-mirror').onclick = () => C.openMirror();
   renderCapsCard(body.querySelector('.g-caps-host'));
@@ -714,17 +744,34 @@ function emulatorRow(e, showFiles = false) {
     e.recommended === true ? badge('gVRecommended', 'ok') : '',
   ].join('');
   const checks = e.checks.length ? `<div class="g-chks">${e.checks.map(checkChip).join('')}</div>` : '';
-  let action = '';
-  if (e.installed) {
-    action = `<button class="btn btn-small btn-primary g-emu-open" data-pkg="${escapeHtml(e.installed.pkg)}" data-name="${escapeHtml(em.name)}">${icon('play', 13)}${escapeHtml(t('gOpenEmu'))}</button>`;
-  } else if (em.get && e.verdict !== 'below') {
-    if (em.get.play) action += `<button class="btn btn-small g-emu-play" data-pkg="${escapeHtml(em.get.play)}">${icon('download', 13)}${escapeHtml(t('gGetPlay'))}</button>`;
-    if (em.get.url) action += `<button class="btn btn-small g-emu-web" data-url="${escapeHtml(em.get.url)}">${icon('external', 13)}${escapeHtml(t('gGetWeb'))}</button>`;
-  }
+  const action = optionButtons(R.emulatorActions(e), 'g-emu-open');
   let note = !e.installed && e.verdict === 'below' ? `<div class="g-muted g-small">${escapeHtml(t('gBelowNote'))}</div>` : '';
   if (showFiles) note += `<div class="g-muted g-small">${escapeHtml(t(FILE_KEYS[em.files]))}</div>`;
   return `<div class="g-emu"><div class="g-emu-main"><div class="g-emu-name"><b>${escapeHtml(em.name)}</b>${em.license ? `<small>${escapeHtml(t('gOpenSource', em.license))}</small>` : ''}</div>
       <div class="g-badges g-badges-left">${badges}</div>${checks}${note}</div><div class="g-emu-actions">${action}</div></div>`;
+}
+
+// Buttons for a console-page row, from route.js. Each is registered so one click handler runs it (runOption).
+const OPTION_CLS = { [R.OPTION.OPEN_PAGE]: 'g-rm-web', [R.OPTION.INSTALL]: 'g-emu-play', [R.OPTION.WEBSITE]: 'g-emu-web' };
+const OPTION_ICON = { [R.OPTION.OPEN]: 'play', [R.OPTION.OPEN_PAGE]: 'play', [R.OPTION.INSTALL]: 'download', [R.OPTION.WEBSITE]: 'external' };
+let optionSeq = 0;
+const options = new Map();
+
+function optionButtons(actions, openCls) {
+  return actions.map((a) => {
+    const id = `o${++optionSeq}`;
+    options.set(id, a);
+    const cls = a.kind === R.OPTION.OPEN ? openCls : OPTION_CLS[a.kind];
+    return `<button class="btn btn-small${a.primary ? ' btn-primary' : ''} ${cls}" data-opt="${id}" data-kind="${a.kind}"${a.pkg ? ` data-pkg="${escapeHtml(a.pkg)}"` : ''}${a.url ? ` data-url="${escapeHtml(a.url)}"` : ''}${a.kind === R.OPTION.OPEN ? ` data-game="${a.game ? '1' : '0'}"` : ''}>${icon(OPTION_ICON[a.kind], 13)}${escapeHtml(t(a.label))}</button>`;
+  }).join('');
+}
+
+function runOption(a) {
+  if (!a) return;
+  if (a.kind === R.OPTION.OPEN) C.openApp(a.pkg, 'auto', { game: !!a.game, name: a.name });
+  else if (a.kind === R.OPTION.OPEN_PAGE) C.openWebSearch(a.url, { game: true, name: a.name });
+  else if (a.kind === R.OPTION.INSTALL) C.openWebSearch(K.playStoreUrl(a.pkg));
+  else if (a.kind === R.OPTION.WEBSITE) dd.invoke('shell:external', a.url);
 }
 
 const RM_METHOD = { 'remote-play': ['gMRemote', 'ok'], cloud: ['gMCloud', 'ok'], companion: ['gRmCompanion', 'none'] };
@@ -733,10 +780,7 @@ const RM_METHOD = { 'remote-play': ['gMRemote', 'ok'], cloud: ['gMCloud', 'ok'],
 function remoteRow(o) {
   const [mk, mt] = RM_METHOD[o.method];
   const badges = [badge(mk, mt), o.kind === 'app' ? (o.installed ? badge('gInstalled', 'ok') : badge('gNotInstalled', 'none')) : badge('gRmInBrowser', 'none')].join('');
-  let action = '';
-  if (o.kind === 'web') action = `<button class="btn btn-small btn-primary g-rm-web" data-url="${escapeHtml(o.url)}" data-name="${escapeHtml(o.name)}">${icon('play', 13)}${escapeHtml(t('gRmOpenPhone'))}</button>`;
-  else if (o.installed) action = `<button class="btn btn-small${o.method === 'companion' ? '' : ' btn-primary'} g-rm-open" data-pkg="${escapeHtml(o.pkg)}" data-name="${escapeHtml(o.name)}" data-game="${o.method === 'companion' ? '0' : '1'}">${icon('play', 13)}${escapeHtml(t('gRmOpen'))}</button>`;
-  else action = `<button class="btn btn-small g-emu-play" data-pkg="${escapeHtml(o.pkg)}">${icon('download', 13)}${escapeHtml(t('gGetPlay'))}</button>`;
+  const action = optionButtons(R.remoteActions(o), 'g-rm-open');
   const lines = [o.what && `<div class="g-small">${escapeHtml(t(o.what))}</div>`, o.needs && `<div class="g-muted g-small">${escapeHtml(t('gRmNeeds', t(o.needs)))}</div>`, o.note && `<div class="g-muted g-small">${escapeHtml(t(o.note))}</div>`,
     o.androidOk === false && `<div class="g-note g-rm-old">${escapeHtml(t('gRmOldAndroid', (state.device && state.device.android) || (capsReady() && capsReady().release) || '?'))}</div>`].filter(Boolean).join('');
   return `<div class="g-emu${o.optional ? ' g-rm-optional' : ''}" data-rm="${escapeHtml(o.id)}"><div class="g-emu-main"><div class="g-emu-name"><b>${escapeHtml(o.name)}</b>${o.kind === 'web' ? `<small>${escapeHtml(o.url.replace(/^https:\/\/www\./, ''))}</small>` : ''}</div>
@@ -797,7 +841,7 @@ function gamesBlock(consoleId) {
     ? `<div class="g-rows">${entries.slice(0, GAMES_SHOWN).map((e) => `<div class="g-row"><div class="g-ico">${gameIcon(e)}</div>
         <div class="g-row-txt"><b>${escapeHtml(e.title)}</b><span>${escapeHtml([e.discId, fmtSize(e.storage.size)].filter(Boolean).join(' · '))}</span></div>
         ${statusBadge(e.status)}${e.running ? `<i class="g-live" title="${escapeHtml(t('gRunning'))}"></i>` : ''}
-        ${startable(e) ? `<button class="btn btn-small btn-primary g-game-play" data-id="${escapeHtml(e.id)}">${icon('play', 13)}${escapeHtml(playLabel(e))}</button>` : ''}</div>`).join('')}</div>
+        ${startButton(e, 'g-game-play')}</div>`).join('')}</div>
       ${entries.length > GAMES_SHOWN ? `<button class="btn btn-small g-all-games" data-console="${consoleId}">${escapeHtml(t('gShowAllGames', entries.length))}</button>` : ''}`
     : `<div class="g-muted">${escapeHtml(t(NO_GAMES_KEY[consoleId], deviceName()))}</div>`;
   const noEmu = entries.length && !launchers.length ? `<div class="g-note">${escapeHtml(t('gNoEmulatorFor', CONSOLE_SHORT[consoleId]))}</div>` : '';
@@ -826,6 +870,7 @@ function wireGames(body) {
 }
 
 function renderConsoles(body, family) {
+  options.clear(); // the buttons of the previous render are gone
   const title = t(family === 'playstation' ? 'gNavPlaystation' : 'gNavXbox');
   if (!state.serial || !state.device) {
     body.innerHTML = header(title, t('gConsolesSub')) + noDeviceBlock();
@@ -847,12 +892,8 @@ function renderConsoles(body, family) {
     <p class="g-legal">${icon('lock', 13)} ${escapeHtml(t('gLegalNote'))}</p>`;
   body.querySelector('.g-rescan').disabled = caps.loading;
   body.querySelector('.g-rescan').onclick = () => scanCaps(true);
-  body.querySelectorAll('.g-emu-open').forEach((b) => (b.onclick = () => C.openApp(b.dataset.pkg, 'auto', { game: true, name: b.dataset.name })));
-  body.querySelectorAll('.g-emu-play').forEach((b) => (b.onclick = () => C.openWebSearch(K.playStoreUrl(b.dataset.pkg))));
-  body.querySelectorAll('.g-emu-web').forEach((b) => (b.onclick = () => dd.invoke('shell:external', b.dataset.url)));
-  // T11: the makers' own Remote Play / Cloud gaming, opened on the phone in a TT Desk window
-  body.querySelectorAll('.g-rm-open').forEach((b) => (b.onclick = () => C.openApp(b.dataset.pkg, 'auto', { game: b.dataset.game === '1', name: b.dataset.name })));
-  body.querySelectorAll('.g-rm-web').forEach((b) => (b.onclick = () => C.openWebSearch(b.dataset.url, { game: true, name: b.dataset.name })));
+  // emulators, and (T11) the makers' own Remote Play / Cloud gaming: every button runs the action route.js gave it
+  body.querySelectorAll('[data-opt]').forEach((b) => (b.onclick = () => runOption(options.get(b.dataset.opt))));
   if (!gamesReady() && !games.loading && !games.error) scanGames();
   wireGames(body);
 }

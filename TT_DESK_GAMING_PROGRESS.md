@@ -1,10 +1,19 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06) → `gaming/t08c-reconnect` (T08c) → `gaming/t11-console-apps` (T11); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06) → `gaming/t08c-reconnect` (T08c) → `gaming/t11-console-apps` (T11) → `gaming/t16a-routing` (T16a); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
+
+**T16a — One answer to "how does this game run?" shared by every page: COMPLETED** (tested in the demo and in the real app).
+
+**One decision per game (T16a).** A new module, `src/renderer/js/gaming/route.js`, decides for every game how it runs and the one thing you can press: **Show window** (already running), **Play** (verified: an installed Android game, or a console game you marked as working), **Try** (a real way to start it that nobody has confirmed, or that you marked as not working), or no button with the reason. The reasons are: device not connected, the game is on another device, no emulator TT Desk can start it in, the installed emulator cannot take a game folder, or TT Desk cannot run games this way yet.
+- The Game Library, the details panel, Android Gaming, the PlayStation and Xbox pages and Gaming Home all ask this module; none decides on its own. A test reads the Gaming Center's code and fails if a page decides Play/Try by itself.
+- PC, compatibility-layer and PC-to-phone methods can never get a button until they are built, even if a game says "works".
+- The console pages' buttons (open an emulator, Google Play, the project's page, PS Remote Play, the Xbox pages) also come from the same module, and one handler runs them.
+- The details panel of console games now shows a **Launch status** line too ("Can be tried — not confirmed to work yet", "You marked it as not working; you can try again", or the reason).
+- Fixed on the way: a game folder whose emulator cannot take folders would have said "no emulator installed"; it now names the emulator and says it cannot take folders.
 
 **T11 — PS5 / PS4 / Xbox Series / Xbox One through the makers' official apps and pages: COMPLETED** (tested in the demo and in the real app; needs a check with your phone, console and accounts).
 
@@ -58,6 +67,7 @@ The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It
 | T06 | Performance Center: thermal status and sensors, battery, CPU load and speeds, memory, GPU (Adreno), frames per second per window, warnings, 3-minute charts | 2026-12-15 | Completed (needs a check with your phone) |
 | T08c | Streams reconnect after short drops: 6 attempts with growing waits, stall and connect time limits, RECONNECTING state with off-air time, totals | 2026-12-15 | Completed (tested with a local server going away and back) |
 | T11 | PS5/PS4 and Xbox Series/One through the makers' own Remote Play / Cloud gaming: detect, open in a game window ready for streaming, Google Play page, honest requirements and warnings | 2026-12-15 | Completed (needs a check with your phone, console and accounts) |
+| T16a | One routing decision per game (Show / Play / Try / reason) and per console-page option, used by every Gaming Center page | 2026-12-15 | Completed |
 
 ## Current task
 
@@ -65,39 +75,39 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T16a — One answer to "how does this game run?" for every game.** Today each page decides on its own (Android game, emulator, Remote Play, cloud). T16a puts that decision in one place. For every game and console, TT Desk records the method (Android native, emulation, Remote Play, Cloud gaming), where it runs and where the picture is made, whether it is tested, and the one action that really works. The library, the details panel, the console pages and Gaming Home then all read from that place, so they can never disagree and no Play button can appear without a verified way to start the game. (Alternative: **T09a** — a text/image overlay on live streams; this needs the computer to re-encode the picture, so it is heavier on the computer.)
+**T09a — Text and picture overlay on a live stream.** Add your channel name, a logo or a "Live from my phone" line on top of the game picture in TT Live Studio, with a live preview and a position/size choice. An overlay means the computer has to re-encode the picture (today the phone's picture is passed through untouched). T09a would measure the cost on your computer and turn the overlay off by itself if the computer cannot keep up. (Alternative: **T16b** — choose a different emulator for one game instead of the whole console, using the T16a route.)
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
 | T09–T10 | TT Live Studio: overlays (webcam, text), PC capture | T08c | Your stream keys |
-| T16 | Routing engine across all methods (T16a first: one decision per game, used by every page) | A2–A6, T11 | — |
+| T16b | Routing: a different emulator for one game; remember the choice per game | T16a | — |
 | T18 | OAuth sign-in for streaming platforms | T08 | Developer apps |
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (T11)
+## Files modified in this session (T16a)
+
+New:
+- `src/renderer/js/gaming/route.js` — `METHOD_STATE` (available / partial / official / not-yet for each of the 7 methods), `gameRoute()` (Show / Play / Try / none + reason, runs on, picture made on, engine, verified, tested, next step), `emulatorActions()` and `remoteActions()` (the buttons of console-page rows; only https pages).
+- `test/gaming-route.test.mjs` — 8 tests, including every status × running × device combination against the library rules, and a check that `gaming.js` does not decide Play/Try itself.
 
 Changed:
-- `src/renderer/js/gaming/consoles.js` — `REMOTE_OPTIONS` (PS Remote Play + PlayStation App; Xbox Cloud Gaming + Xbox remote play pages + Xbox app, with package names, addresses, method, Android 12 minimum for the Xbox pages) and `remoteOptions()` (installed from the capability scan or the app list; Android version check).
-- `src/renderer/js/ui/gaming.js` — PS4/PS5 and Xbox One/Series cards list the official options (`remoteRow`) with method badges, installed/browser badges, needs, honest notes and one real action each; Gaming Home legend.
-- `src/renderer/js/controller.js` — `openWebSearch(url, { game, name })`: a game page opens in a game window ready for TT Live Studio (2-second keyframes); an already-open one is brought to the front.
-- `src/renderer/js/i18n.js` — 19 new texts in English and Arabic; the PS/Xbox explanations rewritten (the Xbox app no longer does remote play).
-- `src/renderer/css/app.css`, `src/renderer/js/mock.js` (demo phone has PS Remote Play; demo records opened pages and stream options).
-- `test/gaming-consoles.test.mjs` — 2 new tests.
+- `src/renderer/js/ui/gaming.js` — every start button, label, reason and console-page option comes from `route.js` (`routeOf`, `startButton`, `whyText`, `startText`, `optionButtons`, `runOption`); Gaming Home legend from `METHOD_STATE`.
+- `src/renderer/js/gaming/library.js` — console game entries say when an installed emulator cannot take a game folder (`emulatorNoFolders`).
+- `src/renderer/js/i18n.js` — 6 new texts in English and Arabic.
 - The six `TT_DESK_GAMING_*.md` files.
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **166 passed, 0 failed** (164 before + 2) |
-| Strings | 729/729 in English and Arabic, 0 missing |
-| T11 UI in the demo (30): cards say "cannot run on Android"; no Play/Try/emulator buttons; PS Remote Play installed → opens in a game window started with `streamReady` and offered to TT Live Studio; PlayStation App → store page opened on the phone; Xbox pages open xbox.com/play and xbox.com/remoteplay in their own game windows; second click focuses; ordinary web search windows are not offered for streaming; Android 9 box warns (Android 12+), still opens; Gaming Home legend; Arabic | **30/30** |
-| Earlier UI checks re-run | T08c 9/9, T06 17/17, T08b 6/6, T08a 17/17, T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
-| Real Electron 43.8.13 | **4/4**: both pages open; only http(s) pages can be opened on the phone; the official options load |
-| PS Remote Play / Xbox pages on a real phone with a real console | **Not possible here** — needs your phone, console and accounts |
+| `npm test` | **174 passed, 0 failed** (166 before + 8) |
+| Strings | 735/735 in English and Arabic, 0 missing |
+| T16a UI in the demo (14): every library game has one button or one reason; Android Gaming, PlayStation and Xbox pages agree with the library for every game (10 games, 8 console rows); "It fails" → still Try with its line; "It works" → Play on every page; Gaming Home legend; every console-page button is a route option and Google Play still opens; Arabic reason and Try; TV box | **14/14** |
+| Earlier UI checks re-run | T11 30/30, T08c 9/9, T06 17/17, T08b 6/6, T08a 17/17, T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13 | **2/2** (legend and routes in the app) + T11 smoke 4/4 |
 
 ## Known problems
 
@@ -150,4 +160,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–T11 with your phone, controller, external drive and console (see the report), then write CONTINUE DEVELOPMENT for the next task (T16a recommended).
+2. Check T01–T11 with your phone, controller, external drive and console (see the report), then write CONTINUE DEVELOPMENT for the next task (T09a recommended).

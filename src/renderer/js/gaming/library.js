@@ -176,6 +176,8 @@ export function emulatedGameEntry(game, { serial, consoleId, platform, device = 
     storage: { kind: 'android-device', serial, deviceName: d.model || serial, location: game.path, size: game.size || null },
     controls: { keyboardMouse: 'available', gamepad: 'send-from-window' },
     emulator: launcher ? { id: launcher.id, name: launcher.name, pkg: launcher.pkg } : null,
+    // an emulator is installed but cannot be handed this kind of game (a folder): said so instead of "no emulator"
+    emulatorNoFolders: emu && !spec ? { id: emu.id, name: emu.name } : null,
     launch: launcher ? { kind: LAUNCH.EMULATOR, serial, console: consoleId, emulatorId: launcher.id, pkg: launcher.pkg, path: game.path, spec } : null,
     isFolder: !!game.isFolder,
     running: !!running,

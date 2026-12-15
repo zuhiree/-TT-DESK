@@ -118,9 +118,17 @@ These consoles **cannot run on Android** — no emulator exists, and TT Desk nev
 
 The windows opened here are game windows: they can be chosen in **TT Live Studio**. If a window stays black, that app protects its picture from capture and it cannot be shown or streamed — the app's choice, not something TT Desk can change. The **PlayStation App** and the **Xbox app** are listed as companion apps (friends, store); playing happens in the options above.
 
+## What the buttons mean
+
+Every game in the Gaming Center gets the same button on every page:
+- **Show window** — the game is already running; its window comes to the front.
+- **Play** — a verified way to start it: an Android game installed on your device, or a console game you marked **It works**.
+- **Try** — TT Desk can really start it, but nobody has confirmed it works (or you marked **It doesn't work**). After playing, tell TT Desk with **It works** / **It doesn't work**.
+- **No button** — the panel says why: the device is not connected, the game is on another device, no emulator TT Desk can start it in is installed (with a button to the console page), the installed emulator cannot take a game folder, or TT Desk cannot run games this way yet.
+
 ## Coming next
 
-One answer to "how does this game run?" shared by every page (T16a). See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Text and picture overlays on live streams (T09a). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

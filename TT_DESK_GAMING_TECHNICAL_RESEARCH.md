@@ -362,3 +362,18 @@ Not done, on purpose:
 - No claim that these windows can always be streamed: an app that sets Android's secure-window flag shows black in a captured display (TT Desk says so on the card). Untested with PS Remote Play.
 
 Sources: play.google.com (com.playstation.remoteplay, com.scee.psxandroid, com.microsoft.xboxone.smartglass) · playstation.com/remote-play · support.xbox.com/help/games-apps/cloud-gaming/supported_browsers · news.xbox.com/en-us/2025/12/19/getting-started-with-xbox-cloud-gaming · xbox.com/en-US/xbox-on-mobile
+
+
+## T16a — routing rules (2026-12-15)
+
+`src/renderer/js/gaming/route.js` is the only place that turns a library entry into an action. Order of the rules (first match wins):
+1. Method not implemented in TT Desk (`native-pc`, `compat-layer`, `pc-to-phone`, or unknown) → no action, `method-not-yet`.
+2. No launch recipe → console game: `emulator-no-folders` when an installed emulator cannot take the game's folder, else `no-emulator` (next step: the console page); anything else `no-launch`.
+3. Launch kind other than an Android app or an emulator hand-over → `no-launch`.
+4. No device connected → `no-device`; the launch belongs to another device → `other-device`.
+5. Running → **Show** (whatever the status: the window exists).
+6. Status supported/partial → **Play**.
+7. Console game in an installed emulator, not tested or marked as failing → **Try**.
+8. Otherwise → `no-launch`.
+
+The unit tests check this against the older `canPlay`/`canTry` rules for every status × running × device combination (they agree, except that a running game is always shown) and read `ui/gaming.js` to make sure it does not decide Play/Try itself. Console-page rows use `emulatorActions()` / `remoteActions()`; web options must be `https://`.

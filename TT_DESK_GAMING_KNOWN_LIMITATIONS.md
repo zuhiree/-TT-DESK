@@ -127,3 +127,8 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 - One destination at a time; no multi-platform streaming.
 - While streaming, the stream key is on ffmpeg's command line, where other programs running under your account could read it. It never appears in TT Desk's screens, logs or settings.
 - While live, the window's picture size is locked; making the window bigger scales the picture instead of adding pixels.
+
+## Routing (T16a)
+
+- The route decides from what TT Desk knows: installed apps, the emulator chosen for the console, and your own "It works / It doesn't work". It cannot know whether a game will actually run before you try it, so **Play** appears only after you confirm it (Android games installed on the device are Play from the start).
+- One emulator per console is used for all its games (the one chosen on the console page); choosing one per game is planned (T16b).
