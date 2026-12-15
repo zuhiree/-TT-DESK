@@ -11,6 +11,8 @@ const tls = require('tls');
 const { spawn } = require('child_process');
 const H = require('./h264');
 const { MkvWriter, OPUS_SILENCE, OPUS_FRAME_MS } = require('./mkv');
+const E = require('./encoder');
+const O = require('./overlay');
 
 const MAX_QUEUE = 8 * 1024 * 1024; // bytes waiting for ffmpeg before frames are dropped (until the next keyframe)
 const CHECK_TTL_MS = 2 * 60 * 1000;
@@ -27,6 +29,12 @@ const CONNECT_TIMEOUT_MS = 20000; // a connection that sends nothing for this lo
 const ACTIVE = ['connecting', 'live', 'reconnecting', 'stopping'];
 const RUNNING = ['connecting', 'live', 'reconnecting'];
 const SOUND_QUIET_MS = 1000; // no phone sound for this long -> "silent" in the status
+// overlay (T09a): the computer re-encodes the picture. When it falls this far behind the phone for this long, the
+// overlay is turned off and the phone's picture is passed through again (the stream carries on)
+const OVERLAY_LAG_MS = 3000;
+const OVERLAY_SLOW_MS = 8000;
+// reasons that come from the network or the server, not from re-encoding
+const NETWORK = new Set(['server-refused', 'server-unknown', 'server-timeout', 'server-tls', 'server-rejected', 'connection-lost', 'connection-stalled', 'server-unreachable']);
 // ffmpeg logs the sound level (RMS, dB) 5 times a second, for the meter. Through its log (info level) rather than
 // ametadata's file= option, whose output is buffered and arrives only in large bursts.
 const METER = 'asetnsamples=n=9600:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level';
@@ -100,8 +108,9 @@ class LiveManager {
    * @param {(serial) => Promise<Session>} [o.openAudio]  starts a sound capture session on the phone (owned by the stream)
    * @param {(serial) => Promise<object>} [o.deviceInfo]  { canAudio } for the check
    */
-  constructor({ sessions, streamKeys, tool, emit = () => {}, spawnImpl = spawn, reachImpl = reach, openAudio = null, deviceInfo = null, reconnectDelays = RECONNECT_DELAYS, stallMs = STALL_MS, connectTimeoutMs = CONNECT_TIMEOUT_MS }) {
-    Object.assign(this, { sessions, streamKeys, tool, emit, spawnImpl, reachImpl, openAudio, deviceInfo, reconnectDelays, stallMs, connectTimeoutMs });
+  constructor({ sessions, streamKeys, tool, emit = () => {}, spawnImpl = spawn, reachImpl = reach, openAudio = null, deviceInfo = null, reconnectDelays = RECONNECT_DELAYS, stallMs = STALL_MS, connectTimeoutMs = CONNECT_TIMEOUT_MS,
+    pickEncoder = E.pickEncoder, overlayDir = require('os').tmpdir(), overlayLagMs = OVERLAY_LAG_MS, overlaySlowMs = OVERLAY_SLOW_MS }) {
+    Object.assign(this, { sessions, streamKeys, tool, emit, spawnImpl, reachImpl, openAudio, deviceInfo, reconnectDelays, stallMs, connectTimeoutMs, pickEncoder, overlayDir, overlayLagMs, overlaySlowMs });
     this.live = null; // the current stream (one at a time)
     this.lastCheck = null; // { sessionId, keyId, ok, at }
     this.seq = 1;
@@ -116,7 +125,9 @@ class LiveManager {
   }
 
   // Pre-flight check: every item must be ok before start() accepts. Never starts a stream.
-  async check(sessionId, keyId) {
+  // opts.overlay (T09a): { png: bytes, position } — checked here, never blocks going live (without a working encoder
+  // the stream goes out without the overlay)
+  async check(sessionId, keyId, opts = {}) {
     const items = [];
     const add = (id, ok, reason = null, info = null) => items.push({ id, ok, reason, info });
     // 1. destination: the saved key can be read
@@ -157,14 +168,28 @@ class LiveManager {
     else if (!tool.ok) add('tool', false, 'tool-incomplete', { version: tool.version });
     else if (scheme && !tool[scheme]) add('tool', false, 'tool-no-protocol', { version: tool.version, scheme });
     else add('tool', true, null, { version: tool.version, path: tool.path });
-    // 5. server reachable (connection only; nothing is sent)
+    // 5. overlay: a valid picture and an encoder on this computer that works
+    let overlay = null;
+    if (opts && opts.overlay) {
+      const png = O.checkPng(opts.overlay.png);
+      const pos = O.position(opts.overlay.position);
+      const size = (s && s.videoSize) || {};
+      if (!png.ok) overlay = { use: false, why: png.why };
+      else if (!tool || !tool.ok) overlay = { use: false, why: 'overlay-no-encoder' };
+      else {
+        const enc = await this.pickEncoder(tool);
+        overlay = enc.ok ? { use: true, encoder: enc.name, kbps: E.targetKbps(size.width, size.height), position: pos } : { use: false, why: enc.why };
+      }
+      add('overlay', true, null, overlay);
+    }
+    // 6. server reachable (connection only; nothing is sent)
     if (!dest) add('server', false, 'key-missing');
     else {
       const r = await this.reachImpl(dest.server);
       add('server', r.ok, r.ok ? null : r.reason, r.ok ? { host: r.host, port: r.port } : null);
     }
     const ok = items.every((i) => i.ok);
-    this.lastCheck = { sessionId: String(sessionId), keyId: String(keyId), ok, at: Date.now() };
+    this.lastCheck = { sessionId: String(sessionId), keyId: String(keyId), ok, at: Date.now(), overlay };
     return { ok, items, checkedAt: this.lastCheck.at };
   }
 
@@ -176,8 +201,10 @@ class LiveManager {
     const { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail } = l;
     const sound = { source: l.soundSource, why: l.soundWhy, levelDb: l.levelDb, silentMs: Math.round(l.silentMs || 0) };
     const reconnect = l.reconnect ? { attempt: l.reconnect.attempt, of: l.reconnect.of, since: l.reconnect.since, reason: l.reconnect.reason, nextAt: l.reconnect.nextAt } : null;
+    const ov = l.overlay;
+    const overlay = ov ? { active: ov.active, encoder: ov.encoder || null, kbps: ov.kbps || null, position: ov.position || null, off: ov.off || null, lagMs: ov.lagMs || 0 } : null;
     return { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail, sound,
-      reconnect, reconnects: l.reconnects || 0, offlineMs: l.offlineMs || 0, attempts: l.attempts || 0 };
+      reconnect, reconnects: l.reconnects || 0, offlineMs: l.offlineMs || 0, attempts: l.attempts || 0, overlay };
   }
 
   update(l, patch) {
@@ -185,7 +212,7 @@ class LiveManager {
     this.emit(this.publicState(l));
   }
 
-  async start(sessionId, keyId) {
+  async start(sessionId, keyId, opts = {}) {
     if (this.live && ACTIVE.includes(this.live.status)) throw new Error('busy');
     const c = this.lastCheck;
     if (!c || !c.ok || c.sessionId !== String(sessionId) || c.keyId !== String(keyId) || Date.now() - c.at > CHECK_TTL_MS) throw new Error('check-needed');
@@ -203,6 +230,23 @@ class LiveManager {
       // reconnecting (T08c): attempt n of N while the connection is being restored; totals for the whole stream
       reconnect: null, reconnects: 0, offlineMs: 0,
     };
+    // overlay (T09a): the picture is written to a private temporary file for ffmpeg, deleted when the stream ends
+    if (opts && opts.overlay) {
+      const co = c.overlay;
+      const png = O.checkPng(opts.overlay.png);
+      if (!co) l.overlay = { active: false, off: 'check-needed' };
+      else if (!co.use) l.overlay = { active: false, off: co.why };
+      else if (!png.ok) l.overlay = { active: false, off: png.why };
+      else {
+        let file = null;
+        try {
+          file = O.writeOverlayFile(png.bytes, l.id, this.overlayDir);
+        } catch {
+          file = null;
+        }
+        l.overlay = file ? { active: true, encoder: co.encoder, kbps: co.kbps, position: O.position(opts.overlay.position), file, off: null, lagMs: 0 } : { active: false, off: 'overlay-no-file' };
+      }
+    }
     this.live = l;
     this.lastCheck = null; // a new check is needed for the next stream
     // kept in memory for reconnecting while this stream runs (never shown, logged or sent to the window)
@@ -229,19 +273,24 @@ class LiveManager {
   launch(l) {
     const s = l.session;
     const size = (s && s.videoSize) || {};
+    const ov = l.overlay && l.overlay.active ? l.overlay : null;
+    // without an overlay the phone's picture is passed through untouched; with one it is drawn on and re-encoded here
+    const video = ov
+      ? ['-i', ov.file, '-filter_complex', O.overlayFilter(ov.position, size.width, size.height), '-map', '[v]', '-map', '0:a:0', ...E.encoderArgs(ov.encoder, ov.kbps)]
+      : ['-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy'];
     const args = [
       '-hide_banner', '-nostdin', '-nostats', '-loglevel', 'info', '-progress', 'pipe:1', '-stats_period', '1',
       // the picture's format is known from the stream header: no need to analyse seconds of video before sending
       // (not "-fflags nobuffer": it drops the frames read while probing)
       '-thread_queue_size', '1024', '-probesize', '65536', '-analyzeduration', '300000', '-f', 'matroska', '-i', 'pipe:0',
-      '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy', '-af', METER, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
+      ...video, '-af', METER, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
       // a network write that blocks this long ends ffmpeg, so a dead connection is noticed (then reconnected)
       '-rw_timeout', String(RW_TIMEOUT_US),
       '-flvflags', 'no_duration_filesize', '-f', 'flv', l.url,
     ];
     const ff = this.spawnImpl(l.toolPath, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     Object.assign(l, {
-      ff, accepting: true, connStart: Date.now(), connFrames: 0, lastGrowth: Date.now(), lastBytes: 0, killedFor: null,
+      ff, accepting: true, connStart: Date.now(), connFrames: 0, lastGrowth: Date.now(), lastBytes: 0, killedFor: null, connLive: false, connDropped: 0,
       mkv: new MkvWriter({ avcRecord: l.configRecord, width: size.width, height: size.height }),
       waitKey: true, t0: null, vArrival0: null, lastTs: -1, lastAudioTs: -OPUS_FRAME_MS, audioMap: null, lastPhoneSoundAt: 0,
     });
@@ -276,8 +325,15 @@ class LiveManager {
     l.bytesBefore += l.lastBytes || 0;
     l.ff = null;
     if (l.status === 'stopping') return this.finish(l, 'ended', l.stopReason || null);
+    // the overlay was turned off (computer too slow): start again at once with the phone's picture passed through
+    if (l.killedFor === 'overlay-off') return this.relaunchNow(l);
     if (code === 0 && !l.killedFor) return this.finish(l, 'ended', 'source-ended');
     const reason = l.killedFor || failureReason(l.lastErr.join('\n'));
+    // re-encoding failed before anything was sent (encoder or filter error, not the network): go on without the overlay
+    if (l.overlay && l.overlay.active && !l.connLive && !l.lastBytes && !NETWORK.has(reason)) {
+      this.overlayOff(l, 'overlay-failed', false);
+      return this.relaunchNow(l);
+    }
     const attempt = l.reconnect ? l.reconnect.attempt : 0;
     if (l.liveAt && RETRYABLE.has(reason) && attempt < this.reconnectDelays.length) return this.scheduleReconnect(l, reason, attempt + 1);
     return this.finish(l, 'failed', reason, attempt ? { attempts: attempt } : null);
@@ -293,11 +349,59 @@ class LiveManager {
     }, delay);
   }
 
+  // A new connection right away (the overlay was turned off). After the stream has been live this is a reconnection:
+  // the platform sees the stream drop and come back, so it is counted like one.
+  relaunchNow(l) {
+    l.killedFor = null;
+    if (l.liveAt) {
+      const r = l.reconnect;
+      this.update(l, { status: 'reconnecting', bitrateKbps: 0, levelDb: null, reconnect: { attempt: (r ? r.attempt : 0) + 1, of: this.reconnectDelays.length, since: r ? r.since : Date.now(), reason: 'overlay-off', nextAt: Date.now() } });
+    } else this.update(l, {});
+    setImmediate(() => {
+      if (RUNNING.includes(l.status) && l.session && !l.ff) this.launch(l);
+    });
+  }
+
+  // Turn the overlay off for the rest of the stream; kill = end the running ffmpeg (connectionEnded starts a new one)
+  overlayOff(l, why, kill = true) {
+    const ov = l.overlay;
+    if (!ov || !ov.active) return;
+    Object.assign(ov, { active: false, off: why, slowSince: null, lagMs: 0 });
+    O.removeOverlayFile(ov.file);
+    ov.file = null;
+    if (!kill || !l.ff) return;
+    l.killedFor = 'overlay-off';
+    try {
+      l.ff.kill('SIGKILL');
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // The computer keeps falling behind the phone while re-encoding: turn the overlay off
+  checkOverlay(l, now) {
+    const ov = l.overlay;
+    if (!ov || !ov.active) return;
+    if (!l.ff || l.killedFor || l.status !== 'live') {
+      ov.slowSince = null;
+      return;
+    }
+    const lagging = ov.lagMs > this.overlayLagMs || l.ff.stdin.writableLength > MAX_QUEUE / 2 || l.connDropped > 0;
+    if (!lagging) {
+      ov.slowSince = null;
+      return;
+    }
+    if (!ov.slowSince) ov.slowSince = now;
+    if (now - ov.slowSince >= this.overlaySlowMs) this.overlayOff(l, 'overlay-too-slow');
+  }
+
   // Data stopped leaving while frames keep coming (a silently dead connection), or a connection that never starts
   // sending (a server that does not answer): end this ffmpeg; connectionEnded() then reconnects or fails
   checkStall(l) {
     if (!l.ff || l.killedFor) return;
     const now = Date.now();
+    this.checkOverlay(l, now);
+    if (l.killedFor) return;
     let why = null;
     if (l.status === 'live' && now - l.lastGrowth > this.stallMs) why = 'connection-stalled';
     else if (['connecting', 'reconnecting'].includes(l.status) && !l.lastBytes && now - l.connStart > this.connectTimeoutMs) why = 'server-timeout';
@@ -425,6 +529,7 @@ class LiveManager {
     if (l.ff.stdin.writableLength > MAX_QUEUE) {
       // the connection is not keeping up: drop frames until the next keyframe so the picture recovers cleanly
       l.relayDropped = (l.relayDropped || 0) + 1;
+      l.connDropped++;
       l.droppedFrames = l.relayDropped + (l.ffDropped || 0);
       l.waitKey = true;
       return;
@@ -490,6 +595,9 @@ class LiveManager {
       l.ffDropped = parseInt(v.drop_frames, 10) || 0;
       patch.droppedFrames = (l.relayDropped || 0) + l.ffDropped;
     }
+    // overlay: how far the re-encoded picture is behind what the phone has sent
+    if (l.overlay && l.overlay.active && outUs > 0) l.overlay.lagMs = Math.max(0, Math.round(l.lastTs - outUs / 1000));
+    if (l.connFrames > 0 && outUs > 0 && l.lastBytes > 0) l.connLive = true;
     if (['connecting', 'reconnecting'].includes(l.status) && l.connFrames > 0 && outUs > 0 && l.lastBytes > 0) {
       patch.status = 'live';
       if (!l.liveAt) patch.liveAt = Date.now();
@@ -546,6 +654,10 @@ class LiveManager {
     if (['ended', 'failed'].includes(l.status)) return;
     this.detach(l);
     clearTimeout(l.killTimer);
+    if (l.overlay) {
+      O.removeOverlayFile(l.overlay.file);
+      l.overlay.file = null;
+    }
     const patch = { status, reason: reason || null, endedAt: Date.now(), levelDb: null, attempts: extra && extra.attempts ? extra.attempts : 0 };
     if (l.reconnect) {
       patch.offlineMs = (l.offlineMs || 0) + (Date.now() - l.reconnect.since);

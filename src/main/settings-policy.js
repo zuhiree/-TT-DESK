@@ -124,6 +124,13 @@ const RULES = {
   desktopLayout: layout((k) => k.length <= 255 && (PKG.test(k) || SPECIAL.test(k))),
   widgetLayout: layout((k) => ['search', 'clock', 'media'].includes(k)),
   lastSerial: (v) => (v === '' || (typeof v === 'string' && SERIAL.test(v)) ? { value: v } : null),
+  // T09a: the live overlay (text drawn by the window; position and size from fixed lists)
+  liveOverlay: (v) => {
+    if (!isPlainObject(v) || Object.keys(v).some((k) => !['enabled', 'text', 'position', 'size'].includes(k))) return null;
+    if (typeof v.enabled !== 'boolean' || typeof v.text !== 'string' || v.text.length > 60 || /[\u0000-\u001f\u007f]/.test(v.text)) return null;
+    if (!['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'].includes(v.position) || !['s', 'm', 'l'].includes(v.size)) return null;
+    return { value: { enabled: v.enabled, text: v.text, position: v.position, size: v.size } };
+  },
   gamingTests,
   gamingEmulators,
 };

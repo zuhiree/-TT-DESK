@@ -132,3 +132,10 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 
 - The route decides from what TT Desk knows: installed apps, the emulator chosen for the console, and your own "It works / It doesn't work". It cannot know whether a game will actually run before you try it, so **Play** appears only after you confirm it (Android games installed on the device are Play from the start).
 - One emulator per console is used for all its games (the one chosen on the console page); choosing one per game is planned (T16b).
+
+## Overlay (T09a)
+
+- With an overlay the computer re-encodes the picture: some quality is lost compared with passing the phone's picture through, and it costs processor or graphics time. x264 (used when no hardware encoder works) can be too heavy for small computers at 1080p; TT Desk then turns the overlay off by itself.
+- Turning the overlay off during a stream restarts the connection: viewers see a short interruption.
+- The overlay is fixed for the stream (stop and go live again to change it). Text only for now; a picture/logo comes in T09b.
+- Hardware encoders were not tested here (no Mac/GPU in the test environment); TT Desk tests each one on your computer before using it.

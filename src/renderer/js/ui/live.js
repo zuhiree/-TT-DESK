@@ -5,9 +5,10 @@
 import { t } from '../i18n.js';
 import { icon, escapeHtml } from '../icons.js';
 import { dd } from '../bridge.js';
-import { on } from '../store.js';
+import { on, state } from '../store.js';
 import { toast } from './toast.js';
-import { liveWindows, applyLiveState } from '../controller.js';
+import { liveWindows, applyLiveState, liveWindowView } from '../controller.js';
+import * as OV from '../gaming/overlay-image.js';
 
 const PLATFORMS = [
   ['youtube', 'YouTube'],
@@ -88,6 +89,7 @@ export function mountLive(body, ctx) {
   clearInterval(gl.timer);
   gl.timer = setInterval(() => {
     if (st.body && gl.live && ['live', 'reconnecting'].includes(gl.live.status)) renderLiveClock();
+    drawPreview();
   }, 1000);
   dd.invoke('live:status').then((s) => {
     gl.live = s;
@@ -126,7 +128,14 @@ const REASON_KEYS = {
   'server-tls': 'gLrServerTls', 'server-unreachable': 'gLrServerUnreachable', 'bad-server': 'gLrBadServer', 'server-rejected': 'gLrServerRejected',
   'connection-lost': 'gLrConnectionLost', 'stream-failed': 'gLrStreamFailed', 'window-closed': 'gLrWindowClosed', 'app-closed': 'gLrAppClosed',
   'no-keyframe': 'gLrNoKeyframe', 'source-ended': 'gLrSourceEnded', busy: 'gLrBusy', 'check-needed': 'gLrCheckNeeded', 'connection-stalled': 'gLrStalled',
+  'overlay-off': 'gLrOverlayOff',
 };
+// why the overlay is not on the stream (T09a)
+const OVERLAY_WHY = {
+  'overlay-no-encoder': 'gOvNoEncoder', 'overlay-no-filter': 'gOvNoFilter', 'overlay-bad-image': 'gOvBadImage', 'overlay-too-big': 'gOvBadImage',
+  'overlay-no-file': 'gOvBadImage', 'overlay-too-slow': 'gOvTooSlow', 'overlay-failed': 'gOvFailed', 'check-needed': 'gOvCheckNeeded',
+};
+const ovWhy = (why) => t(OVERLAY_WHY[why] || 'gOvFailed');
 function reasonLine(reason, info) {
   const k = REASON_KEYS[reason];
   if (!k) return reason || '';
@@ -139,6 +148,7 @@ function itemLine(it) {
   if (it.id === 'destination') return t('gLiveOkDestination', platformName(i.platform), i.host || '');
   if (it.id === 'window') return t('gLiveOkWindow', i.keyframeInterval || 2);
   if (it.id === 'tool') return t('gLiveOkTool', i.version || '');
+  if (it.id === 'overlay') return i.use ? t('gOvWillUse', encoderName(i.encoder), fmtRate(i.kbps)) : `${t('gOvWontUse')} ${ovWhy(i.why)}`;
   if (it.id === 'sound') {
     if (i.source === 'phone') return i.shared ? t('gLiveSoundShared') : t('gLiveSoundOwn');
     return i.why === 'sound-old-android' ? t('gLiveSoundOldAndroid') : t('gLiveSoundUnavailable');
@@ -168,7 +178,7 @@ function renderGoLive() {
       : `<span class="g-live-bad">${escapeHtml(tool ? t('gLiveToolIncomplete', tool.version) : t('gLiveToolMissing'))}</span>`;
   const ended = gl.live && ['ended', 'failed'].includes(gl.live.status) ? endedHtml(gl.live) : '';
   const checklist = gl.check && gl.check.keyId === gl.keyId && gl.check.sessionId === gl.sessionId
-    ? `<ul class="g-live-checks">${gl.check.items.map((it) => `<li class="${it.ok ? (it.info && it.info.source === 'silent' ? 'ok warn' : 'ok') : 'bad'}">${icon(it.ok ? 'check' : 'close', 14)}<b>${escapeHtml(t(`gLiveItem${it.id[0].toUpperCase()}${it.id.slice(1)}`))}</b><span>${escapeHtml(itemLine(it))}</span></li>`).join('')}</ul>`
+    ? `<ul class="g-live-checks">${gl.check.items.map((it) => `<li data-item="${escapeHtml(it.id)}" class="${it.ok ? (it.info && (it.info.source === 'silent' || it.info.use === false) ? 'ok warn' : 'ok') : 'bad'}">${icon(it.ok ? 'check' : 'close', 14)}<b>${escapeHtml(t(`gLiveItem${it.id[0].toUpperCase()}${it.id.slice(1)}`))}</b><span>${escapeHtml(itemLine(it))}</span></li>`).join('')}</ul>`
     : `<p class="g-muted g-small">${escapeHtml(t('gLiveCheckFirst'))}</p>`;
   const keyName = (id) => {
     const k = keys.find((x) => x.id === id);
@@ -183,6 +193,7 @@ function renderGoLive() {
       <label>${escapeHtml(t('gLiveDest'))}${keys.length ? `<select class="g-live-key">${keys.map((k) => `<option value="${escapeHtml(k.id)}" ${k.id === gl.keyId ? 'selected' : ''}>${escapeHtml(entryName(k))} · ${escapeHtml(platformName(k.platform))}</option>`).join('')}</select>` : `<span class="g-muted g-small">${escapeHtml(t('gLiveNoKeys'))}</span>`}</label>
       <label>${escapeHtml(t('gLiveWindow'))}${wins.length ? `<select class="g-live-win">${wins.map((w) => `<option value="${escapeHtml(w.sessionId)}" ${w.sessionId === gl.sessionId ? 'selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select>` : `<span class="g-muted g-small">${escapeHtml(t('gLiveNoWindows'))}</span>`}</label>
       <div class="g-live-tool"><b>${escapeHtml(t('gLiveTool'))}</b><span>${toolLine}</span>${tool && tool.ok ? '' : `<button class="btn btn-small g-live-choose">${escapeHtml(t('gLiveChooseTool'))}</button>`}</div>
+      ${overlayHtml()}
       ${checklist}
       <div class="g-job-actions"><button class="btn btn-small g-live-check" ${gl.checking || !keys.length || !wins.length ? 'disabled' : ''}>${icon('check', 14)}${escapeHtml(gl.checking ? t('gLiveChecking') : t('gLiveCheck'))}</button>
         <button class="btn btn-small btn-danger g-live-go" ${checkMatches() && !gl.confirm ? '' : 'disabled'}>${icon('broadcast', 14)}${escapeHtml(t('gLiveStart'))}</button></div>
@@ -207,6 +218,7 @@ function renderGoLive() {
     gl.tool = await dd.invoke('live:tool', true).catch(() => null);
     renderGoLive();
   };
+  wireOverlay(host);
   host.querySelector('.g-live-check').onclick = runCheck;
   host.querySelector('.g-live-go').onclick = () => {
     gl.confirm = true;
@@ -231,7 +243,7 @@ async function runCheck() {
   gl.confirm = false;
   renderGoLive();
   try {
-    const r = await dd.invoke('live:check', gl.sessionId, gl.keyId);
+    const r = await dd.invoke('live:check', gl.sessionId, gl.keyId, await overlayOpts());
     gl.check = { ...r, keyId: gl.keyId, sessionId: gl.sessionId, at: Date.now() };
     const toolItem = r.items.find((i) => i.id === 'tool');
     if (toolItem && toolItem.ok) gl.tool = gl.tool && gl.tool.ok ? gl.tool : { ok: true, version: toolItem.info.version };
@@ -245,7 +257,7 @@ async function runCheck() {
 async function goLive() {
   gl.confirm = false;
   try {
-    gl.live = await dd.invoke('live:start', gl.sessionId, gl.keyId);
+    gl.live = await dd.invoke('live:start', gl.sessionId, gl.keyId, await overlayOpts());
     gl.check = null;
     gl.log = null;
     gl.showLog = false;
@@ -276,6 +288,7 @@ function liveHtml() {
       ${rc}
       <div class="g-small g-live-stats">${escapeHtml(t('gLiveStats', fmtRate(l.bitrateKbps), (l.frames || 0).toLocaleString(), (l.droppedFrames || 0).toLocaleString()))}</div>
       ${soundHtml(l.sound)}
+      ${liveOverlayHtml(l.overlay)}
       <div class="g-job-actions"><button class="btn btn-small btn-danger g-live-stop" ${l.status === 'stopping' ? 'disabled' : ''}>${icon('close', 14)}${escapeHtml(t('gLiveStop'))}</button></div>
     </div>`;
 }
@@ -456,4 +469,136 @@ async function remove(id) {
   st.confirm = null;
   if (st.form && st.form.id === id) st.form = null;
   await load();
+}
+
+// ------------------------------------------------------------------ overlay (T09a)
+
+const ENCODER_NAMES = { libx264: 'x264', h264_videotoolbox: 'Apple VideoToolbox', h264_nvenc: 'NVIDIA NVENC', h264_qsv: 'Intel Quick Sync', h264_amf: 'AMD AMF' };
+const encoderName = (n) => ENCODER_NAMES[n] || n || '';
+
+function ovSettings() {
+  const v = (state.settings && state.settings.liveOverlay) || {};
+  return {
+    enabled: v.enabled === true,
+    text: typeof v.text === 'string' ? v.text : '',
+    position: OV.POSITIONS.includes(v.position) ? v.position : 'top-left',
+    size: ['s', 'm', 'l'].includes(v.size) ? v.size : 'm',
+  };
+}
+
+let saveTimer = 0;
+function saveOverlay(patch) {
+  const next = { ...ovSettings(), ...patch };
+  state.settings = { ...(state.settings || {}), liveOverlay: next };
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    dd.invoke('settings:set', { liveOverlay: ovSettings() }).then((s) => {
+      if (s) state.settings = s;
+    }).catch(() => {});
+  }, 300);
+  return next;
+}
+
+// The size of the chosen window's picture (what the overlay is drawn for)
+function pictureSize() {
+  const v = liveWindowView(gl.sessionId);
+  return v && v.width && v.height ? { width: v.width, height: v.height } : { width: 1280, height: 720 };
+}
+
+// What the check and the start get: the picture (PNG bytes) and a position name, or nothing
+async function overlayOpts() {
+  const o = ovSettings();
+  if (!o.enabled || !OV.cleanText(o.text)) return {};
+  const { width, height } = pictureSize();
+  const c = OV.overlayCanvas(o.text, { size: o.size, videoWidth: width, videoHeight: height });
+  if (!c) return {};
+  return { overlay: { png: await OV.canvasPng(c), position: o.position } };
+}
+
+const POS_KEYS = { 'top-left': 'gOvTopLeft', 'top-center': 'gOvTopCenter', 'top-right': 'gOvTopRight', 'bottom-left': 'gOvBottomLeft', 'bottom-center': 'gOvBottomCenter', 'bottom-right': 'gOvBottomRight' };
+
+function overlayHtml() {
+  const o = ovSettings();
+  const empty = o.enabled && !OV.cleanText(o.text);
+  return `<div class="g-ov">
+      <label class="g-ov-on"><input type="checkbox" class="g-ov-enable" ${o.enabled ? 'checked' : ''}> <b>${escapeHtml(t('gOvTitle'))}</b></label>
+      ${o.enabled ? `<div class="g-ov-fields">
+        <label>${escapeHtml(t('gOvText'))}<input type="text" class="g-ov-text" maxlength="${OV.MAX_TEXT}" spellcheck="false" dir="auto" placeholder="${escapeHtml(t('gOvTextHint'))}" value="${escapeHtml(o.text)}"></label>
+        <label>${escapeHtml(t('gOvPosition'))}<select class="g-ov-pos">${OV.POSITIONS.map((p) => `<option value="${p}" ${p === o.position ? 'selected' : ''}>${escapeHtml(t(POS_KEYS[p]))}</option>`).join('')}</select></label>
+        <label>${escapeHtml(t('gOvSize'))}<select class="g-ov-size">${['s', 'm', 'l'].map((z) => `<option value="${z}" ${z === o.size ? 'selected' : ''}>${escapeHtml(t(`gOvSize${z.toUpperCase()}`))}</option>`).join('')}</select></label>
+      </div>
+      <div class="g-ov-preview-box"><canvas class="g-ov-preview" width="480" height="270"></canvas><span class="g-small g-muted">${escapeHtml(t('gOvPreview'))}</span></div>
+      ${empty ? `<p class="g-note g-small g-ov-empty">${escapeHtml(t('gOvEmpty'))}</p>` : ''}
+      <p class="g-muted g-small">${escapeHtml(t('gOvCost'))}</p>` : `<p class="g-muted g-small">${escapeHtml(t('gOvOffNote'))}</p>`}
+    </div>`;
+}
+
+function wireOverlay(host) {
+  const en = host.querySelector('.g-ov-enable');
+  if (en) en.onchange = () => {
+    saveOverlay({ enabled: en.checked });
+    gl.check = null; // the check covers the overlay: it has to run again
+    gl.confirm = false;
+    renderGoLive();
+  };
+  const text = host.querySelector('.g-ov-text');
+  if (text) text.oninput = () => {
+    const before = !!OV.cleanText(ovSettings().text);
+    saveOverlay({ text: text.value.slice(0, OV.MAX_TEXT) });
+    if (before !== !!OV.cleanText(text.value)) {
+      // the overlay appears or disappears: the check has to cover it
+      gl.check = null;
+      gl.confirm = false;
+      const box = host.querySelector('.g-ov-empty');
+      if (box) box.remove();
+      const go = host.querySelector('.g-live-go');
+      if (go) go.disabled = true;
+    }
+    drawPreview();
+  };
+  const pos = host.querySelector('.g-ov-pos');
+  if (pos) pos.onchange = () => {
+    saveOverlay({ position: pos.value });
+    drawPreview();
+  };
+  const size = host.querySelector('.g-ov-size');
+  if (size) size.onchange = () => {
+    saveOverlay({ size: size.value });
+    drawPreview();
+  };
+  drawPreview();
+}
+
+// The chosen window's current picture, scaled, with the overlay drawn where the stream will have it
+function drawPreview() {
+  const cv = st.body && st.body.querySelector('.g-ov-preview');
+  if (!cv) return;
+  const o = ovSettings();
+  const v = liveWindowView(gl.sessionId);
+  const { width, height } = pictureSize();
+  const scale = Math.min(480 / width, 270 / height);
+  cv.width = Math.max(1, Math.round(width * scale));
+  cv.height = Math.max(1, Math.round(height * scale));
+  const g = cv.getContext('2d');
+  g.fillStyle = '#0b0d14';
+  g.fillRect(0, 0, cv.width, cv.height);
+  if (v && v.canvas && v.canvas.width) {
+    try {
+      g.drawImage(v.canvas, 0, 0, cv.width, cv.height);
+    } catch {
+      /* the window has no picture yet */
+    }
+  }
+  const ov = OV.overlayCanvas(o.text, { size: o.size, videoWidth: width, videoHeight: height });
+  if (!ov) return;
+  const at = OV.overlayPlace(o.position, width, height, ov.width, ov.height);
+  g.drawImage(ov, at.x * scale, at.y * scale, ov.width * scale, ov.height * scale);
+  cv.dataset.overlay = `${o.position}|${o.size}|${ov.width}x${ov.height}`;
+}
+
+// While live: is the overlay on, and if not, why
+function liveOverlayHtml(ov) {
+  if (!ov) return '';
+  const line = ov.active ? t('gOvLiveOn', encoderName(ov.encoder), fmtRate(ov.kbps)) : `${t('gOvLiveOff')} ${ovWhy(ov.off)}`;
+  return `<div class="g-small g-live-ov ${ov.active ? 'on' : 'off'}"><b>${escapeHtml(t('gOvTitleShort'))}</b><span>${escapeHtml(line)}</span></div>`;
 }

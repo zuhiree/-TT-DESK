@@ -1,10 +1,24 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06) → `gaming/t08c-reconnect` (T08c) → `gaming/t11-console-apps` (T11) → `gaming/t16a-routing` (T16a); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06) → `gaming/t08c-reconnect` (T08c) → `gaming/t11-console-apps` (T11) → `gaming/t16a-routing` (T16a) → `gaming/t09a-overlay` (T09a); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
+
+**T09a — Text overlay on live streams: COMPLETED** (tested end to end with the real ffmpeg and a local RTMP server; needs a check on your Mac with a real platform).
+
+**Text overlay (T09a).** In TT Live Studio, **Text overlay on the stream** puts your text (for example your channel name) on the game picture. You choose the position (6 places) and size (small/medium/large), and a preview shows the overlay on the chosen window's current picture.
+- The text is drawn by TT Desk's window, so Arabic and every other script show correctly. Only a PNG picture reaches the main process, and it is checked there (real PNG, at most 2 MB and 4096 px). The picture is written to a private temporary file (owner-only) and deleted when the stream ends. The position is one of a fixed list; nothing you type reaches ffmpeg's arguments.
+- Off (the default): the phone's picture is passed through untouched, exactly as before.
+- On: this computer re-encodes the picture. TT Desk picks the encoder once per ffmpeg with a one-second test encode:
+  - Mac: Apple VideoToolbox, then x264.
+  - Windows: NVIDIA NVENC, Intel Quick Sync, AMD AMF, then x264.
+  - Linux: NVENC, then x264.
+  - Settings: constant bitrate (2.5 / 4 / 6 Mbps for 480p / 720p / 1080p and up) and a keyframe every 2 seconds.
+- The check shows an **Overlay** item: drawn and re-encoded with which encoder at which bit rate, or "the stream will go out without it" with the reason. It never blocks going live.
+- **If the computer cannot keep up** (more than 3 s behind the phone for 8 s, or frames dropped because the encoder's queue is full), TT Desk turns the overlay off by itself and reconnects with the phone's picture passed through. Viewers see a short reconnection; Live Studio says why. If re-encoding fails to start at all, the stream goes on without the overlay.
+- The overlay is fixed for the whole stream; to change it, stop and go live again.
 
 **T16a — One answer to "how does this game run?" shared by every page: COMPLETED** (tested in the demo and in the real app).
 
@@ -68,6 +82,7 @@ The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It
 | T08c | Streams reconnect after short drops: 6 attempts with growing waits, stall and connect time limits, RECONNECTING state with off-air time, totals | 2026-12-15 | Completed (tested with a local server going away and back) |
 | T11 | PS5/PS4 and Xbox Series/One through the makers' own Remote Play / Cloud gaming: detect, open in a game window ready for streaming, Google Play page, honest requirements and warnings | 2026-12-15 | Completed (needs a check with your phone, console and accounts) |
 | T16a | One routing decision per game (Show / Play / Try / reason) and per console-page option, used by every Gaming Center page | 2026-12-15 | Completed |
+| T09a | Text overlay on live streams: drawn by the window, re-encoded on the computer (hardware encoder when one works), automatic fall-back when the computer cannot keep up | 2026-12-16 | Completed (needs a check on your Mac with a real platform) |
 
 ## Current task
 
@@ -75,39 +90,47 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T09a — Text and picture overlay on a live stream.** Add your channel name, a logo or a "Live from my phone" line on top of the game picture in TT Live Studio, with a live preview and a position/size choice. An overlay means the computer has to re-encode the picture (today the phone's picture is passed through untouched). T09a would measure the cost on your computer and turn the overlay off by itself if the computer cannot keep up. (Alternative: **T16b** — choose a different emulator for one game instead of the whole console, using the T16a route.)
+**T09b — Your logo or picture on the stream.** Choose a PNG or JPG file (for example your channel logo) with the computer's file picker, set its corner and size, see it in the preview, and stream it on top of the game. It can be used together with the text overlay. It uses the same re-encoding, checks and automatic fall-back as T09a. (Alternative: **T16b** — choose a different emulator for one game.)
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
-| T09–T10 | TT Live Studio: overlays (webcam, text), PC capture | T08c | Your stream keys |
+| T09b–T10 | TT Live Studio: picture/logo overlay (T09b), webcam, PC capture (T10) | T09a | Your stream keys |
 | T16b | Routing: a different emulator for one game; remember the choice per game | T16a | — |
 | T18 | OAuth sign-in for streaming platforms | T08 | Developer apps |
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (T16a)
+## Files modified in this session (T09a)
 
 New:
-- `src/renderer/js/gaming/route.js` — `METHOD_STATE` (available / partial / official / not-yet for each of the 7 methods), `gameRoute()` (Show / Play / Try / none + reason, runs on, picture made on, engine, verified, tested, next step), `emulatorActions()` and `remoteActions()` (the buttons of console-page rows; only https pages).
-- `test/gaming-route.test.mjs` — 8 tests, including every status × running × device combination against the library rules, and a check that `gaming.js` does not decide Play/Try itself.
+- `src/main/encoder.js` — picks the video encoder with a one-second test encode (hardware first, x264 last); constant bitrate from the picture size; a keyframe every 2 s; remembered per ffmpeg.
+- `src/main/overlay.js` — checks the overlay PNG; overlay filter for the 6 fixed positions; private temporary file, deleted at the end.
+- `src/renderer/js/gaming/overlay-image.js` — draws the text (any script) into a transparent PNG; the same placement rule as the main process, for the preview.
+- `test/live-overlay.test.js` — 12 tests, 2 of them end to end with the real ffmpeg and a local RTMP server.
 
 Changed:
-- `src/renderer/js/ui/gaming.js` — every start button, label, reason and console-page option comes from `route.js` (`routeOf`, `startButton`, `whyText`, `startText`, `optionButtons`, `runOption`); Gaming Home legend from `METHOD_STATE`.
-- `src/renderer/js/gaming/library.js` — console game entries say when an installed emulator cannot take a game folder (`emulatorNoFolders`).
-- `src/renderer/js/i18n.js` — 6 new texts in English and Arabic.
-- The six `TT_DESK_GAMING_*.md` files.
+- `src/main/live.js` — overlay item in the check; re-encode path with the overlay; lag and dropped-frame guard; turns the overlay off and reconnects with the phone's picture (too slow), or goes on without it (re-encoding failed to start); the picture file is removed when the stream ends.
+- `src/main/main.js` — `live:check` / `live:start` take only the overlay picture bytes and a position name.
+- `src/main/settings-policy.js`, `src/main/config.js` — `liveOverlay` setting (on/off, text ≤ 60 characters, position, size).
+- `src/renderer/js/ui/live.js` — overlay controls, preview of the window's picture with the overlay, overlay line while live and in the check.
+- `src/renderer/js/controller.js` — `liveWindowView()` (the window's canvas and picture size, for the preview).
+- `src/renderer/js/mock.js` — demo: overlay in the check and while live; `?slow=1` (computer too slow), `?encoder=none`.
+- `src/renderer/js/i18n.js` — 31 new texts in English and Arabic; the Live Studio note now says when the picture is re-encoded.
+- `src/renderer/css/app.css` and the six `TT_DESK_GAMING_*.md` files.
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **174 passed, 0 failed** (166 before + 8) |
-| Strings | 735/735 in English and Arabic, 0 missing |
-| T16a UI in the demo (14): every library game has one button or one reason; Android Gaming, PlayStation and Xbox pages agree with the library for every game (10 games, 8 console rows); "It fails" → still Try with its line; "It works" → Play on every page; Gaming Home legend; every console-page button is a route option and Google Play still opens; Arabic reason and Try; TV box | **14/14** |
-| Earlier UI checks re-run | T11 30/30, T08c 9/9, T06 17/17, T08b 6/6, T08a 17/17, T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
-| Real Electron 43.8.13 | **2/2** (legend and routes in the app) + T11 smoke 4/4 |
+| `npm test` | **186 passed, 0 failed** (174 before + 12) |
+| End to end, real ffmpeg 6.1.1 + local RTMP server | The server received H.264 + AAC at the same size. The overlay box was white in the bottom-right corner while the rest of the game stayed blue. Keyframes came exactly every 2 s. On this computer the encoder picked was x264; NVENC is listed by this ffmpeg but failed its test encode (no NVIDIA card) and was skipped. With the guard forced, the overlay was turned off after 2 s and the stream reconnected: the second connection had the phone's own picture (blue corner) and the overlay file was deleted. |
+| Strings | 766/766 in English and Arabic, 0 missing |
+| T09a UI in the demo (17): off by default; turning it on needs a new check; text/position/size/preview/cost note; preview shows the window's picture with the overlay at the chosen place; settings kept; check item with encoder and bit rate; a real PNG (not the text) sent with the check and the start; "On — re-encoded with …" while live; typing keeps focus; slow computer → "Off — …" with the stream still live; no encoder (Arabic) → warning, Go LIVE still allowed | **17/17** |
+| Earlier UI checks re-run | T08a 17/17, T08b 6/6, T08c 9/9, T07b 15/15, T06 17/17 |
+| Real Electron 43.8.13 | **5/5** (setting saved / bad one refused; controls with saved values; Arabic + Latin PNG; overlay through IPC) |
+| Hardware encoders (VideoToolbox, NVENC, Quick Sync, AMF) on real machines | **Not possible here** — the test encode decides on your computer |
 
 ## Known problems
 
@@ -160,4 +183,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–T11 with your phone, controller, external drive and console (see the report), then write CONTINUE DEVELOPMENT for the next task (T09a recommended).
+2. Check T01–T11 and T09a with your phone, controller, external drive, console and a real platform (see the report), then write CONTINUE DEVELOPMENT for the next task (T09b recommended).

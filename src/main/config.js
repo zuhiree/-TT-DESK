@@ -27,6 +27,7 @@ const DEFAULTS = {
   serverPath: '',
   scrcpyPath: '',
   ffmpegPath: '', // TT Live Studio: the user's own ffmpeg, chosen with the file picker
+  liveOverlay: { enabled: false, text: '', position: 'top-left', size: 'm' }, // TT Live Studio overlay (T09a)
   pinnedTaskbar: [],
   pinnedDesktop: ['__mirror__'],
   desktopLayout: {}, // pkg -> { x, y } as fractions of the desktop

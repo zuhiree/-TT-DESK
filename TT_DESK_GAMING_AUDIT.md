@@ -164,3 +164,10 @@ Connect screen and components panel; USB/Wi-Fi/pairing; desktop, wallpapers, wid
 
 - Before: each page computed its own button (library details, emulated details, Android rows, console rows, console-page emulator rows, T11 rows) from `canPlay`/`canTry` or inline checks; reasons were partly generic ("Device not connected" shown for any non-startable emulated game with an emulator).
 - After: one pure module (`gaming/route.js`) for game actions, reasons and console-page options; `ui/gaming.js` renders and runs what it returns. No new IPC, no main-process change.
+
+## Update 2026-12-16 — T09a
+
+- New input from the window: overlay PNG bytes + a position name on `live:check` / `live:start` (main keeps only those two fields; position from a fixed list; PNG checked: signature, IHDR, ≤ 4096 px, ≤ 2 MB). The text itself stays in the window. New setting `liveOverlay` in the allow-list (text ≤ 60 chars, no control characters).
+- New files: the overlay PNG in the OS temp folder, mode 0600, removed when the stream ends, fails or the overlay is turned off.
+- New processes: one-second ffmpeg test encodes per encoder (lavfi colour source to the null muxer, nothing written).
+- No new channels, no stream-key handling changes; the key is still redacted from everything ffmpeg prints.

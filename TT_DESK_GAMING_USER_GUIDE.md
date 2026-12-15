@@ -126,9 +126,22 @@ Every game in the Gaming Center gets the same button on every page:
 - **Try** — TT Desk can really start it, but nobody has confirmed it works (or you marked **It doesn't work**). After playing, tell TT Desk with **It works** / **It doesn't work**.
 - **No button** — the panel says why: the device is not connected, the game is on another device, no emulator TT Desk can start it in is installed (with a button to the console page), the installed emulator cannot take a game folder, or TT Desk cannot run games this way yet.
 
+## Text overlay on a live stream
+
+In **Gaming Center → TT Live Studio**, under the game window:
+1. Tick **Text overlay on the stream** and type your text (up to 60 characters, any language).
+2. Choose the **Position** and **Size**. The **Preview** shows the overlay on the window's current picture, as viewers will see it.
+3. Press **Check**. The **Overlay** line says which encoder your computer will use and at which bit rate, or that the stream will go out without the overlay, and why.
+4. Go LIVE as usual. While live, the **Overlay** line says whether it is on.
+
+Good to know:
+- With the overlay on, your computer re-encodes the picture. On a Mac it uses Apple's hardware encoder when that works, which is light; otherwise x264, which needs a strong processor.
+- If the computer cannot keep up, TT Desk turns the overlay off by itself and the stream goes on with the phone's own picture. Viewers see a short reconnection.
+- To change the text during a stream, stop and go live again.
+
 ## Coming next
 
-Text and picture overlays on live streams (T09a). See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Your logo or a picture on the stream (T09b). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

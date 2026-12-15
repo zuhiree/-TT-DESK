@@ -827,3 +827,14 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-con-off .g-remote .g-emu { opacity: 1; }
 .g-rm-optional { opacity: 0.85; }
 .g-remote .g-emu-name small { color: var(--g-soft); margin-inline-start: 6px; font-size: 11.5px; }
+
+/* TT Desk Gaming T09a: text overlay on live streams */
+.g-ov { border-top: 1px solid var(--g-line, rgba(255,255,255,0.08)); padding-top: 10px; margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+.g-ov-on { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.g-ov-fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+.g-ov-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.g-ov-preview-box { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.g-ov-preview { border-radius: 8px; background: #0b0d14; max-width: 100%; border: 1px solid rgba(255,255,255,0.08); }
+.g-live-ov { display: flex; gap: 8px; align-items: baseline; }
+.g-live-ov.off span { color: var(--warn, #f0b429); }
+@media (max-width: 720px) { .g-ov-fields { grid-template-columns: 1fr; } }

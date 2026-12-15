@@ -2,6 +2,15 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-16 — T09a: text overlay on live streams
+
+- TT Live Studio: **Text overlay on the stream** — your text on the game picture, 6 positions, 3 sizes, with a preview on the chosen window's current picture. The setting is kept. Arabic and every other script are drawn by the window.
+- Off by default: the phone's picture is passed through untouched as before. On: this computer re-encodes the picture. The encoder is chosen by a one-second test: Apple VideoToolbox on Mac; NVENC, Quick Sync or AMF on Windows; x264 otherwise. It uses constant bitrate and a keyframe every 2 seconds.
+- The check gets an **Overlay** item (encoder and bit rate, or why the stream will go out without it); it never blocks going live.
+- When the computer cannot keep up, the overlay is turned off by itself and the stream reconnects with the phone's picture; if re-encoding fails to start, the stream goes on without it. Live Studio says why.
+- Only a checked PNG and a position name reach the main process; the picture is a private temporary file, deleted when the stream ends.
+- 12 new tests (186/186), 2 of them end to end with the real ffmpeg.
+
 ## 2026-12-15 — T16a: one answer to "how does this game run?" on every page
 
 - New `route.js` decides, for every game, the one button it gets — **Show window**, **Play** (verified), **Try** (a real way to start it, not confirmed) — or no button with the reason (device not connected, game on another device, no emulator TT Desk can start it in, the emulator cannot take a game folder, not possible in TT Desk yet).

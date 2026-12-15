@@ -181,32 +181,46 @@ export function createMock() {
     },
     // T08a: going live in the demo is simulated (nothing is sent anywhere)
     'live:tool': () => (new URLSearchParams(location.search).get('ffmpeg') === 'none' ? null : { path: '/usr/local/bin/ffmpeg', version: '7.1', rtmp: true, rtmps: true, flv: true, aac: true, ok: true }),
-    'live:check': (sessionId, keyId) => {
+    'live:check': (sessionId, keyId, opts) => {
       const k = demoKeys.find((x) => x.id === keyId);
+      const q = new URLSearchParams(location.search);
+      // T09a: the overlay picture the page sent (kept for the screen tests); ?encoder=none: no working encoder
+      const ov = opts && opts.overlay;
+      if (ov) (window.__ttOverlays ||= []).push({ at: 'check', bytes: ov.png.length, png: ov.png[0] === 0x89 && ov.png[1] === 0x50, position: ov.position });
+      const ovItem = ov ? { id: 'overlay', ok: true, info: q.get('encoder') === 'none' ? { use: false, why: 'overlay-no-encoder' } : { use: true, encoder: 'h264_videotoolbox', kbps: 6000, position: ov.position } } : null;
       const noTool = new URLSearchParams(location.search).get('ffmpeg') === 'none';
       const items = [
         k ? { id: 'destination', ok: true, info: { platform: k.platform, host: k.host } } : { id: 'destination', ok: false, reason: 'key-missing' },
         demoSessions.has(sessionId) ? { id: 'window', ok: true, info: { keyframeInterval: 2, bitRate: 8000000 } } : { id: 'window', ok: false, reason: 'window-missing' },
         { id: 'sound', ok: true, info: new URLSearchParams(location.search).get('sound') === 'none' ? { source: 'silent', why: 'sound-old-android' } : { source: 'phone', shared: false } },
         noTool ? { id: 'tool', ok: false, reason: 'tool-missing' } : { id: 'tool', ok: true, info: { version: '7.1' } },
+        ...(ovItem ? [ovItem] : []),
         k ? { id: 'server', ok: true, info: { host: k.host, port: 443 } } : { id: 'server', ok: false, reason: 'key-missing' },
       ];
-      demoLive.check = { sessionId, keyId, ok: items.every((i) => i.ok) };
+      demoLive.check = { sessionId, keyId, ok: items.every((i) => i.ok), overlay: ovItem && ovItem.info };
       return { ok: demoLive.check.ok, items, checkedAt: Date.now() };
     },
-    'live:start': (sessionId, keyId) => {
+    'live:start': (sessionId, keyId, opts) => {
       const c = demoLive.check;
+      const ov = opts && opts.overlay;
+      if (ov) (window.__ttOverlays ||= []).push({ at: 'start', bytes: ov.png.length, png: ov.png[0] === 0x89 && ov.png[1] === 0x50, position: ov.position });
       if (!c || !c.ok || c.sessionId !== sessionId || c.keyId !== keyId) throw new Error('check-needed');
       const k = demoKeys.find((x) => x.id === keyId);
       demoLive.check = null;
       demoLive.dropped = 0;
       const silent = new URLSearchParams(location.search).get('sound') === 'none';
       demoLive.state = { id: `live-${Date.now()}`, sessionId, keyId, platform: k.platform, host: k.host, status: 'connecting', startedAt: Date.now(), liveAt: null, endedAt: null, frames: 0, droppedFrames: 0, bitrateKbps: 0, sentBytes: 0, reason: null, detail: null,
-        sound: { source: 'silent', why: silent ? 'sound-unavailable' : 'sound-starting', levelDb: null, silentMs: 0 } };
+        sound: { source: 'silent', why: silent ? 'sound-unavailable' : 'sound-starting', levelDb: null, silentMs: 0 },
+        overlay: !ov ? null : c.overlay && c.overlay.use ? { active: true, encoder: c.overlay.encoder, kbps: c.overlay.kbps, position: ov.position, off: null, lagMs: 0 } : { active: false, off: c.overlay ? c.overlay.why : 'check-needed', lagMs: 0 } };
       const tick = () => {
         const s = demoLive.state;
         if (!s || !['connecting', 'live', 'reconnecting'].includes(s.status)) return;
         if (s.status === 'connecting') Object.assign(s, { status: 'live', liveAt: Date.now(), reconnect: null, reconnects: 0, offlineMs: 0 });
+        // ?slow=1 (T09a): the computer cannot keep up with the overlay; it is turned off after 3 s and the stream carries on
+        if (new URLSearchParams(location.search).get('slow') === '1' && s.overlay && s.overlay.active && s.status === 'live' && Date.now() - s.liveAt > 3000) {
+          s.overlay = { ...s.overlay, active: false, off: 'overlay-too-slow', lagMs: 0 };
+          Object.assign(s, { reconnects: (s.reconnects || 0) + 1, offlineMs: (s.offlineMs || 0) + 800 });
+        }
         // ?drop=1: the connection drops after 3 s and comes back 3 s later (T08c)
         const drop = new URLSearchParams(location.search).get('drop') === '1';
         if (drop && s.status === 'live' && !s.reconnects && !demoLive.dropped && Date.now() - s.liveAt > 3000) {

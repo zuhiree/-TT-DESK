@@ -275,8 +275,14 @@ function registerIpc() {
   };
   live = new LiveManager({ sessions: () => sessions, streamKeys, tool, emit: (state) => send('live:event', state), openAudio, deviceInfo: (serial) => adb.info(serial) });
   handle('live:tool', (force) => tool(!!force));
-  handle('live:check', (sessionId, keyId) => live.check(sessionId, keyId));
-  handle('live:start', (sessionId, keyId) => live.start(sessionId, keyId));
+  // T09a: only an overlay picture (bytes) and a position name are taken from the window; both are checked again in live.js
+  const liveOpts = (o) => {
+    const ov = o && o.overlay;
+    if (!ov || !(ov.png instanceof Uint8Array) || typeof ov.position !== 'string') return {};
+    return { overlay: { png: Buffer.from(ov.png.buffer, ov.png.byteOffset, ov.png.byteLength), position: ov.position.slice(0, 20) } };
+  };
+  handle('live:check', (sessionId, keyId, opts) => live.check(sessionId, keyId, liveOpts(opts)));
+  handle('live:start', (sessionId, keyId, opts) => live.start(sessionId, keyId, liveOpts(opts)));
   handle('live:stop', () => live.stop('user'));
   handle('live:status', () => live.status());
   handle('live:log', () => live.log());

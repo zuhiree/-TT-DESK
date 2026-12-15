@@ -563,6 +563,12 @@ export function liveWindows() {
   return wm.windows.filter((w) => w.kind === 'stream' && !w.closed && w.view && w.streamReady).map((w) => ({ sessionId: w.view.id, name: w.view.name || w.title }));
 }
 
+// The picture of a window offered to TT Live Studio (T09a overlay preview): its canvas and video size
+export function liveWindowView(sessionId) {
+  const w = wm && wm.windows.find((x) => x.kind === 'stream' && !x.closed && x.view && x.view.id === sessionId && x.streamReady);
+  return w ? { canvas: w.view.canvas, width: w.view.videoW || 0, height: w.view.videoH || 0 } : null;
+}
+
 export function windowManager() {
   return wm;
 }

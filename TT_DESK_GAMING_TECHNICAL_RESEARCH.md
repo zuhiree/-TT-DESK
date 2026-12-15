@@ -377,3 +377,17 @@ Sources: play.google.com (com.playstation.remoteplay, com.scee.psxandroid, com.m
 8. Otherwise → `no-launch`.
 
 The unit tests check this against the older `canPlay`/`canTry` rules for every status × running × device combination (they agree, except that a running game is always shown) and read `ui/gaming.js` to make sure it does not decide Play/Try itself. Console-page rows use `emulatorActions()` / `remoteActions()`; web options must be `https://`.
+
+
+## T09a — overlay and re-encoding (2026-12-16)
+
+- **Why re-encode.** An overlay changes the pixels, so the phone's H.264 cannot be passed through; ffmpeg decodes it, draws the overlay (`overlay` filter, `eof_action=repeat` for a one-frame picture) and encodes again. Without an overlay nothing changes (stream copy).
+- **Why the window draws the text.** ffmpeg's `drawtext` needs a font file and libfreetype, and shapes Arabic only with extra libraries (fribidi/harfbuzz) that many builds lack. Chromium's canvas shapes every script, so the window draws the text into a transparent PNG and ffmpeg only places the picture. The main process checks the PNG (signature, IHDR size ≤ 4096, ≤ 2 MB) and never puts user text in ffmpeg's arguments.
+- **Platform settings used.** YouTube's live encoder settings page asks for a keyframe every 2 seconds (never more than 4) and constant bitrate (CBR). TT Desk forces a keyframe every 2 s (`-force_key_frames expr:gte(t,n_forced*2)`, plus `-g 120`) and uses CBR at 2.5 / 4 / 6 Mbps for ≤480p / ≤720p / larger. 6 Mbps stays within Twitch's usual 6000 kbps and YouTube's 1080p ranges. Sources: support.google.com/youtube/answer/2853702; Restream's summary of Twitch settings (support.restream.io).
+- **Encoders.** An encoder listed by `ffmpeg -encoders` may still not work (no GPU, missing driver). TT Desk tries each candidate for one second with the exact stream settings:
+  - Mac: `h264_videotoolbox`, then `libx264`.
+  - Windows: `h264_nvenc`, `h264_qsv`, `h264_amf`, then `libx264`.
+  - Linux: `h264_nvenc`, then `libx264`.
+  - The first that works is remembered for that ffmpeg. Seen here: this ffmpeg 6.1.1 lists NVENC, but its test encode failed (no NVIDIA card) and x264 was used.
+- **Keeping up.** ffmpeg's `-progress` gives `out_time_us`, the position of what has been encoded and sent. The relay knows how much picture the phone has sent. Lag over 3 s for 8 s, or frames dropped because ffmpeg's input queue is full (> 8 MB), means the computer is too slow. The overlay is then turned off and the connection restarted with stream copy, counted as a reconnection. An encoder/filter error before anything is sent turns the overlay off without counting a reconnection.
+- **Not verified here:** VideoToolbox, NVENC, Quick Sync and AMF on real machines (the test encode decides on the user's computer); behaviour with a real platform's ingest server.
