@@ -104,7 +104,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Stream keys saved encrypted (T07b, first piece of TT Live Studio), a Performance Center for the phone while playing (T06), then streaming. See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Going live with a game window to one of your saved destinations (T08), a Performance Center for the phone while playing (T06). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 
@@ -113,3 +113,12 @@ Online games have their own rules about key-mapping tools. Check them before usi
 ## Settings and safety
 
 TT Desk's own screens can only change the settings they show, within the values they offer (for example the video bit rate is kept between 1 and 50 Mbps; type 200 and TT Desk saves and shows 50). The programs TT Desk runs (adb, scrcpy) are chosen only in **Settings → Components → Choose**, and a custom wallpaper only with **Settings → General → Custom image**. This keeps anything shown inside TT Desk from changing which programs it runs.
+
+## TT Live Studio: your stream keys
+
+1. Open **Gaming Center → TT Live Studio** and click **Add a stream key**.
+2. Choose the platform, give it a name if you like, and paste the **server URL** and the **stream key** from your platform's streaming page (YouTube Studio, Twitch Creator Dashboard, Kick dashboard, Facebook Live Producer). The server must start with `rtmp://` or `rtmps://`.
+3. Click **Save encrypted**. The key is encrypted by your computer's own key store (Keychain on Mac, Windows' protected storage, the keyring on Linux). From then on TT Desk only shows the name, the platform, the server name and the date — never the key, and it never writes it to logs or settings.
+4. **Replace** changes the name, the server or the key; leave the server or the key empty to keep the saved one. **Delete** asks first.
+
+If TT Desk says it cannot save keys securely (Linux without a keyring), start GNOME Keyring or KWallet and restart TT Desk. Going live from TT Desk comes in the next update; saved keys are not used yet. Treat your stream key like a password: anyone who has it can stream to your channel.

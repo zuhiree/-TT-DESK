@@ -10,6 +10,7 @@ export function createMock() {
     widgets: { search: true, clock: true, media: true }, gameHints: true, openMode: 'window', desktopLayout: {}, widgetLayout: {},
   };
   let profiles = {};
+  const demoKeys = []; // T07b demo stream keys (memory only)
   const now = Date.now();
   const apps = [
     ['Camera', 'com.sec.android.app.camera', true], ['Settings', 'com.android.settings', true], ['Clock', 'com.sec.android.app.clockpackage', true],
@@ -122,6 +123,36 @@ export function createMock() {
       return true;
     },
     'transfer:list': () => (window.__ttJob ? [{ ...window.__ttJob }] : []),
+    // T07b: stream keys in the demo stay in memory and, like the real app, are never returned to the page.
+    // ?keys=insecure shows the "no secure storage" case.
+    'keys:status': () => (new URLSearchParams(location.search).get('keys') === 'insecure' ? { secure: false, reason: 'no-keyring', store: 'basic_text' } : { secure: true, reason: null, store: 'demo' }),
+    'keys:list': () => demoKeys.map(({ secret, ...pub }) => ({ ...pub })),
+    'keys:save': (e = {}) => {
+      if (new URLSearchParams(location.search).get('keys') === 'insecure') throw new Error('not-secure:no-keyring');
+      if (!['youtube', 'twitch', 'kick', 'facebook', 'custom'].includes(e.platform)) throw new Error('bad-platform');
+      if ((e.label || '').length > 60) throw new Error('bad-label');
+      const old = e.id ? demoKeys.find((k) => k.id === e.id) : null;
+      if (e.id && !old) throw new Error('not-found');
+      const server = e.server || (old && old.secret.server) || '';
+      const key = e.key || (old && old.secret.key) || '';
+      const m = /^rtmps?:\/\/([^/:\s@]+)/i.exec(server);
+      if (!m || /\s/.test(server)) throw new Error('bad-server');
+      if (!key || /\s/.test(key)) throw new Error('bad-key');
+      if (!old && demoKeys.length >= 20) throw new Error('too-many');
+      const now = new Date().toISOString();
+      const entry = { id: old ? old.id : `demo-key-${demoKeys.length + 1}-${Date.now()}`, platform: e.platform, label: e.label || null, host: m[1].toLowerCase(), savedAt: old ? old.savedAt : now, updatedAt: now, secret: { server, key } };
+      if (old) demoKeys.splice(demoKeys.indexOf(old), 1, entry);
+      else demoKeys.push(entry);
+      (window.__ttKeySaves = window.__ttKeySaves || []).push(e.id ? 'replace' : 'add');
+      const { secret, ...pub } = entry;
+      return pub;
+    },
+    'keys:remove': (id) => {
+      const i = demoKeys.findIndex((k) => k.id === id);
+      if (i < 0) return false;
+      demoKeys.splice(i, 1);
+      return true;
+    },
     'drives:forget': (key) => {
       (window.__ttForgot ||= []).push(key);
       return true;

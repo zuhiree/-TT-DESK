@@ -2,6 +2,17 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T07b: TT Live Studio — stream keys saved encrypted
+
+- **TT Live Studio is live** (first part): a **Stream keys** list where you add, replace or delete the server address and stream key for YouTube, Twitch, Kick, Facebook or a custom RTMP/RTMPS server.
+- **Encrypted by the operating system** (Electron `safeStorage`, async API): macOS Keychain, Windows DPAPI, GNOME keyring or KWallet on Linux. The server address and key are encrypted together; only the platform, name, server host name and dates are kept in clear. File `stream-keys.json` in TT Desk's data folder, permissions 600.
+- **Never shown again**: the window has no way to read a saved key back; it sees platform, name, host and date. Keys are never written to logs, `settings.json` or error messages. The key field is emptied after every save attempt.
+- **No weak storage**: on Linux without a keyring (`basic_text`) TT Desk refuses to save and explains how to fix it.
+- **Replace** keeps the saved server or key when that field is left empty; **Delete** asks first and names the key.
+- Checks: server must be `rtmp://` or `rtmps://` with a host and no user/password; key printable without spaces (up to 1,024 characters); name up to 60 characters; at most 20 keys.
+- Saved keys are not used yet: going live comes in T08.
+- 10 new tests; also tested in the real app with and without a GNOME keyring. `npm test`: 135/135.
+
 ## 2026-12-15 — T07a: Settings locked down
 
 - **The window can only change the settings it has controls for**, with the values those controls offer: choices must be one of their options, switches true/false, the bit rate is kept between 1 and 50 Mbps, pinned items and desktop positions must be app ids (positions kept on screen), the last device must look like an adb serial, game test results and preferred emulators are checked. Anything else is dropped; the log names the refused keys, never their values.

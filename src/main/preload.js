@@ -7,6 +7,7 @@ const INVOKE = new Set([
   'device:tcpip', 'device:connect', 'device:pair', 'device:disconnect', 'device:open-url',
   'apps:list', 'apps:force-stop', 'apps:uninstall', 'apps:launch-main', 'apps:set-icon',
   'files:push', 'session:start', 'session:stop', 'native:open', 'games:scan', 'emu:launch', 'device:uhid', 'drives:list', 'drives:scan', 'drives:forget', 'transfer:start', 'transfer:cancel', 'transfer:cleanup', 'transfer:list',
+  'keys:status', 'keys:list', 'keys:save', 'keys:remove',
   'settings:get', 'settings:set', 'profiles:get', 'profiles:set', 'wallpaper:choose',
   'clipboard:read', 'clipboard:write', 'window:fullscreen', 'shell:external', 'app:info',
 ]);

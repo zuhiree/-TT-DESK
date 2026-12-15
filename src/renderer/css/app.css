@@ -721,3 +721,20 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-job-confirm .btn-danger { background: #dc2626; color: #fff; }
 .g-job-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: #fbbf24; }
 .g-drv .g-row .btn { margin: 0; flex: none; }
+
+/* TT Desk Gaming T07b: TT Live Studio — stream keys */
+.g-keys-ok { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #86efac; background: rgba(34, 197, 94, 0.1); border-radius: 10px; padding: 8px 10px; }
+.g-keys-insecure b { display: block; margin-bottom: 2px; }
+.g-keys-list .g-rows { display: flex; flex-direction: column; gap: 8px; }
+.g-key .g-row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.g-key .g-row-txt span { font-size: 12.5px; color: var(--g-soft); overflow-wrap: anywhere; }
+.g-key-ico { width: 34px; height: 34px; border-radius: 10px; }
+.g-key .btn { flex: none; }
+.g-key-confirm { margin-top: 6px; }
+.g-keys-form { gap: 10px; max-width: 560px; }
+.g-keys-form label { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12.5px; color: var(--g-soft); font-weight: 600; }
+.g-keys-form input, .g-keys-form select { height: 34px; border-radius: 9px; background: var(--g-panel-2); color: var(--g-text); border: 1px solid var(--g-line); padding: 0 10px; font-weight: 400; }
+.g-keys-form input::placeholder { color: var(--g-soft); opacity: 0.7; }
+.g-keys-form p { margin: 0; }
+.g-keys-form .g-note { align-self: stretch; }
+.g-keys-form-host > .btn { margin: 0; align-self: flex-start; }

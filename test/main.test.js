@@ -55,6 +55,13 @@ const fakeElectron = {
   shell: { openExternal: () => {} },
   Menu: { setApplicationMenu: () => {}, buildFromTemplate: () => ({}) },
   clipboard: { readText: () => 'pc text', writeText: () => {} },
+  // reversible stand-in for the OS key store (T07b)
+  safeStorage: {
+    getSelectedStorageBackend: () => 'gnome_libsecret',
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (s) => Buffer.from(Buffer.from(s).map((b) => b ^ 0x33)),
+    decryptStringAsync: async (b) => ({ result: Buffer.from(b.map((x) => x ^ 0x33)).toString(), shouldReEncrypt: false }),
+  },
   nativeImage: { createFromPath: () => ({}) },
 };
 
@@ -117,6 +124,25 @@ test('main process boots and answers IPC', async () => {
   assert.deepStrictEqual([own.status, own.headers.get('content-type')], [200, 'image/png']);
   assert.strictEqual((await call('profiles:set', '__proto__', { version: 1 })).ok, false);
   assert.strictEqual((await call('profiles:set', 'com.game', 'not an object')).ok, false);
+  // T07b: stream keys through IPC — saved encrypted, never returned, never in settings or events
+  const SECRET_KEY = 'live_987654321_TopSecretKey';
+  const ks = await call('keys:status');
+  assert.strictEqual(ks.value.secure, true);
+  const savedKey = await call('keys:save', { platform: 'youtube', label: 'Top Tutorials', server: 'rtmp://a.rtmp.example.com/live2', key: SECRET_KEY });
+  assert.strictEqual(savedKey.ok, true, savedKey.error);
+  const keyList = await call('keys:list');
+  assert.strictEqual(keyList.value.length, 1);
+  assert.ok(!JSON.stringify(keyList.value).includes(SECRET_KEY) && !JSON.stringify(savedKey.value).includes(SECRET_KEY));
+  assert.ok(!JSON.stringify(keyList.value).includes('live2'));
+  assert.ok(!fs.readFileSync(path.join(userData, 'stream-keys.json'), 'utf8').includes(SECRET_KEY));
+  assert.ok(!fs.readFileSync(path.join(userData, 'settings.json'), 'utf8').includes(SECRET_KEY));
+  assert.ok(!JSON.stringify(sent).includes(SECRET_KEY));
+  assert.ok(![...handlers.keys()].some((ch) => /^keys:(get|secret|read|reveal)/.test(ch)));
+  const badKey = await call('keys:save', { platform: 'youtube', server: 'rtmp://a.rtmp.example.com/live2', key: `with space ${SECRET_KEY}` });
+  assert.deepStrictEqual([badKey.ok, badKey.error], [false, 'bad-key']);
+  assert.strictEqual((await call('keys:save', 'not an object')).error, 'bad-platform');
+  assert.strictEqual((await call('keys:remove', savedKey.value.id)).value, true);
+  assert.deepStrictEqual((await call('keys:list')).value, []);
   const prof = await call('profiles:set', 'com.game', { version: 1, controls: [] });
   assert.ok(prof.value['com.game']);
 

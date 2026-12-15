@@ -1,16 +1,18 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**T07a — Settings locked down: COMPLETED.** T07 was split: T07a limits what TT Desk's window may save (done); T07b adds encrypted storage for stream keys together with the first screen that uses it.
+**T07b — Stream keys saved encrypted: COMPLETED.** With T07a this completes T07. TT Live Studio is now a live page (its first part).
 
 Direction set by you on 2026-12-15: console games (PS2, PS3, Xbox, Xbox 360) run **on the Android phone** inside emulator apps; TT Desk on the computer is the interface (library, window, controls). It must work with **any** Android phone, not one model; the first test phone is a Xiaomi 15T (Dimensity 8400 Ultra, Mali-G720).
 
-TT Desk's window can now only change the settings it has controls for, each with the values those controls offer (for example the bit rate is kept between 1 and 50 Mbps, a choice must be one of its options, pinned items must be app ids). The paths of the programs TT Desk runs (adb, the scrcpy server, scrcpy) and the custom wallpaper file can only be set by TT Desk itself through its file pickers; any other key is dropped and named (never its value) in the log. Game-control profiles are checked too (app id as key, plain data, at most 256 KB). The wallpaper link only serves TT Desk's own copy of the wallpaper; a wallpaper chosen under the old name DroidDesk is copied over once so it keeps showing. Nothing visible changes for you, except that an out-of-range bit rate now shows the value actually saved. This closes Audit §4.1.
+**TT Live Studio → Stream keys**: add, replace or delete the server address and stream key for YouTube, Twitch, Kick, Facebook or a custom RTMP/RTMPS server. The server address and the key are encrypted together by the operating system's key store (macOS Keychain, Windows DPAPI, GNOME keyring or KWallet on Linux) and kept in `stream-keys.json` (permissions 600) in TT Desk's data folder. The window only ever gets back the platform, the name, the server's host name and dates — there is no channel that returns a saved key, and keys never go to logs, `settings.json` or error messages. Where only weak storage exists (Linux without a keyring), TT Desk refuses to save and says how to fix it. Replacing keeps the saved server or key when that field is left empty; deleting asks first and names the key. Saved keys are not used yet: going live comes in T08.
+
+T07a: TT Desk's window can now only change the settings it has controls for, each with the values those controls offer (for example the bit rate is kept between 1 and 50 Mbps, a choice must be one of its options, pinned items must be app ids). The paths of the programs TT Desk runs (adb, the scrcpy server, scrcpy) and the custom wallpaper file can only be set by TT Desk itself through its file pickers; any other key is dropped and named (never its value) in the log. Game-control profiles are checked too (app id as key, plain data, at most 256 KB). The wallpaper link only serves TT Desk's own copy of the wallpaper; a wallpaper chosen under the old name DroidDesk is copied over once so it keeps showing. Nothing visible changes for you, except that an out-of-range bit rate now shows the value actually saved. This closes Audit §4.1.
 
 A6b: each game found on a drive has **Copy to phone**. TT Desk checks the phone's free space first, copies with a progress bar, speed and time left, then computes SHA-256 of every file on the phone and on the drive and compares them. The copy is written as `<name>.ttpart` and only gets its real name after the check passes, so an emulator never sees a half-copied game. Copies go to `/sdcard/Games/PS2`, `PS3`, `Xbox` or `Xbox360` on the phone. TT Desk never overwrites a game already on the phone and never writes to the drive. If the copy fails (drive unplugged, phone full, files differ) or you cancel, TT Desk says why and offers to remove its unfinished copy; it removes it only after you confirm, and only that `.ttpart` file or folder. One copy runs at a time.
 
@@ -31,6 +33,7 @@ The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It
 | A6a | Storage Manager: phone storage, drives on the computer, console games on them (read-only), remembered drives | 2026-12-15 | Completed (needs a check with your own external drive) |
 | A6b | Copy to phone: free-space check, progress, SHA-256 check of every file, `.ttpart` until verified, never overwrite, remove the unfinished copy only after confirmation | 2026-12-15 | Completed (needs a check with your phone and external drive) |
 | T07a | Settings locked down: the window may only save listed settings with checked values; program paths and the wallpaper file only through TT Desk's own pickers; control profiles checked; wallpaper link fenced | 2026-12-15 | Completed |
+| T07b | TT Live Studio → Stream keys: add/replace/delete, encrypted by the OS key store, never returned to the window, refused without real secure storage | 2026-12-15 | Completed (tested with a real GNOME keyring; needs a check on your Mac/Windows) |
 
 ## Current task
 
@@ -38,44 +41,44 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T07b — Stream keys, saved encrypted (first piece of TT Live Studio).** A **Stream keys** page in TT Live Studio: add, replace or delete the server address and stream key for YouTube, Twitch, Kick, Facebook or a custom RTMPS server. Keys are encrypted with the operating system's key store (Electron `safeStorage`: Keychain on macOS, DPAPI on Windows, the desktop keyring on Linux); TT Desk refuses to save a key where only weak storage exists (Linux without a keyring) and says so. A saved key is never sent back to the window (it only shows "saved" and when), never written to logs or `settings.json`. Testable here; your own keys are only needed to try it for real. (Alternative: T06 Performance Center.)
+**T08a — Go live with one game window to one saved destination.** In TT Live Studio: pick a saved stream key and an open game window from the phone; a pre-flight check (key present and decryptable, the streaming tool on the computer found, the connection to the server opens) must pass before the **LIVE** button works; then TT Desk sends that window's video (and the phone's sound when available) to the server through ffmpeg on the computer, shows live time, bit rate and dropped frames, and **Stop** ends it. One destination at a time — no multi-platform claims. The task starts by checking how to get ffmpeg legally and safely (the user's own copy or an official build) and whether the phone's H.264 can be sent without re-encoding. Needs your own stream key to try for real (a private/unlisted stream is enough). (Alternative: T06 Performance Center — no accounts needed.)
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
 | T06 | Performance Center: phone temperature/battery while playing, CPU/RAM | — | — |
-| T07b | Stream keys saved encrypted (`safeStorage`), Stream keys page | T07a | Your stream keys (to try for real) |
-| T08–T10 | TT Live Studio (Android game to RTMPS → PC capture) | T07b | Your stream keys |
+| T08–T10 | TT Live Studio: go live (T08a one window → one destination; then sound, overlays, PC capture) | T07b | Your stream keys |
 | T11 | Console Hub extras: open official PS Remote Play / Xbox apps on the phone | — | — |
 | T16 | Routing engine across all methods | A2–A6 | — |
 | T18 | OAuth sign-in for streaming platforms | T08 | Developer apps |
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (T07a)
+## Files modified in this session (T07b)
 
 New:
-- `src/main/settings-policy.js` — the list of settings the window may change and the check for each value (choices, switches, number ranges, app ids, desktop positions kept on screen, adb serials, gaming test results and preferred emulators); main-process-only settings; the check for game-control profiles; the wallpaper-file rule
-- `test/settings-policy.test.js` — 11 tests, including one that reads the window's code and fails if it saves a setting that is not on the list (so a new setting cannot be silently dropped)
+- `src/main/secrets.js` — the stream-key store: checks for real secure storage (Linux `basic_text` and `unknown` refused), encrypts server + key with Electron's `safeStorage` async API, keeps only platform/name/host/dates in clear, atomic writes with permissions 600, one change at a time, sets an unreadable file aside instead of deleting it, re-encrypts when the system asks; a main-process-only `secret()` for T08
+- `src/renderer/js/ui/live.js` — TT Live Studio page: storage status, saved keys (name, platform, host, date), Add / Replace / Delete with confirmation; the key field is emptied after every save attempt
+- `test/stream-keys.test.js` — 10 tests with a stand-in key store (detection per system, nothing secret in the file or the answers, replace keeps fields, refusal without secure storage, all input checks, concurrent saves, delete, unreadable file, re-encryption, no read-back channel)
 
 Changed:
-- `src/main/main.js` — `settings:set` keeps only checked keys and logs refused key names; `profiles:set` refuses bad keys or data; the wallpaper link serves only `wallpaper.<image type>` in TT Desk's data folder; a DroidDesk wallpaper is carried over once
-- `src/main/transfer.js` — a drive unplugged just after Copy is pressed (before the push) is reported as "drive disconnected" instead of a raw file error (found while making an A6b test reliable)
-- `src/renderer/js/ui/settings.js` — the bit rate field shows the value actually saved
-- `src/renderer/js/mock.js` — the demo records every settings change, so UI tests check them against the real rules
-- `test/main.test.js` (refused keys, `__proto__`, profiles, wallpaper link, old wallpaper carried over, wallpaper picker), `test/gaming-transfer.test.js` (unplug test made reliable, one test added)
+- `src/main/main.js`, `src/main/preload.js` — IPC `keys:status`, `keys:list`, `keys:save`, `keys:remove` (no channel returns a key)
+- `src/renderer/js/ui/gaming.js` — TT Live Studio is a live page (no "coming later" dot)
+- `src/renderer/js/mock.js` (demo keys in memory; `?keys=insecure` shows the no-keyring case), `src/renderer/js/i18n.js` (37 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/main.test.js` (keys through IPC; key absent from answers, events, settings and the key file)
 - The six `TT_DESK_GAMING_*.md` files
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **125 passed, 0 failed** (113 before + 11 settings tests + 1 copy test); run 10+ times in a row without a failure after the A6b test fix |
-| Strings | 542/542, unchanged |
-| Settings click-through in the demo (7): every switch, choice, number and wallpaper in Settings; pin/unpin, moving an icon, arranging; game test results and hints; then all **76** saved changes checked against the real main-process rules: **0 refused**, the only adjusted value is a bit rate of 200 → 50 (and the field shows 50) | **7/7 passed, no page errors** |
-| Earlier UI checks re-run | A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
-| Real Electron 43.8.13: program paths, wallpaper file and `__proto__` refused while an allowed key in the same change is saved; `settings.json` on disk clean; bad profile key refused; wallpaper link serves nothing outside TT Desk; Settings window saves through the rules (200 → 50 shown and on disk, a choice saved); refusals logged by key name only | **9/9 passed, no errors in logs** |
+| `npm test` | **135 passed, 0 failed** (125 before + 10 stream-key tests; `main.test.js` extended) |
+| Strings | 579/579 in English and Arabic, 0 missing |
+| TT Live Studio UI in the demo (15): live page; storage note; form with hidden key typing; wrong server → clear message, key emptied, server kept; key never in the page; saved row (name, platform, host, date); toast; replace keeps the key; delete asks (names it) / Cancel / Delete; no-keyring case with Add disabled; Arabic | **15/15 passed, no page errors** |
+| Earlier UI checks re-run | T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13 on Linux **without** a keyring: reported as `basic_text` (not secure); save refused; nothing written; key not in the log | **4/4 passed** |
+| Real Electron 43.8.13 on Linux **with GNOME Keyring** (installed in the test machine): detected as secure; save returns public fields only; file has no key or server path, permissions 600; replace with empty fields decrypts the saved entry with the real keyring; page shows the row and "encrypted by the GNOME keyring"; delete; key not in the log | **8/8 passed** |
+| macOS Keychain / Windows DPAPI | **Not possible here** — same code path through Electron; check on your computer |
 
 ## Known problems
 
@@ -104,6 +107,7 @@ Changed:
 - The capability scan and the game scan have only been tested against recorded outputs, synthetic discs and a fake device; real phones may behave differently (check on your phone).
 - Game detection is by package/app name (the existing TT Desk rule): a few non-games can appear and some games can be missed. System apps are left out of the library (they are game hubs such as "Game Launcher").
 - When no device is connected, TT Desk's connect screen covers the desktop (existing behaviour), so the Gaming Center is reached after connecting.
+- Stream keys (T07b): tested with a real GNOME keyring on Linux; macOS Keychain and Windows DPAPI are the same Electron calls but not run here. Unsigned Mac builds may make the Keychain ask for permission again after an update. Saved keys are not used until T08.
 - Settings the window may change are a fixed list (T07a). A new setting added later must be put on that list; a test fails if the window's code saves one that is not.
 - CI runs no tests on Windows.
 - Electron 43 (needed for macOS 12) reaches end of life in January 2027.
@@ -120,4 +124,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T07b recommended).
+2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T08a recommended).

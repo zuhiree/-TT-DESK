@@ -99,4 +99,6 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 - Temperatures, GPU usage and FPS are only shown when the operating system or device exposes them.
 - Mac builds are not signed with an Apple Developer certificate, so secure storage (Keychain) may ask for permission again after updates.
 - Settings (T07a): only the settings with a control in TT Desk can be changed from its window. Program paths are changed only through Settings → Components → Choose. Editing `settings.json` by hand still works (TT Desk trusts its own file).
-- Stream keys are not stored yet; encrypted storage comes with T07b. On Linux without a desktop keyring TT Desk will refuse to store keys rather than keep them in weak storage.
+- Stream keys (T07b) are saved only where the system has real secure storage. On Linux without a running keyring (GNOME Keyring or KWallet) TT Desk refuses to save them. Saved keys are not used until going live arrives (T08).
+- Stream keys are tied to this computer and this user account: they cannot be moved to another computer (add them again there), and a system reset of the key store makes them unreadable (TT Desk then asks you to add them again).
+- A saved key cannot be shown again, even to you; replace it if you are unsure which one is saved.

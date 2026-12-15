@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, protocol, net, dialog, shell, Menu, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, dialog, shell, Menu, clipboard, nativeImage, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { createStores } = require('./config');
@@ -12,6 +12,7 @@ const { GameScanner } = require('./games');
 const drives = require('./drives');
 const { TransferManager } = require('./transfer');
 const { checkSettingsPatch, checkProfile, isOwnWallpaper } = require('./settings-policy');
+const { StreamKeys } = require('./secrets');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -231,6 +232,13 @@ function registerIpc() {
   handle('transfer:cancel', (id) => transfers.cancel(id));
   handle('transfer:cleanup', (id) => transfers.cleanup(id));
   handle('transfer:list', () => transfers.list());
+  // TT Desk Gaming T07b: stream keys, encrypted by the OS key store. The window can add, replace, list (no secrets)
+  // and delete; it can never read a saved server URL or key back (no channel for that).
+  const streamKeys = new StreamKeys(path.join(app.getPath('userData'), 'stream-keys.json'), safeStorage);
+  handle('keys:status', () => streamKeys.status());
+  handle('keys:list', () => streamKeys.list());
+  handle('keys:save', (entry) => streamKeys.save(entry && typeof entry === 'object' ? entry : {}));
+  handle('keys:remove', (id) => streamKeys.remove(String(id || '')));
   handle('drives:forget', (key) => {
     const index = drives.readIndex(driveIndexFile);
     if (typeof key !== 'string' || !index[key]) return false;
