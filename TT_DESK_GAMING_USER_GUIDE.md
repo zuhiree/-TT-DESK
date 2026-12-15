@@ -104,7 +104,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-The phone's sound in your live stream (T08b), a Performance Center for the phone while playing (T06). See `TT_DESK_GAMING_PROGRESS.md` for the order.
+A Performance Center for the phone while playing and streaming (T06). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 
@@ -131,4 +131,4 @@ If TT Desk says it cannot save keys securely (Linux without a keyring), start GN
 4. Press **Go LIVE** and confirm. The game window gets a red LIVE badge; the card shows the time, bit rate, frames sent and dropped frames.
 5. Press **Stop** to end. Closing the game window also ends the stream.
 
-For now the stream has no game sound (a silent track); that comes next. Start with a private or unlisted stream to check how it looks. Don't resize the game window while live — the picture keeps its size.
+The stream carries the phone's sound (Android 11+) in sync with the picture; the live card shows a level meter. Everything the phone plays goes into the stream, so silence notifications first. If the sound stops on the phone while you stream, turn on "Keep playing audio on the device too" in Settings (Android 13+) or the phone sound on this computer. Start with a private or unlisted stream to check how it looks. Don't resize the game window while live — the picture keeps its size.

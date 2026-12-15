@@ -253,7 +253,16 @@ function registerIpc() {
     toolCache = { at: Date.now(), info };
     return info;
   };
-  live = new LiveManager({ sessions: () => sessions, streamKeys, tool, emit: (state) => send('live:event', state) });
+  // T08b: the stream's sound comes from the phone. If TT Desk already plays the phone's sound on this computer that
+  // capture is shared; otherwise the stream opens its own (stopped with the stream).
+  const openAudio = async (serial) => {
+    const t = await tools.detect();
+    if (!t.adb || !t.server) throw new Error('server-missing');
+    const a = new Session({ id: `live-audio-${Date.now()}`, adb, serial, serverPath: t.server, options: sessionOptions({ mode: 'audio' }) });
+    await a.start();
+    return a;
+  };
+  live = new LiveManager({ sessions: () => sessions, streamKeys, tool, emit: (state) => send('live:event', state), openAudio, deviceInfo: (serial) => adb.info(serial) });
   handle('live:tool', (force) => tool(!!force));
   handle('live:check', (sessionId, keyId) => live.check(sessionId, keyId));
   handle('live:start', (sessionId, keyId) => live.start(sessionId, keyId));
@@ -330,6 +339,7 @@ function registerIpc() {
     });
     try {
       const r = await s.start();
+      if (opts && opts.mode === 'audio' && live) live.audioSessionStarted(s); // one sound capture shared with a stream
       if (opts && opts.startApp) {
         // START_APP control message: type 16, u8 length, UTF-8 name ("+pkg" force-stops first)
         const name = Buffer.from(String(opts.startApp), 'utf8').subarray(0, 255);

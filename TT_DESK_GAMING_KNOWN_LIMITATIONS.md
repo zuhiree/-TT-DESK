@@ -106,7 +106,7 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 ## Going live (T08a)
 
 - **Not yet tested with a real platform or a real phone**: tested with a local RTMP server, a fake phone and real H.264. RTMPS publishing was not tried here (only the secure connection check).
-- **No phone sound yet**: the stream carries a silent sound track (platforms require one). The phone's sound comes in T08b.
+- **Sound** (T08b): needs Android 11+; on Android 10 or older, or if the phone refuses the capture, the stream carries a silent track (the check says so). The sound is everything the phone plays (notifications too), not only the game. While the stream captures it, Android may stop playing it on the phone itself unless "Keep playing audio on the device too" (Android 13+) is on in Settings — turn on the phone sound on this computer to hear the game. Whether a phone allows two sound captures at once is unknown; TT Desk shares one capture to avoid it. Not yet tried with a real phone.
 - Needs **your own ffmpeg** with RTMP/RTMPS, FLV and AAC (normal full builds have them). TT Desk does not download it.
 - Only **game windows opened after this update** can go live (they ask for 2-second keyframes). Close and reopen older windows. The phone screen mirror and non-game apps cannot go live yet.
 - Whether a phone honours the 2-second keyframe request depends on its video encoder; if a platform warns about keyframes, tell us the phone model.

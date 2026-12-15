@@ -1,18 +1,26 @@
 'use strict';
-// TT Desk Gaming T08a — TT Live Studio: sends one game window from the phone to one saved destination.
-// The phone already encodes the window as H.264 for TT Desk; the relay wraps those frames in FLV with the phone's
-// timestamps and hands them to the user's own ffmpeg, which copies the video unchanged (-c:v copy), adds a silent
-// AAC track (platforms require one sound track; the phone's sound comes later) and publishes to RTMP/RTMPS.
-// One stream at a time. The stream key is decrypted only here, given to ffmpeg, and removed from anything ffmpeg
-// prints before it is kept or shown.
+// TT Desk Gaming T08a/T08b — TT Live Studio: sends one game window from the phone to one saved destination.
+// The phone already encodes the window as H.264 for TT Desk and its sound as Opus. The relay writes both into a live
+// Matroska stream with the phone's own timestamps and hands it to the user's own ffmpeg, which copies the video
+// unchanged (-c:v copy), converts the sound to AAC (what the platforms take) and publishes to RTMP/RTMPS.
+// When the phone sends no sound (Android 10 or older, capture refused, a gap), the relay fills in silent Opus frames,
+// so the stream always has a continuous sound track. One stream at a time. The stream key is decrypted only here,
+// given to ffmpeg, and removed from anything ffmpeg prints before it is kept or shown.
 const net = require('net');
 const tls = require('tls');
 const { spawn } = require('child_process');
-const { FlvH264Writer } = require('./flv');
+const H = require('./h264');
+const { MkvWriter, OPUS_SILENCE, OPUS_FRAME_MS } = require('./mkv');
 
 const MAX_QUEUE = 8 * 1024 * 1024; // bytes waiting for ffmpeg before frames are dropped (until the next keyframe)
 const CHECK_TTL_MS = 2 * 60 * 1000;
 const KEYFRAME_WAIT_MS = 10000;
+const SAME_CLOCK_US = 3e6; // audio and video timestamps closer than this come from the same clock (one device)
+const FILL_EVERY_MS = 100;
+const SOUND_QUIET_MS = 1000; // no phone sound for this long -> "silent" in the status
+// ffmpeg logs the sound level (RMS, dB) 5 times a second, for the meter. Through its log (info level) rather than
+// ametadata's file= option, whose output is buffered and arrives only in large bursts.
+const METER = 'asetnsamples=n=9600:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level';
 
 function joinUrl(server, key) {
   return server.endsWith('/') ? `${server}${key}` : `${server}/${key}`;
@@ -79,12 +87,22 @@ class LiveManager {
    * @param {object} o.streamKeys  StreamKeys (secret() is used here only)
    * @param {() => Promise<object|null>} o.tool  the ffmpeg to use (src/main/ffmpeg.js findFfmpeg)
    * @param {(state) => void} o.emit  sends a public state to the window
+   * @param {(serial) => Promise<Session>} [o.openAudio]  starts a sound capture session on the phone (owned by the stream)
+   * @param {(serial) => Promise<object>} [o.deviceInfo]  { canAudio } for the check
    */
-  constructor({ sessions, streamKeys, tool, emit = () => {}, spawnImpl = spawn, reachImpl = reach }) {
-    Object.assign(this, { sessions, streamKeys, tool, emit, spawnImpl, reachImpl });
+  constructor({ sessions, streamKeys, tool, emit = () => {}, spawnImpl = spawn, reachImpl = reach, openAudio = null, deviceInfo = null }) {
+    Object.assign(this, { sessions, streamKeys, tool, emit, spawnImpl, reachImpl, openAudio, deviceInfo });
     this.live = null; // the current stream (one at a time)
     this.lastCheck = null; // { sessionId, keyId, ok, at }
     this.seq = 1;
+  }
+
+  // A sound session already running for this phone (TT Desk's "phone sound on this computer"), if any
+  findAudio(serial) {
+    for (const s of this.sessions().values()) {
+      if (s && !s.closed && s.serial === serial && s.options && s.options.mode === 'audio' && !s.audioUnavailable) return s;
+    }
+    return null;
   }
 
   // Pre-flight check: every item must be ok before start() accepts. Never starts a stream.
@@ -105,16 +123,31 @@ class LiveManager {
     if (!s || s.closed) add('window', false, 'window-missing');
     else if (s.videoCodecName && s.videoCodecName !== 'h264') add('window', false, 'window-codec', { codec: s.videoCodecName });
     else if (!(s.options && s.options.keyframeInterval > 0 && s.options.keyframeInterval <= 4)) add('window', false, 'window-not-ready');
-    else if (!s.lastVideoConfig) add('window', false, 'window-no-picture');
+    else if (!s.lastVideoConfig || !H.parseConfig(s.lastVideoConfig)) add('window', false, 'window-no-picture');
     else add('window', true, null, { bitRate: s.options.bitRate || null, keyframeInterval: s.options.keyframeInterval });
-    // 3. streaming tool
+    // 3. sound: never blocks going live — without the phone's sound the stream gets a silent track
+    if (s && !s.closed) {
+      if (this.findAudio(s.serial)) add('sound', true, null, { source: 'phone', shared: true });
+      else {
+        let info = null;
+        try {
+          info = this.deviceInfo ? await this.deviceInfo(s.serial) : null;
+        } catch {
+          info = null;
+        }
+        if (info && info.canAudio === false) add('sound', true, null, { source: 'silent', why: 'sound-old-android' });
+        else if (!this.openAudio) add('sound', true, null, { source: 'silent', why: 'sound-unavailable' });
+        else add('sound', true, null, { source: 'phone', shared: false });
+      }
+    }
+    // 4. streaming tool
     const tool = await this.tool();
     const scheme = dest ? new URL(dest.server).protocol.replace(':', '') : null;
     if (!tool) add('tool', false, 'tool-missing');
     else if (!tool.ok) add('tool', false, 'tool-incomplete', { version: tool.version });
     else if (scheme && !tool[scheme]) add('tool', false, 'tool-no-protocol', { version: tool.version, scheme });
     else add('tool', true, null, { version: tool.version, path: tool.path });
-    // 4. server reachable (connection only; nothing is sent)
+    // 5. server reachable (connection only; nothing is sent)
     if (!dest) add('server', false, 'key-missing');
     else {
       const r = await this.reachImpl(dest.server);
@@ -131,7 +164,8 @@ class LiveManager {
 
   publicState(l) {
     const { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail } = l;
-    return { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail };
+    const sound = { source: l.soundSource, why: l.soundWhy, levelDb: l.levelDb, silentMs: Math.round(l.silentMs || 0) };
+    return { id, sessionId, keyId, platform, host, status, startedAt, liveAt, endedAt, frames, droppedFrames, bitrateKbps, sentBytes, reason, detail, sound };
   }
 
   update(l, patch) {
@@ -144,7 +178,8 @@ class LiveManager {
     const c = this.lastCheck;
     if (!c || !c.ok || c.sessionId !== String(sessionId) || c.keyId !== String(keyId) || Date.now() - c.at > CHECK_TTL_MS) throw new Error('check-needed');
     const s = this.sessions().get(String(sessionId));
-    if (!s || s.closed || !s.lastVideoConfig) throw new Error('window-missing');
+    const cfg = s && !s.closed && s.lastVideoConfig ? H.parseConfig(s.lastVideoConfig) : null;
+    if (!cfg) throw new Error('window-missing');
     const tool = await this.tool();
     if (!tool || !tool.ok) throw new Error('tool-missing');
     const dest = await this.streamKeys.secret(String(keyId));
@@ -153,34 +188,33 @@ class LiveManager {
     const l = {
       id: `live-${this.seq++}`, sessionId: String(sessionId), keyId: String(keyId), platform: dest.platform, host: new URL(dest.server).hostname,
       status: 'connecting', startedAt: Date.now(), liveAt: null, endedAt: null, frames: 0, droppedFrames: 0, bitrateKbps: 0, sentBytes: 0,
-      reason: null, detail: null,
+      reason: null, detail: null, soundSource: 'silent', soundWhy: 'sound-starting', levelDb: null, silentMs: 0,
     };
     this.live = l;
     this.lastCheck = null; // a new check is needed for the next stream
     const args = [
-      '-hide_banner', '-nostdin', '-loglevel', 'warning', '-progress', 'pipe:1', '-stats_period', '1',
-      // the picture's format is known from the sequence header: no need to analyse seconds of video before sending
+      '-hide_banner', '-nostdin', '-nostats', '-loglevel', 'info', '-progress', 'pipe:1', '-stats_period', '1',
+      // the picture's format is known from the stream header: no need to analyse seconds of video before sending
       // (not "-fflags nobuffer": it drops the frames read while probing)
-      '-thread_queue_size', '512', '-probesize', '65536', '-analyzeduration', '300000', '-f', 'flv', '-i', 'pipe:0',
-      '-re', '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
-      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
-      '-shortest', '-flvflags', 'no_duration_filesize', '-f', 'flv', url,
+      '-thread_queue_size', '1024', '-probesize', '65536', '-analyzeduration', '300000', '-f', 'matroska', '-i', 'pipe:0',
+      '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy', '-af', METER, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
+      '-flvflags', 'no_duration_filesize', '-f', 'flv', url,
     ];
     const ff = this.spawnImpl(tool.path, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     dest.key = null; // not kept here any longer than needed
-    l.ff = ff;
-    l.redact = redact;
-    l.lastErr = [];
-    l.writer = new FlvH264Writer();
-    l.started = false; // header + sequence header written
-    l.waitKey = true; // skip frames until a keyframe
-    l.t0 = null;
-    l.lastTs = -1;
+    Object.assign(l, {
+      ff, redact, lastErr: [], mkv: new MkvWriter({ avcRecord: cfg.record, width: (s.videoSize || {}).width, height: (s.videoSize || {}).height }),
+      configRecord: cfg.record, waitKey: true, t0: null, vArrival0: null, lastTs: -1, lastVideoPts: null,
+      lastAudioTs: -OPUS_FRAME_MS, audioMap: null, lastPhoneSoundAt: 0, lastLevelEmit: 0,
+    });
     ff.stdin.on('error', () => {}); // ffmpeg gone: handled by 'exit'
     ff.stdout.on('data', (d) => this.onProgress(l, String(d)));
+    let errBuf = '';
     ff.stderr.on('data', (d) => {
-      for (const line of redact(String(d)).split(/\r?\n/)) if (line.trim()) l.lastErr.push(line.trim().slice(0, 300));
-      l.lastErr = l.lastErr.slice(-8);
+      errBuf += String(d);
+      const lines = errBuf.split(/\r?\n/);
+      errBuf = lines.pop();
+      for (const line of lines) this.onErrLine(l, line);
     });
     ff.on('error', () => this.finish(l, 'failed', 'tool-missing'));
     ff.on('exit', (code) => {
@@ -193,20 +227,110 @@ class LiveManager {
     s.on('video-packet', l.onPacket);
     s.once('closed', l.onClosed);
     l.session = s;
-    this.write(l, l.writer.header());
-    const seq = l.writer.setConfig(s.lastVideoConfig, 0);
-    if (!seq) {
-      this.stop('window-no-picture');
-      throw new Error('window-no-picture');
-    }
-    this.write(l, seq);
-    l.started = true;
+    this.write(l, l.mkv.header());
     l.keyTimer = setTimeout(() => {
       if (l.waitKey && l.status === 'connecting') this.stop('no-keyframe');
     }, KEYFRAME_WAIT_MS);
+    l.fillTimer = setInterval(() => this.fillSilence(l), FILL_EVERY_MS);
+    // sound: share the one already running for this phone, or open one for the stream
+    const shared = this.findAudio(s.serial);
+    if (shared) this.attachAudio(l, shared, false);
+    else this.openOwnAudio(l, s.serial);
     this.emit(this.publicState(l));
     return this.publicState(l);
   }
+
+  // ------------------------------------------------------------ sound
+
+  async openOwnAudio(l, serial) {
+    if (!this.openAudio) {
+      l.soundWhy = 'sound-unavailable';
+      return;
+    }
+    try {
+      const a = await this.openAudio(serial);
+      if (!['connecting', 'live'].includes(l.status)) {
+        a.stop('live-ended');
+        return;
+      }
+      this.attachAudio(l, a, true);
+    } catch {
+      if (['connecting', 'live'].includes(l.status)) this.update(l, { soundWhy: 'sound-unavailable' });
+    }
+  }
+
+  attachAudio(l, a, own) {
+    this.detachAudio(l);
+    l.audio = { session: a, own, onPacket: (p) => this.onAudio(l, p), onDisabled: () => this.soundLost(l, 'sound-unavailable'), onClosed: () => this.soundLost(l, 'sound-closed') };
+    l.audioMap = null; // timing is worked out again from this source's first packet
+    a.on('audio-packet', l.audio.onPacket);
+    a.once('audio-disabled', l.audio.onDisabled);
+    a.once('closed', l.audio.onClosed);
+    if (a.audioUnavailable) this.soundLost(l, 'sound-unavailable');
+  }
+
+  detachAudio(l) {
+    const au = l.audio;
+    if (!au) return;
+    au.session.removeListener('audio-packet', au.onPacket);
+    au.session.removeListener('audio-disabled', au.onDisabled);
+    au.session.removeListener('closed', au.onClosed);
+    if (au.own) au.session.stop('live-ended');
+    l.audio = null;
+  }
+
+  soundLost(l, why) {
+    const wasShared = l.audio && !l.audio.own;
+    const serial = l.audio && l.audio.session.serial;
+    this.detachAudio(l);
+    if (!['connecting', 'live'].includes(l.status)) return;
+    this.update(l, { soundSource: 'silent', soundWhy: why });
+    // the phone sound on this computer was turned off: keep the stream's sound with a capture of its own
+    if (wasShared && why === 'sound-closed' && serial) this.openOwnAudio(l, serial);
+  }
+
+  // Called by the main process when TT Desk starts "phone sound on this computer" during a stream: one capture is
+  // shared (two captures of the same phone can take the sound from each other)
+  audioSessionStarted(a) {
+    const l = this.live;
+    if (!l || !['connecting', 'live'].includes(l.status) || !l.session || a.serial !== l.session.serial) return;
+    if (l.audio && l.audio.session === a) return;
+    this.attachAudio(l, a, false);
+  }
+
+  onAudio(l, p) {
+    if (p.config || l.t0 === null || !['connecting', 'live'].includes(l.status)) return;
+    const now = Date.now();
+    l.lastPhoneArrival = now; // the phone is sending sound (even if this packet is older than what was filled)
+    if (!l.audioMap) {
+      // same device clock as the picture? (both come from the phone) -> use the timestamps as they are
+      const same = l.lastVideoPts !== null && Math.abs(p.pts - l.lastVideoPts) < SAME_CLOCK_US;
+      l.audioMap = same ? { same: true } : { same: false, pts0: p.pts, at0: now - l.vArrival0 };
+    }
+    const ts = l.audioMap.same ? (p.pts - l.t0) / 1000 : (p.pts - l.audioMap.pts0) / 1000 + l.audioMap.at0;
+    if (ts <= l.lastAudioTs) return; // before the stream started, or already covered by silence
+    if (this.write(l, l.mkv.audio(ts, p.data))) {
+      l.lastAudioTs = ts;
+      l.lastPhoneSoundAt = now;
+      if (l.soundSource !== 'phone') this.update(l, { soundSource: 'phone', soundWhy: null });
+    }
+  }
+
+  // Keep the sound track continuous: silent 20 ms frames up to just behind the picture when the phone sends none
+  fillSilence(l) {
+    if (l.t0 === null || !['connecting', 'live'].includes(l.status)) return;
+    const now = Date.now();
+    if (now - (l.lastPhoneArrival || 0) < 150) return; // phone sound is flowing: let it catch up instead of filling
+    const target = l.lastTs - 60;
+    while (l.lastAudioTs + OPUS_FRAME_MS <= target) {
+      l.lastAudioTs += OPUS_FRAME_MS;
+      this.write(l, l.mkv.audio(l.lastAudioTs, OPUS_SILENCE));
+      l.silentMs += OPUS_FRAME_MS;
+    }
+    if (l.soundSource === 'phone' && now - l.lastPhoneSoundAt > SOUND_QUIET_MS) this.update(l, { soundSource: 'silent', soundWhy: l.audio ? 'sound-gap' : l.soundWhy });
+  }
+
+  // ------------------------------------------------------------ video
 
   write(l, buf) {
     if (!buf || !l.ff || !l.ff.stdin.writable) return false;
@@ -215,15 +339,18 @@ class LiveManager {
   }
 
   onPacket(l, p) {
-    if (!l.started || !['connecting', 'live'].includes(l.status)) return;
+    if (!['connecting', 'live'].includes(l.status)) return;
     if (p.config) {
-      const seq = l.writer.setConfig(p.data, Math.max(0, l.lastTs));
-      if (seq && l.writer.config.changed) {
-        this.write(l, seq);
+      const cfg = H.parseConfig(p.data);
+      if (cfg && !cfg.record.equals(l.configRecord)) {
+        // new picture parameters (should not happen while live: the window size is locked): sent in-band
+        l.configRecord = cfg.record;
+        l.paramsPending = true;
         l.detail = 'resolution-changed';
       }
       return;
     }
+    l.lastVideoPts = p.pts;
     if (l.waitKey && !p.key) return;
     if (l.ff.stdin.writableLength > MAX_QUEUE) {
       // the connection is not keeping up: drop frames until the next keyframe so the picture recovers cleanly
@@ -236,11 +363,35 @@ class LiveManager {
       l.waitKey = false;
       clearTimeout(l.keyTimer);
     }
-    if (l.t0 === null) l.t0 = p.pts;
+    if (l.t0 === null) {
+      l.t0 = p.pts;
+      l.vArrival0 = Date.now();
+    }
     let ts = (p.pts - l.t0) / 1000; // scrcpy timestamps are in microseconds
     if (!(ts > l.lastTs)) ts = l.lastTs + 1;
+    const keepParams = p.key && l.paramsPending;
+    const avcc = H.toAvcc(p.data, keepParams);
+    if (!avcc) return;
+    if (keepParams) l.paramsPending = false;
     l.lastTs = ts;
-    if (this.write(l, l.writer.frame(p.data, ts, p.key))) l.sentFrames = (l.sentFrames || 0) + 1;
+    if (this.write(l, l.mkv.video(ts, p.key, avcc))) l.sentFrames = (l.sentFrames || 0) + 1;
+  }
+
+  onErrLine(l, line) {
+    const m = /RMS_level=(\S+)/.exec(line);
+    if (m) {
+      const v = parseFloat(m[1]);
+      l.levelDb = Number.isFinite(v) ? Math.round(v * 10) / 10 : -100; // -inf: silence
+      const now = Date.now();
+      if (now - l.lastLevelEmit > 240 && ['connecting', 'live'].includes(l.status)) {
+        l.lastLevelEmit = now;
+        this.emit(this.publicState(l));
+      }
+      return;
+    }
+    if (/(^|\]\s*)frame:\d+\s+pts:/.test(line.trim()) || !line.trim()) return; // meter bookkeeping
+    l.lastErr.push(l.redact(line).trim().slice(0, 300));
+    l.lastErr = l.lastErr.slice(-8);
   }
 
   onProgress(l, text) {
@@ -275,7 +426,7 @@ class LiveManager {
     this.update(l, { status: 'stopping' });
     this.detach(l);
     try {
-      l.ff.stdin.end(); // ffmpeg finishes the stream and exits (-shortest)
+      l.ff.stdin.end(); // ffmpeg finishes the stream and exits
     } catch {
       /* ignore */
     }
@@ -291,6 +442,8 @@ class LiveManager {
 
   detach(l) {
     clearTimeout(l.keyTimer);
+    clearInterval(l.fillTimer);
+    this.detachAudio(l);
     if (l.session) {
       l.session.removeListener('video-packet', l.onPacket);
       l.session.removeListener('closed', l.onClosed);
@@ -302,7 +455,7 @@ class LiveManager {
     if (['ended', 'failed'].includes(l.status)) return;
     this.detach(l);
     clearTimeout(l.killTimer);
-    this.update(l, { status, reason: reason || null, endedAt: Date.now() });
+    this.update(l, { status, reason: reason || null, endedAt: Date.now(), levelDb: null });
     l.ff = null;
   }
 

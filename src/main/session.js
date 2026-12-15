@@ -230,7 +230,8 @@ class Session extends EventEmitter {
     for (;;) {
       const h = await r.read(12);
       if (h[0] & 0x80) {
-        this.emit('video-session', { width: h.readUInt32BE(4), height: h.readUInt32BE(8), clientResized: (h[3] & 1) === 1 });
+        this.videoSize = { width: h.readUInt32BE(4), height: h.readUInt32BE(8) };
+        this.emit('video-session', { ...this.videoSize, clientResized: (h[3] & 1) === 1 });
         continue;
       }
       const hi = h.readUInt32BE(0);
@@ -248,6 +249,7 @@ class Session extends EventEmitter {
   async audioLoop(r) {
     const codec = (await r.read(4)).readUInt32BE(0);
     if (codec === 0) {
+      this.audioUnavailable = true;
       this.emit('audio-disabled', { reason: this.lastError || 'audio capture is not available on this device' });
       return;
     }
@@ -260,6 +262,7 @@ class Session extends EventEmitter {
       const pts = (hi & 0x1fffffff) * 4294967296 + lo;
       const len = h.readUInt32BE(8);
       const data = await r.read(len);
+      if (config) this.lastAudioConfig = data; // OpusHead, for TT Live Studio (T08b)
       this.emit('audio-packet', { config, pts: config ? 0 : pts, data });
     }
   }

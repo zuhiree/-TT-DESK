@@ -2,6 +2,16 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T08b: the phone's sound in the stream
+
+- **The stream carries the phone's sound** (Android 11+): Opus from the phone, converted to AAC 160 kbps 48 kHz stereo by ffmpeg.
+- **In sync**: picture and sound are written with the phone's own timestamps into one live Matroska stream (FLV is no longer used inside TT Desk; ffmpeg still sends FLV to the platform). If the two clocks ever differ by more than 3 s, arrival times are used instead.
+- **One capture**: if "phone sound on this computer" is on, the stream shares it; otherwise the stream opens its own capture and stops it when the stream ends. Turning the computer sound on during a stream hands the sound over to it; turning it off makes the stream open its own again. TT Desk's own capture is never stopped by the stream.
+- **Never without a sound track**: when the phone sends no sound (Android 10 or older, capture refused, a gap), silent 20 ms frames fill in up to just behind the picture; late phone sound is let in as soon as it arrives.
+- **Check**: a **Sound** line — from the phone (shared or for the stream), or a silent track with the reason. It never blocks going live.
+- **While live**: Sound line with where it comes from and a level meter (from ffmpeg, 5 readings a second).
+- 5 new end-to-end and unit tests, including picture and sound through TT Desk's Session code with a fake phone. `npm test`: 152/152.
+
 ## 2026-12-15 — T08a: TT Live Studio — go live with a game window
 
 - **Go live** card in TT Live Studio: choose a saved destination and an open game window, **Check**, then **Go LIVE** (asks once, naming the platform, key and window).

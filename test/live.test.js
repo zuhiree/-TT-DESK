@@ -9,7 +9,8 @@ const net = require('net');
 const path = require('path');
 const { EventEmitter } = require('events');
 const { execFileSync, spawn } = require('child_process');
-const { FlvH264Writer, splitNals, avcConfigRecord, nalType } = require('../src/main/flv');
+const { splitNals, avcConfigRecord, nalType, parseConfig, toAvcc } = require('../src/main/h264');
+const { MkvWriter, opusHead, OPUS_SILENCE, vintSize } = require('../src/main/mkv');
 const { LiveManager, reach, joinUrl, redactor, failureReason } = require('../src/main/live');
 const { findFfmpeg, parseProtocols } = require('../src/main/ffmpeg');
 const { buildServerParams } = require('../src/main/session');
@@ -18,27 +19,39 @@ const KEY = 'live_777_TopSecretStreamKey';
 const nal = (type, len = 6) => Buffer.concat([Buffer.from([type | 0x60]), Buffer.alloc(len - 1, 0x11)]);
 const annexB = (...nals) => Buffer.concat(nals.flatMap((n, i) => [Buffer.from(i % 2 ? [0, 0, 1] : [0, 0, 0, 1]), n]));
 
-test('FLV: NAL splitting (3- and 4-byte start codes), config record, tags with timestamps', () => {
+test('H.264: NAL splitting (3- and 4-byte start codes), config record, AVCC with or without SPS/PPS', () => {
   const sps = Buffer.from([0x67, 0x64, 0x00, 0x28, 0xac, 0xd9]);
   const pps = Buffer.from([0x68, 0xeb, 0xe3, 0xcb]);
   assert.deepStrictEqual(splitNals(annexB(sps, pps)).map((n) => n.toString('hex')), [sps.toString('hex'), pps.toString('hex')]);
   const rec = avcConfigRecord(sps, pps);
   assert.deepStrictEqual([...rec.subarray(0, 8)], [1, 0x64, 0x00, 0x28, 0xff, 0xe1, 0, sps.length]);
-  const w = new FlvH264Writer();
-  assert.deepStrictEqual([...w.header()], [0x46, 0x4c, 0x56, 1, 1, 0, 0, 0, 9, 0, 0, 0, 0]);
-  const seq = w.setConfig(annexB(sps, pps));
-  assert.strictEqual(seq[0], 9); // video tag
-  assert.deepStrictEqual([...seq.subarray(11, 16)], [0x17, 0, 0, 0, 0]); // keyframe, AVC sequence header
-  assert.strictEqual(seq.readUInt32BE(seq.length - 4), seq.length - 4); // PreviousTagSize
-  assert.strictEqual(w.setConfig(annexB(sps)), null, 'needs SPS and PPS');
+  assert.ok(parseConfig(annexB(sps, pps)).record.equals(rec));
+  assert.strictEqual(parseConfig(annexB(sps)), null, 'needs SPS and PPS');
   const idr = nal(5, 20);
-  const f = w.frame(annexB(nal(9, 2), sps, pps, idr), 0x1234567, true);
-  assert.deepStrictEqual([...f.subarray(4, 8)], [0x23, 0x45, 0x67, 0x01]); // 24-bit timestamp + extension byte
-  assert.deepStrictEqual([...f.subarray(11, 16)], [0x17, 1, 0, 0, 0]);
-  assert.strictEqual(f.readUInt32BE(16), idr.length); // only the picture NAL, with a 4-byte length (AUD/SPS/PPS dropped)
-  assert.strictEqual(f.length, 11 + 5 + 4 + idr.length + 4);
-  assert.strictEqual(w.frame(annexB(nal(9, 2)), 0, false), null);
-  assert.strictEqual(w.frame(annexB(nal(1, 9)), 10, false)[11], 0x27); // inter frame
+  const avcc = toAvcc(annexB(nal(9, 2), sps, pps, idr));
+  assert.strictEqual(avcc.readUInt32BE(0), idr.length);
+  assert.strictEqual(avcc.length, 4 + idr.length, 'AUD, SPS and PPS left out');
+  assert.strictEqual(toAvcc(annexB(nal(9, 2), sps, pps, idr), true).length, 4 + sps.length + 4 + pps.length + 4 + idr.length, 'SPS/PPS kept in-band after a size change');
+  assert.strictEqual(toAvcc(annexB(nal(9, 2))), null);
+});
+
+test('Matroska: header, tracks, clusters at keyframes, blocks with track, relative time and key flag', () => {
+  assert.deepStrictEqual([...vintSize(5)], [0x85]);
+  assert.deepStrictEqual([...vintSize(200)], [0x40, 200]);
+  const head = opusHead();
+  assert.strictEqual(head.toString('latin1', 0, 8), 'OpusHead');
+  assert.deepStrictEqual([head[9], head.readUInt32LE(12)], [2, 48000]);
+  const w = new MkvWriter({ avcRecord: Buffer.from([1, 0x64, 0, 0x28, 0xff, 0xe1, 0, 0, 1, 0, 0]), width: 1280, height: 720 });
+  const h = w.header();
+  assert.deepStrictEqual([...h.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3]); // EBML
+  assert.ok(h.includes(Buffer.from('V_MPEG4/ISO/AVC')) && h.includes(Buffer.from('A_OPUS')) && h.includes(head));
+  const k = w.video(1000, true, Buffer.from([0, 0, 0, 1, 0x65]));
+  assert.deepStrictEqual([...k.subarray(0, 4)], [0x1f, 0x43, 0xb6, 0x75], 'a keyframe opens a cluster');
+  const a = w.audio(1040, OPUS_SILENCE);
+  assert.deepStrictEqual([a[0], a[2], a.readInt16BE(3), a[5]], [0xa3, 0x82, 40, 0x80], 'audio block: track 2, +40 ms, key');
+  const v = w.video(1033, false, Buffer.from([0, 0, 0, 1, 0x41]));
+  assert.deepStrictEqual([v[0], v[2], v.readInt16BE(3), v[5]], [0xa3, 0x81, 33, 0], 'inter frame: same cluster, no key flag');
+  assert.deepStrictEqual([...w.audio(22000, OPUS_SILENCE).subarray(0, 4)], [0x1f, 0x43, 0xb6, 0x75], 'a new cluster at the latest every 20 s');
 });
 
 test('the stream key never survives in anything ffmpeg prints; failures get short reasons', () => {
@@ -88,14 +101,23 @@ test('server reachability: connects without sending anything; refused and unknow
 
 // ---------------------------------------------------------------- pre-flight with stand-ins
 
+function fakeAudio(extra = {}) {
+  const a = new EventEmitter();
+  Object.assign(a, { closed: false, serial: 'S1', options: { mode: 'audio' }, stopped: false, stop() {
+    this.stopped = true;
+    this.closed = true;
+  } }, extra);
+  return a;
+}
+
 function fakeWindow(extra = {}) {
   const s = new EventEmitter();
-  Object.assign(s, { closed: false, videoCodecName: 'h264', options: { keyframeInterval: 2, bitRate: 8e6 }, lastVideoConfig: annexB(Buffer.from([0x67, 0x64, 0, 0x28]), Buffer.from([0x68, 0xee])) }, extra);
+  Object.assign(s, { closed: false, serial: 'S1', videoSize: { width: 640, height: 360 }, videoCodecName: 'h264', options: { keyframeInterval: 2, bitRate: 8e6 }, lastVideoConfig: annexB(Buffer.from([0x67, 0x64, 0, 0x28]), Buffer.from([0x68, 0xee])) }, extra);
   return s;
 }
 
-function manager({ window = fakeWindow(), key = { platform: 'twitch', server: 'rtmps://ingest.example.net/app', key: KEY }, tool = { ok: true, rtmp: true, rtmps: true, version: '7.1', path: '/x/ffmpeg' }, reachOk = true, spawnImpl } = {}) {
-  const sessions = new Map(window ? [['w1', window]] : []);
+function manager({ window = fakeWindow(), key = { platform: 'twitch', server: 'rtmps://ingest.example.net/app', key: KEY }, tool = { ok: true, rtmp: true, rtmps: true, version: '7.1', path: '/x/ffmpeg' }, reachOk = true, spawnImpl, extra = [], openAudio = async () => fakeAudio(), deviceInfo = async () => ({ canAudio: true }) } = {}) {
+  const sessions = new Map([...(window ? [['w1', window]] : []), ...extra]);
   const events = [];
   const mgr = new LiveManager({
     sessions: () => sessions,
@@ -104,6 +126,8 @@ function manager({ window = fakeWindow(), key = { platform: 'twitch', server: 'r
     emit: (st) => events.push(st),
     reachImpl: async () => (reachOk ? { ok: true, host: 'ingest.example.net', port: 443 } : { ok: false, reason: 'server-refused' }),
     spawnImpl,
+    openAudio,
+    deviceInfo,
   });
   return { mgr, events, sessions };
 }
@@ -113,7 +137,8 @@ const reasons = (r) => Object.fromEntries(r.items.map((i) => [i.id, i.ok ? 'ok' 
 test('pre-flight: all four checks, each failing for its own reason', async () => {
   let r = await manager().mgr.check('w1', 'k1');
   assert.strictEqual(r.ok, true);
-  assert.deepStrictEqual(reasons(r), { destination: 'ok', window: 'ok', tool: 'ok', server: 'ok' });
+  assert.deepStrictEqual(reasons(r), { destination: 'ok', window: 'ok', sound: 'ok', tool: 'ok', server: 'ok' });
+  assert.deepStrictEqual(r.items.find((i) => i.id === 'sound').info, { source: 'phone', shared: false });
   assert.ok(!JSON.stringify(r).includes(KEY), 'the check result carries no key');
   r = await manager().mgr.check('nope', 'k1');
   assert.deepStrictEqual([r.ok, reasons(r).window], [false, 'window-missing']);
@@ -126,6 +151,12 @@ test('pre-flight: all four checks, each failing for its own reason', async () =>
   assert.strictEqual(reasons(await manager({ tool: { ok: false, version: '4.0' } }).mgr.check('w1', 'k1')).tool, 'tool-incomplete');
   assert.strictEqual(reasons(await manager({ tool: { ok: true, rtmp: true, rtmps: false, version: '7' } }).mgr.check('w1', 'k1')).tool, 'tool-no-protocol');
   assert.strictEqual(reasons(await manager({ reachOk: false }).mgr.check('w1', 'k1')).server, 'server-refused');
+  // sound never blocks: it says where the sound will come from
+  const soundOf = async (o) => (await manager(o).mgr.check('w1', 'k1')).items.find((i) => i.id === 'sound');
+  assert.deepStrictEqual((await soundOf({ extra: [['a1', fakeAudio()]] })).info, { source: 'phone', shared: true });
+  assert.deepStrictEqual((await soundOf({ deviceInfo: async () => ({ canAudio: false }) })).info, { source: 'silent', why: 'sound-old-android' });
+  assert.deepStrictEqual((await soundOf({ openAudio: null })).info, { source: 'silent', why: 'sound-unavailable' });
+  assert.ok((await soundOf({ deviceInfo: async () => ({ canAudio: false }) })).ok);
 });
 
 test('LIVE only after a passing check for the same window and key', async () => {
@@ -151,7 +182,8 @@ test('LIVE only after a passing check for the same window and key', async () => 
   assert.strictEqual(st.status, 'connecting');
   assert.strictEqual(spawned.length, 1);
   assert.strictEqual(spawned[0].file, '/x/ffmpeg');
-  assert.ok(spawned[0].args.includes('-shortest') && spawned[0].args.includes('copy') && spawned[0].args.includes('aac'));
+  const args = spawned[0].args.join(' ');
+  assert.ok(args.includes('-f matroska -i pipe:0') && args.includes('-c:v copy') && args.includes('-c:a aac') && args.includes('RMS_level'));
   assert.ok(!JSON.stringify(st).includes(KEY));
   await assert.rejects(mgr.start('w1', 'k1'), /busy/);
   assert.strictEqual(mgr.stop(), true);
@@ -239,7 +271,8 @@ e2e('end to end: a game window is relayed unchanged to an RTMP server, with soun
   });
   const { chk, server } = await checkThenListen(mgr, port, out);
   assert.strictEqual(chk.ok, true, JSON.stringify(chk.items));
-  assert.deepStrictEqual(chk.items.map((i) => i.id), ['destination', 'window', 'tool', 'server']);
+  assert.deepStrictEqual(chk.items.map((i) => i.id), ['destination', 'window', 'sound', 'tool', 'server']);
+  assert.deepStrictEqual(chk.items.find((i) => i.id === 'sound').info, { source: 'silent', why: 'sound-unavailable' }, 'no way to capture sound here: a silent track');
   await mgr.start('w1', 'k1');
   // the phone's packets: start 10 frames in (not a keyframe) to check the relay waits for one
   const start = 10;
@@ -259,6 +292,8 @@ e2e('end to end: a game window is relayed unchanged to an RTMP server, with soun
   const info = probe(out);
   const codecs = info.streams.map((s) => s.codec_name).sort();
   assert.deepStrictEqual(codecs, ['aac', 'h264']);
+  const silent = parseFloat((/mean_volume: ([-\d.]+) dB/.exec(spawnSyncStderr(['-hide_banner', '-i', out, '-vn', '-af', 'volumedetect', '-f', 'null', '-'])) || [])[1]);
+  assert.ok(silent <= -90, `the filled sound track is silent (${silent} dB)`);
   assert.deepStrictEqual([info.streams.find((s) => s.codec_name === 'h264').width, info.streams.find((s) => s.codec_name === 'h264').height], [640, 360]);
   const keys = keyTimes(out);
   // first frame sent is the keyframe at frame 60 (2 s into the source), then every 2 s
@@ -397,4 +432,240 @@ e2e('end to end with TT Desk\'s session code: fake phone -> Session -> relay -> 
   const keys = keyTimes(out);
   for (let i = 1; i < keys.length; i++) assert.ok(Math.abs(keys[i] - keys[i - 1] - 2) < 0.05, `keyframe gap ${keys[i] - keys[i - 1]}`);
   assert.ok(parseFloat(info.format.duration) > 1.5, `duration ${info.format.duration}`);
+});
+
+// ---------------------------------------------------------------- the phone's sound (T08b)
+
+function spawnStub(spawned = []) {
+  return (file, args) => {
+    const p = new EventEmitter();
+    p.writes = [];
+    p.stdin = Object.assign(new EventEmitter(), { writable: true, writableLength: 0, write: (b) => p.writes.push(b), end: () => setTimeout(() => p.emit('exit', 0), 5) });
+    p.stdout = new EventEmitter();
+    p.stderr = new EventEmitter();
+    p.kill = () => {};
+    spawned.push(p);
+    return p;
+  };
+}
+
+test('sound sources: shares a running capture, opens its own otherwise, hands over when TT Desk starts one', async () => {
+  const spawned = [];
+  const own = fakeAudio({ id: 'own' });
+  let opened = 0;
+  const { mgr, sessions, events } = manager({ spawnImpl: spawnStub(spawned), openAudio: async () => (opened++, own) });
+  await mgr.check('w1', 'k1');
+  await mgr.start('w1', 'k1');
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(opened, 1, 'no capture running -> the stream opens its own');
+  assert.strictEqual(own.listenerCount('audio-packet'), 1);
+  const w = sessions.get('w1');
+  w.emit('video-packet', { config: false, key: true, pts: 5e6, data: annexB(nal(5, 30)) });
+  own.emit('audio-packet', { config: false, pts: 5e6 + 20000, data: Buffer.from([0xfc, 1, 2]) });
+  assert.strictEqual(mgr.status().sound.source, 'phone');
+  // TT Desk turns on "phone sound on this computer": its capture is shared, the stream's own one is stopped
+  const pcSound = fakeAudio({ id: 'pc' });
+  mgr.audioSessionStarted(pcSound);
+  assert.strictEqual(own.stopped, true);
+  assert.strictEqual(pcSound.listenerCount('audio-packet'), 1);
+  // ...and turned off again: the stream opens its own capture once more
+  const own2 = fakeAudio({ id: 'own2' });
+  mgr.openAudio = async () => (opened++, own2);
+  pcSound.emit('closed', {});
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(opened, 2);
+  assert.strictEqual(pcSound.stopped, false, 'TT Desk\'s own capture is never stopped by the stream');
+  // the phone cannot capture sound: silent track, with the reason
+  own2.emit('audio-disabled', {});
+  assert.deepStrictEqual([mgr.status().sound.source, mgr.status().sound.why], ['silent', 'sound-unavailable']);
+  mgr.stop();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(events.length > 0 && !JSON.stringify(events).includes(KEY));
+});
+
+test('silence fills the sound track up to the picture when the phone sends none; late phone sound is let in', async () => {
+  const spawned = [];
+  const { mgr, sessions } = manager({ spawnImpl: spawnStub(spawned), openAudio: null });
+  await mgr.check('w1', 'k1');
+  await mgr.start('w1', 'k1');
+  const w = sessions.get('w1');
+  for (let i = 0; i < 31; i++) w.emit('video-packet', { config: false, key: i === 0, pts: 1e6 + i * 33333, data: annexB(nal(i === 0 ? 5 : 1, 30)) });
+  await new Promise((r) => setTimeout(r, 250));
+  const st = mgr.status();
+  assert.deepStrictEqual([st.sound.source, st.sound.why], ['silent', 'sound-unavailable']);
+  assert.ok(st.sound.silentMs >= 900 && st.sound.silentMs <= 1000, `filled ${st.sound.silentMs} ms for 1 s of picture`);
+  mgr.stop();
+});
+
+const hasOpus = hasFfmpeg && /libopus/.test(execFileSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }));
+const e2eSound = hasOpus ? test : test.skip;
+
+function oggPackets(buf) {
+  const packets = [];
+  let cur = [];
+  let i = 0;
+  while (i + 27 <= buf.length && buf.toString('latin1', i, i + 4) === 'OggS') {
+    const n = buf[i + 26];
+    let p = i + 27 + n;
+    for (const seg of buf.subarray(i + 27, i + 27 + n)) {
+      cur.push(buf.subarray(p, p + seg));
+      p += seg;
+      if (seg < 255) {
+        packets.push(Buffer.concat(cur));
+        cur = [];
+      }
+    }
+    i = p;
+  }
+  return packets.slice(2); // OpusHead, OpusTags
+}
+
+e2eSound('end to end with the phone\'s sound: Opus from the phone arrives as AAC, in time with the picture, with a level meter', { timeout: 60000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-live-'));
+  const { config, frames } = makeH264(dir, 6);
+  // the phone's sound: 3 s of silence, then a 1 kHz tone (20 ms Opus packets)
+  const ogg = path.join(dir, 'sound.opus');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo:d=3', '-f', 'lavfi', '-i', 'sine=f=1000:r=48000:d=4',
+    '-filter_complex', '[1]aformat=channel_layouts=stereo[s];[0][s]concat=n=2:v=0:a=1', '-c:a', 'libopus', '-b:a', '96k', '-frame_duration', '20', '-f', 'opus', ogg]);
+  const opus = oggPackets(fs.readFileSync(ogg));
+  const port = await freePort();
+  const out = path.join(dir, 'received.flv');
+  const window = fakeWindow({ lastVideoConfig: config });
+  const phoneSound = fakeAudio();
+  const events = [];
+  const mgr = new LiveManager({
+    sessions: () => new Map([['w1', window], ['a1', phoneSound]]),
+    streamKeys: { secret: async () => ({ platform: 'custom', server: `rtmp://127.0.0.1:${port}/live`, key: KEY }) },
+    tool: () => findFfmpeg(),
+    emit: (st) => events.push(st),
+  });
+  const { chk, server } = await checkThenListen(mgr, port, out);
+  assert.strictEqual(chk.ok, true, JSON.stringify(chk.items));
+  assert.deepStrictEqual(chk.items.find((i) => i.id === 'sound').info, { source: 'phone', shared: true });
+  await mgr.start('w1', 'k1');
+  // picture and sound on the same device clock: video frame i at 1 s + i/30, sound packet k at 1 s + k*20 ms
+  const t0 = Date.now();
+  let v = 0;
+  let a = 0;
+  await new Promise((resolve) => {
+    const timer = setInterval(() => {
+      const now = Date.now() - t0;
+      while (v < frames.length && (v * 1000) / 30 <= now) {
+        window.emit('video-packet', { config: false, key: frames[v].key, pts: 1e6 + v * 33333.333, data: frames[v].data });
+        v++;
+      }
+      while (a < opus.length && a * 20 <= now - 80) { // sound arrives 80 ms after the picture, as from a real phone
+        phoneSound.emit('audio-packet', { config: false, pts: 1e6 + a * 20000, data: opus[a] });
+        a++;
+      }
+      if (v >= frames.length) {
+        clearInterval(timer);
+        resolve();
+      }
+    }, 10);
+  });
+  const during = events.filter((e) => e.status === 'live');
+  mgr.stop();
+  for (let i = 0; i < 100 && mgr.status().status !== 'ended'; i++) await new Promise((r) => setTimeout(r, 100));
+  await server.exited;
+  assert.strictEqual(mgr.status().status, 'ended');
+  assert.ok(during.some((e) => e.sound.source === 'phone'), 'status says the sound comes from the phone');
+  assert.ok(during.some((e) => e.sound.levelDb !== null && e.sound.levelDb > -40), 'the meter shows the tone');
+  assert.ok(during.some((e) => e.sound.levelDb !== null && e.sound.levelDb < -80), 'the meter shows the silence');
+  const info = probe(out);
+  assert.deepStrictEqual(info.streams.map((x) => x.codec_name).sort(), ['aac', 'h264']);
+  // the stream starts at the first keyframe (frame 0 = device time 1 s); the tone starts at device time 4 s
+  // -> in the stream the tone must start at 3.0 s (the sound arrived 80 ms after the picture: that must not shift it)
+  const res = spawnSyncStderr(['-hide_banner', '-i', out, '-vn', '-af', 'silencedetect=n=-50dB:d=0.3', '-f', 'null', '-']);
+  const end = /silence_end: ([\d.]+)/.exec(res);
+  assert.ok(end, `no tone found: ${res.slice(-400)}`);
+  assert.ok(Math.abs(parseFloat(end[1]) - 3.0) < 0.1, `tone starts at ${end[1]} s in the stream, expected 3.0 s (picture and sound in sync)`);
+  const vol = spawnSyncStderr(['-hide_banner', '-ss', '3.5', '-t', '1', '-i', out, '-vn', '-af', 'volumedetect', '-f', 'null', '-']);
+  const mean = parseFloat((/mean_volume: ([-\d.]+) dB/.exec(vol) || [])[1]);
+  assert.ok(mean > -40, `the tone is in the stream (${mean} dB)`);
+});
+
+function spawnSyncStderr(args) {
+  return require('child_process').spawnSync('ffmpeg', args, { encoding: 'utf8' }).stderr || '';
+}
+
+// Sound through TT Desk's own session code too: a second fake phone connection speaking scrcpy's audio format
+function fakePhoneSound(opus) {
+  let n = 0;
+  let retried = false;
+  const server = net.createServer((sock) => {
+    sock.on('error', () => {});
+    const idx = n++;
+    if (idx === 0 && !retried) {
+      retried = true;
+      n = 0;
+      sock.destroy();
+      return;
+    }
+    const name = Buffer.alloc(64);
+    name.write('Fake Phone');
+    const head = (flags, pts, len) => {
+      const h = Buffer.alloc(12);
+      h.writeUInt32BE((flags | Math.floor(pts / 4294967296)) >>> 0, 0);
+      h.writeUInt32BE(pts % 4294967296, 4);
+      h.writeUInt32BE(len, 8);
+      return h;
+    };
+    const oh = opusHead();
+    sock.write(Buffer.concat([Buffer.from([0]), name, Buffer.from('opus', 'latin1'), head(0x40000000, 0, oh.length), oh]));
+    let k = 0;
+    const timer = setInterval(() => {
+      if (k >= opus.length || sock.destroyed) {
+        clearInterval(timer);
+        return;
+      }
+      sock.write(Buffer.concat([head(0, 1e6 + k * 20000, opus[k].length), opus[k]]));
+      k++;
+    }, 20);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
+}
+
+e2eSound('end to end with TT Desk\'s session code, picture and sound: fake phone -> Sessions -> relay -> ffmpeg -> RTMP server', { timeout: 60000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-live-'));
+  const { config, frames } = makeH264(dir, 5);
+  const ogg = path.join(dir, 'tone.opus');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=6', '-ac', '2', '-c:a', 'libopus', '-frame_duration', '20', '-f', 'opus', ogg]);
+  const phone = await fakePhone(config, frames);
+  const phoneSound = await fakePhoneSound(oggPackets(fs.readFileSync(ogg)));
+  process.env.FAKE_LOG = path.join(dir, 'adb.log');
+  fs.chmodSync(FAKE_ADB, 0o755);
+  const adb = new Adb(() => FAKE_ADB);
+  process.env.FAKE_PORT = String(phone.port);
+  const v = new Session({ id: 'w1', adb, serial: 'FAKE1', serverPath: __filename, options: { mode: 'app', width: 640, height: 360, dpi: 160, videoCodec: 'h264', keyframeInterval: 2 } });
+  await v.start();
+  process.env.FAKE_PORT = String(phoneSound.port);
+  const a = new Session({ id: 'a1', adb, serial: 'FAKE1', serverPath: __filename, options: { mode: 'audio' } });
+  await a.start();
+  for (let i = 0; i < 50 && !(v.lastVideoConfig && a.lastAudioConfig); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(a.lastAudioConfig.toString('latin1', 0, 8), 'OpusHead', 'the sound session keeps the Opus header');
+  const port = await freePort();
+  const out = path.join(dir, 'received.flv');
+  const mgr = new LiveManager({
+    sessions: () => new Map([['w1', v], ['a1', a]]),
+    streamKeys: { secret: async () => ({ platform: 'custom', server: `rtmp://127.0.0.1:${port}/live`, key: KEY }) },
+    tool: () => findFfmpeg(),
+  });
+  const { chk, server } = await checkThenListen(mgr, port, out);
+  assert.deepStrictEqual(chk.items.find((i) => i.id === 'sound').info, { source: 'phone', shared: true });
+  await mgr.start('w1', 'k1');
+  await new Promise((r) => setTimeout(r, 3500));
+  assert.strictEqual(mgr.status().sound.source, 'phone');
+  v.stop('user');
+  for (let i = 0; i < 100 && mgr.status().status !== 'ended'; i++) await new Promise((r) => setTimeout(r, 100));
+  await server.exited;
+  a.stop('user');
+  phone.server.close();
+  phoneSound.server.close();
+  assert.strictEqual(a.closed, true);
+  const info = probe(out);
+  assert.deepStrictEqual(info.streams.map((x) => x.codec_name).sort(), ['aac', 'h264']);
+  const vol = spawnSyncStderr(['-hide_banner', '-ss', '1', '-t', '1', '-i', out, '-vn', '-af', 'volumedetect', '-f', 'null', '-']);
+  const mean = parseFloat((/mean_volume: ([-\d.]+) dB/.exec(vol) || [])[1]);
+  assert.ok(mean > -40, `the phone's tone is in the stream (${mean} dB)`);
 });

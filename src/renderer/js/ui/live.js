@@ -139,6 +139,10 @@ function itemLine(it) {
   if (it.id === 'destination') return t('gLiveOkDestination', platformName(i.platform), i.host || '');
   if (it.id === 'window') return t('gLiveOkWindow', i.keyframeInterval || 2);
   if (it.id === 'tool') return t('gLiveOkTool', i.version || '');
+  if (it.id === 'sound') {
+    if (i.source === 'phone') return i.shared ? t('gLiveSoundShared') : t('gLiveSoundOwn');
+    return i.why === 'sound-old-android' ? t('gLiveSoundOldAndroid') : t('gLiveSoundUnavailable');
+  }
   return t('gLiveOkServer', i.host || '');
 }
 
@@ -164,7 +168,7 @@ function renderGoLive() {
       : `<span class="g-live-bad">${escapeHtml(tool ? t('gLiveToolIncomplete', tool.version) : t('gLiveToolMissing'))}</span>`;
   const ended = gl.live && ['ended', 'failed'].includes(gl.live.status) ? endedHtml(gl.live) : '';
   const checklist = gl.check && gl.check.keyId === gl.keyId && gl.check.sessionId === gl.sessionId
-    ? `<ul class="g-live-checks">${gl.check.items.map((it) => `<li class="${it.ok ? 'ok' : 'bad'}">${icon(it.ok ? 'check' : 'close', 14)}<b>${escapeHtml(t(`gLiveItem${it.id[0].toUpperCase()}${it.id.slice(1)}`))}</b><span>${escapeHtml(itemLine(it))}</span></li>`).join('')}</ul>`
+    ? `<ul class="g-live-checks">${gl.check.items.map((it) => `<li class="${it.ok ? (it.info && it.info.source === 'silent' ? 'ok warn' : 'ok') : 'bad'}">${icon(it.ok ? 'check' : 'close', 14)}<b>${escapeHtml(t(`gLiveItem${it.id[0].toUpperCase()}${it.id.slice(1)}`))}</b><span>${escapeHtml(itemLine(it))}</span></li>`).join('')}</ul>`
     : `<p class="g-muted g-small">${escapeHtml(t('gLiveCheckFirst'))}</p>`;
   const keyName = (id) => {
     const k = keys.find((x) => x.id === id);
@@ -267,8 +271,21 @@ function liveHtml() {
       <div class="g-live-head"><span class="g-live-badge">${l.status === 'live' ? '<i></i>' : ''}${escapeHtml(label)}</span><b class="g-live-clock"></b></div>
       <div class="g-small">${escapeHtml(key ? entryName(key) : platformName(l.platform))} · ${escapeHtml(platformName(l.platform))} · ${escapeHtml(l.host || '')}${win ? ` · ${escapeHtml(win.name)}` : ''}</div>
       <div class="g-small g-live-stats">${escapeHtml(t('gLiveStats', fmtRate(l.bitrateKbps), (l.frames || 0).toLocaleString(), (l.droppedFrames || 0).toLocaleString()))}</div>
+      ${soundHtml(l.sound)}
       <div class="g-job-actions"><button class="btn btn-small btn-danger g-live-stop" ${l.status === 'stopping' ? 'disabled' : ''}>${icon('close', 14)}${escapeHtml(t('gLiveStop'))}</button></div>
     </div>`;
+}
+
+const SOUND_WHY = { 'sound-starting': 'gLiveSoundStarting', 'sound-gap': 'gLiveSoundGap', 'sound-closed': 'gLiveSoundClosed', 'sound-unavailable': 'gLiveSoundCannot' };
+
+// The sound line while live: where it comes from, and a level meter (-60 dB .. 0 dB)
+function soundHtml(sound) {
+  const s = sound || {};
+  const phone = s.source === 'phone';
+  const why = !phone && s.why && SOUND_WHY[s.why] ? ` — ${t(SOUND_WHY[s.why])}` : '';
+  const pct = s.levelDb == null ? 0 : Math.max(0, Math.min(100, Math.round(((s.levelDb + 60) / 60) * 100)));
+  return `<div class="g-small g-live-sound ${phone ? 'phone' : 'silent'}"><b>${escapeHtml(t('gLiveSound'))}</b><span>${escapeHtml(phone ? t('gLiveSoundPhone') : t('gLiveSoundSilent'))}${escapeHtml(why)}</span>
+      <i class="g-live-meter" title="${s.levelDb == null ? '' : `${s.levelDb} dB`}"><i style="width:${pct}%"></i></i></div>`;
 }
 
 function renderLiveClock() {

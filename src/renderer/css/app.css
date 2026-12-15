@@ -769,3 +769,12 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 /* the window being streamed */
 .dwin-live .dwin-title::after, .dwin-live-wait .dwin-title::after { content: 'LIVE'; margin-inline-start: 8px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; background: #dc2626; color: #fff; }
 .dwin-live-wait .dwin-title::after { background: rgba(220, 38, 38, 0.35); }
+
+/* TT Desk Gaming T08b: the stream's sound */
+.g-live-checks li.warn .ico, .g-live-checks li.warn span { color: #fbbf24; }
+.g-live-sound { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.g-live-sound b { color: var(--g-soft); font-weight: 600; }
+.g-live-sound.silent span { color: #fbbf24; }
+.g-live-meter { display: inline-block; width: 160px; height: 6px; border-radius: 3px; background: var(--g-panel-2); overflow: hidden; }
+.g-live-meter > i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #84cc16 70%, #f59e0b 90%, #ef4444); transition: width 0.2s; }
+.g-live-sound.silent .g-live-meter { opacity: 0.4; }
