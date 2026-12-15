@@ -131,7 +131,8 @@ class TransferManager {
       error: null, verify: null, partLeft: false, startedAt: Date.now(), endedAt: null, abort: new AbortController(),
     };
     this.jobs.set(job.id, job);
-    this.run(job).catch((e) => this.fail(job, e.message || String(e)));
+    // a file error because the drive went away (before or after the push) is reported as such, not as a raw message
+    this.run(job).catch((e) => this.fail(job, fs.existsSync(job.source) ? e.message || String(e) : 'drive-unplugged'));
     return this.snapshot(job);
   }
 

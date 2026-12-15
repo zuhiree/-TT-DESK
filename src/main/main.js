@@ -11,6 +11,7 @@ const { NativeScrcpy } = require('./native');
 const { GameScanner } = require('./games');
 const drives = require('./drives');
 const { TransferManager } = require('./transfer');
+const { checkSettingsPatch, checkProfile, isOwnWallpaper } = require('./settings-policy');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -43,9 +44,11 @@ function sniffType(buf) {
   return 'application/octet-stream';
 }
 
+// Only the copy made by wallpaper:choose (userData/wallpaper.<ext>) is ever served, whatever settings.json says
 function wallpaperPath() {
   const s = settings();
-  return s.customWallpaper && fs.existsSync(s.customWallpaper) ? s.customWallpaper : null;
+  const f = s.customWallpaper;
+  return isOwnWallpaper(f, app.getPath('userData')) && fs.existsSync(f) ? f : null;
 }
 
 function registerProtocol() {
@@ -322,9 +325,16 @@ function registerIpc() {
   handle('native:open', (serial, opts) => nativeScrcpy.open(serial, { ...opts, settings: settings() }));
 
   handle('settings:get', () => settings());
-  handle('settings:set', (patch) => stores.settings.set(patch || {}));
+  // T07: the window may only change listed settings with checked values; program paths and the wallpaper file are
+  // set by the main process alone (tools:choose, wallpaper:choose). Refused keys are dropped and named in the log.
+  handle('settings:set', (patch) => {
+    const { accepted, refused } = checkSettingsPatch(patch);
+    if (refused.length) console.warn(`[settings] refused from the window: ${refused.join(', ')}`);
+    return Object.keys(accepted).length ? stores.settings.set(accepted) : settings();
+  });
   handle('profiles:get', () => stores.profiles.get());
   handle('profiles:set', (key, profile) => {
+    if (!checkProfile(key, profile)) throw new Error('bad-profile');
     const data = stores.profiles.get();
     if (profile) data[key] = profile;
     else delete data[key];
@@ -392,6 +402,23 @@ function migrateOldData(userData) {
   }
 }
 
+// T07: the wallpaper link only serves userData/wallpaper.<ext>. A custom wallpaper chosen in DroidDesk (the app's
+// previous name) still lives in DroidDesk's folder; copy that one file over once so it keeps showing.
+function adoptOldWallpaper(userData) {
+  try {
+    const f = stores.settings.get().customWallpaper;
+    if (!f || typeof f !== 'string' || wallpaperPath()) return;
+    const oldDir = path.resolve(app.getPath('appData'), 'DroidDesk');
+    const name = path.basename(f);
+    if (path.dirname(path.resolve(f)) !== oldDir || !/^wallpaper\.(png|jpe?g|webp)$/i.test(name) || !fs.existsSync(f)) return;
+    const dest = path.join(userData, name.toLowerCase());
+    fs.copyFileSync(f, dest);
+    stores.settings.set({ customWallpaper: dest });
+  } catch {
+    /* best effort */
+  }
+}
+
 function newerVersion(latest, current) {
   const a = String(latest).replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
   const b = String(current).split('.').map((n) => parseInt(n, 10) || 0);
@@ -422,6 +449,7 @@ app.whenReady().then(async () => {
   const userData = app.getPath('userData');
   migrateOldData(userData);
   stores = createStores(userData);
+  adoptOldWallpaper(userData);
   tools = new Tools({
     userDataDir: userData,
     resourcesDir: app.isPackaged ? path.join(process.resourcesPath, 'tools') : null,

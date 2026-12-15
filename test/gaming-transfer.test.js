@@ -33,7 +33,10 @@ class FakeDevice {
       await new Promise((res) => signal.addEventListener('abort', res, { once: true }));
       return { code: -2, stdout: '', stderr: 'aborted', aborted: true };
     }
-    if (this.failPush) return { code: 1, stdout: '', stderr: "adb: error: cannot stat 'x': No such file or directory" };
+    if (this.failPush) {
+      if (typeof this.failPush === 'function') this.failPush(local); // e.g. the drive is unplugged during the push
+      return { code: 1, stdout: '', stderr: "adb: error: cannot stat 'x': No such file or directory" };
+    }
     const put = (rp, buf) => this.files.set(rp, this.corrupt ? Buffer.concat([buf.subarray(0, buf.length - 1), Buffer.from([buf[buf.length - 1] ^ 1])]) : buf);
     if (fs.statSync(local).isDirectory()) {
       const walk = (d, rel) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name), `${rel}/${e.name}`) : put(`${remote}${rel}/${e.name}`, fs.readFileSync(path.join(d, e.name)))));
@@ -153,13 +156,27 @@ test('a copy that differs is reported, kept under its temporary name, and remove
 
 test('a failed push (drive unplugged) leaves a removable unfinished copy', async () => {
   const d = drive();
-  const dev = new FakeDevice({ failPush: true });
+  const src = `${d.id}/PS2/Tony's Game.iso`;
+  const dev = new FakeDevice({ failPush: () => fs.unlinkSync(src) }); // the drive goes away while copying
+  const mgr = new T.TransferManager(dev, { drives: d.drives });
+  const job = await mgr.start('S1', { driveId: d.id, path: src, console: 'ps2' });
+  const end = await finished(mgr, job.id);
+  assert.deepStrictEqual([end.status, end.error, end.partLeft], ['failed', 'drive-unplugged', true]);
+});
+
+test('a drive unplugged right after Copy was pressed says so, whichever step it hits', async () => {
+  const d = drive();
+  const dev = new FakeDevice();
   const mgr = new T.TransferManager(dev, { drives: d.drives });
   const src = `${d.id}/PS2/Tony's Game.iso`;
   const job = await mgr.start('S1', { driveId: d.id, path: src, console: 'ps2' });
-  fs.unlinkSync(src); // the drive goes away while copying
+  fs.unlinkSync(src); // while the copy is listing its files, or just as the push starts (timing varies)
   const end = await finished(mgr, job.id);
-  assert.deepStrictEqual([end.status, end.error, end.partLeft], ['failed', 'drive-unplugged', true]);
+  assert.deepStrictEqual([end.status, end.error], ['failed', 'drive-unplugged']);
+  // an unfinished copy is offered for removal only if a push was started
+  const pushed = dev.log.some((l) => l.startsWith('push'));
+  assert.strictEqual(end.partLeft, pushed);
+  assert.strictEqual(dev.files.size, 0);
 });
 
 test('cancel stops the copy; the unfinished copy can then be removed', async () => {

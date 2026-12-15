@@ -104,8 +104,12 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Hardening of TT Desk's settings before any accounts or stream keys (T07), a Performance Center for the phone while playing (T06), then TT Live Studio. See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Stream keys saved encrypted (T07b, first piece of TT Live Studio), a Performance Center for the phone while playing (T06), then streaming. See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 
 Online games have their own rules about key-mapping tools. Check them before using mapped controls in competitive matches.
+
+## Settings and safety
+
+TT Desk's own screens can only change the settings they show, within the values they offer (for example the video bit rate is kept between 1 and 50 Mbps; type 200 and TT Desk saves and shows 50). The programs TT Desk runs (adb, scrcpy) are chosen only in **Settings → Components → Choose**, and a custom wallpaper only with **Settings → General → Custom image**. This keeps anything shown inside TT Desk from changing which programs it runs.

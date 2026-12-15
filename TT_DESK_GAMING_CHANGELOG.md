@@ -2,6 +2,16 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T07a: Settings locked down
+
+- **The window can only change the settings it has controls for**, with the values those controls offer: choices must be one of their options, switches true/false, the bit rate is kept between 1 and 50 Mbps, pinned items and desktop positions must be app ids (positions kept on screen), the last device must look like an adb serial, game test results and preferred emulators are checked. Anything else is dropped; the log names the refused keys, never their values.
+- **Program paths** (adb, scrcpy server, scrcpy) and the **custom wallpaper file** can only be set by TT Desk itself (Components → Choose, and the wallpaper picker). Closes Audit §4.1: a page shown in TT Desk can no longer point TT Desk at another program.
+- **Game-control profiles** must be saved under an app id (or TT Desk's screen id) as plain data of at most 256 KB; prototype keys are refused.
+- **Wallpaper link**: serves only TT Desk's own `wallpaper.<png|jpg|jpeg|webp>` in its data folder. A custom wallpaper chosen under the old name DroidDesk is copied over once at start so it keeps showing.
+- Settings: the bit rate field shows the value actually saved.
+- A6b fix: a drive unplugged just after **Copy to phone** is pressed now says "the drive was disconnected" instead of a raw file error; the unplug test no longer depends on timing.
+- 12 new tests (one reads the window's code to make sure every setting it saves is allowed). `npm test`: 125/125.
+
 ## 2026-12-15 — A6b: Copy a game from a drive to the phone, verified
 
 - **Copy to phone** on every game found on a drive (single files and whole PS3 folders). Destination: `/sdcard/Games/PS2`, `PS3`, `Xbox` or `Xbox360` on the phone, keeping the game's file or folder name.

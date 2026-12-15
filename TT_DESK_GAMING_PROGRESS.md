@@ -1,15 +1,18 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**A6b — Copy a game from a drive to the phone, verified: COMPLETED.** With A6a (list and identify, read-only) this completes A6.
+**T07a — Settings locked down: COMPLETED.** T07 was split: T07a limits what TT Desk's window may save (done); T07b adds encrypted storage for stream keys together with the first screen that uses it.
+
 Direction set by you on 2026-12-15: console games (PS2, PS3, Xbox, Xbox 360) run **on the Android phone** inside emulator apps; TT Desk on the computer is the interface (library, window, controls). It must work with **any** Android phone, not one model; the first test phone is a Xiaomi 15T (Dimensity 8400 Ultra, Mali-G720).
 
-Each game found on a drive now has **Copy to phone**. TT Desk checks the phone's free space first, copies with a progress bar, speed and time left, then computes SHA-256 of every file on the phone and on the drive and compares them. The copy is written as `<name>.ttpart` and only gets its real name after the check passes, so an emulator never sees a half-copied game. Copies go to `/sdcard/Games/PS2`, `PS3`, `Xbox` or `Xbox360` on the phone. TT Desk never overwrites a game already on the phone and never writes to the drive. If the copy fails (drive unplugged, phone full, files differ) or you cancel, TT Desk says why and offers to remove its unfinished copy; it removes it only after you confirm, and only that `.ttpart` file or folder. One copy runs at a time.
+TT Desk's window can now only change the settings it has controls for, each with the values those controls offer (for example the bit rate is kept between 1 and 50 Mbps, a choice must be one of its options, pinned items must be app ids). The paths of the programs TT Desk runs (adb, the scrcpy server, scrcpy) and the custom wallpaper file can only be set by TT Desk itself through its file pickers; any other key is dropped and named (never its value) in the log. Game-control profiles are checked too (app id as key, plain data, at most 256 KB). The wallpaper link only serves TT Desk's own copy of the wallpaper; a wallpaper chosen under the old name DroidDesk is copied over once so it keeps showing. Nothing visible changes for you, except that an out-of-range bit rate now shows the value actually saved. This closes Audit §4.1.
+
+A6b: each game found on a drive has **Copy to phone**. TT Desk checks the phone's free space first, copies with a progress bar, speed and time left, then computes SHA-256 of every file on the phone and on the drive and compares them. The copy is written as `<name>.ttpart` and only gets its real name after the check passes, so an emulator never sees a half-copied game. Copies go to `/sdcard/Games/PS2`, `PS3`, `Xbox` or `Xbox360` on the phone. TT Desk never overwrites a game already on the phone and never writes to the drive. If the copy fails (drive unplugged, phone full, files differ) or you cancel, TT Desk says why and offers to remove its unfinished copy; it removes it only after you confirm, and only that `.ttpart` file or folder. One copy runs at a time.
 
 The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It shows the Android device's storage (free/total and its console games) and the drives connected to the computer (macOS /Volumes without the startup disk, Windows drive letters without the system drive, Linux /media, /run/media and /mnt), updated every few seconds. **Find games** searches a drive with exactly the same identification as on the phone (PS2, PS3, Xbox, Xbox 360, PS2 BIOS, PS3 system software). What was found is remembered (in TT Desk's own folder, never on the drive), so unplugged drives still appear with their last results and can be forgotten. Nothing is ever written to a drive.
 
@@ -27,6 +30,7 @@ The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It
 | A5 | PS3 games on the phone: ISO and game folders via PARAM.SFO, system software file check, start in ARMSX3 / aPS3e | 2026-12-15 | Completed (needs a check with a real phone, emulator, system software and your own game) |
 | A6a | Storage Manager: phone storage, drives on the computer, console games on them (read-only), remembered drives | 2026-12-15 | Completed (needs a check with your own external drive) |
 | A6b | Copy to phone: free-space check, progress, SHA-256 check of every file, `.ttpart` until verified, never overwrite, remove the unfinished copy only after confirmation | 2026-12-15 | Completed (needs a check with your phone and external drive) |
+| T07a | Settings locked down: the window may only save listed settings with checked values; program paths and the wallpaper file only through TT Desk's own pickers; control profiles checked; wallpaper link fenced | 2026-12-15 | Completed |
 
 ## Current task
 
@@ -34,46 +38,44 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T07 — Hardening before any credentials.** TT Desk's window can today change any saved setting, including the paths of the programs TT Desk runs (adb, scrcpy server) — Audit §4.1. T07 limits the window to a fixed list of settings with checked values (the Gaming settings included), keeps program paths changeable only through TT Desk's own file picker, and prepares encrypted storage (`safeStorage`) for the stream keys of TT Live Studio. Small, testable without hardware, and it must come before T08–T10. (Alternative: T06 Performance Center — phone temperature, battery and CPU/RAM while playing.)
+**T07b — Stream keys, saved encrypted (first piece of TT Live Studio).** A **Stream keys** page in TT Live Studio: add, replace or delete the server address and stream key for YouTube, Twitch, Kick, Facebook or a custom RTMPS server. Keys are encrypted with the operating system's key store (Electron `safeStorage`: Keychain on macOS, DPAPI on Windows, the desktop keyring on Linux); TT Desk refuses to save a key where only weak storage exists (Linux without a keyring) and says so. A saved key is never sent back to the window (it only shows "saved" and when), never written to logs or `settings.json`. Testable here; your own keys are only needed to try it for real. (Alternative: T06 Performance Center.)
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
 | T06 | Performance Center: phone temperature/battery while playing, CPU/RAM | — | — |
-| T07 | Hardening before credentials: whitelist renderer-writable settings; `safeStorage` | — | — |
-| T08–T10 | TT Live Studio (manual keys → Android game to RTMPS → PC capture) | T07 | Your stream keys |
+| T07b | Stream keys saved encrypted (`safeStorage`), Stream keys page | T07a | Your stream keys (to try for real) |
+| T08–T10 | TT Live Studio (Android game to RTMPS → PC capture) | T07b | Your stream keys |
 | T11 | Console Hub extras: open official PS Remote Play / Xbox apps on the phone | — | — |
 | T16 | Routing engine across all methods | A2–A6 | — |
 | T18 | OAuth sign-in for streaming platforms | T08 | Developer apps |
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (A6b)
+## Files modified in this session (T07a)
 
 New:
-- `src/main/transfer.js` — the copy manager: checks the drive is still listed and the game is still inside it, checks the phone's free space (with a 64 MB margin), copies with `adb push` to `<name>.ttpart`, reports progress (size on the phone polled every second), computes SHA-256 on both sides, renames on success; never overwrites; Cancel stops adb; removal of the unfinished copy only on request and only of its own `.ttpart` under `/sdcard/Games`
-- `test/gaming-transfer.test.js` — 10 tests with an in-memory fake phone (file, folder, mismatch, drive unplugged, phone full, existing game, leftover `.ttpart`, cancel, cleanup limits, no `sha256sum` on the phone)
+- `src/main/settings-policy.js` — the list of settings the window may change and the check for each value (choices, switches, number ranges, app ids, desktop positions kept on screen, adb serials, gaming test results and preferred emulators); main-process-only settings; the check for game-control profiles; the wallpaper-file rule
+- `test/settings-policy.test.js` — 11 tests, including one that reads the window's code and fails if it saves a setting that is not on the list (so a new setting cannot be silently dropped)
 
 Changed:
-- `src/main/adb.js` — commands can be stopped (used by Cancel)
-- `src/main/main.js`, `src/main/preload.js` — IPC `transfer:start`, `transfer:cancel`, `transfer:cleanup`, `transfer:list`, event `transfer:event`
-- `src/renderer/js/ui/storage.js` — Copy to phone buttons, copy cards (progress, speed, time left, result, Cancel, Remove with confirmation, Keep, Show in the Game Library)
-- `src/renderer/js/ui/gaming.js` — opening the Game Library after a copy searches the phone again
-- `src/main/drives.js` — a test-only switch to use temporary folders as drives (`TTDESK_TEST_DRIVES`)
-- `src/renderer/js/mock.js` (simulated copies in the demo), `src/renderer/js/i18n.js` (27 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/fake-adb.js` (can act as a phone backed by a temporary folder), `test/main.test.js` (a real copy through IPC and real shell commands)
+- `src/main/main.js` — `settings:set` keeps only checked keys and logs refused key names; `profiles:set` refuses bad keys or data; the wallpaper link serves only `wallpaper.<image type>` in TT Desk's data folder; a DroidDesk wallpaper is carried over once
+- `src/main/transfer.js` — a drive unplugged just after Copy is pressed (before the push) is reported as "drive disconnected" instead of a raw file error (found while making an A6b test reliable)
+- `src/renderer/js/ui/settings.js` — the bit rate field shows the value actually saved
+- `src/renderer/js/mock.js` — the demo records every settings change, so UI tests check them against the real rules
+- `test/main.test.js` (refused keys, `__proto__`, profiles, wallpaper link, old wallpaper carried over, wallpaper picker), `test/gaming-transfer.test.js` (unplug test made reliable, one test added)
 - The six `TT_DESK_GAMING_*.md` files
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **113 passed, 0 failed** (103 before + 10 copy tests); `main.test.js` now also copies a 3 MB game through IPC with real `df`, `stat`, `sha256sum` and `mv` on a temporary folder standing in for the phone, checks the bytes, and checks a second copy is refused |
-| Strings: every key in English and Arabic, every key used defined | 542/542, 0 missing |
-| Copy UI checks (18): progress card with speed and time left; buttons disabled during a copy; done with SHA-256 result and emulator-folder hint; Show in the Game Library; drive unplugged message; confirmation naming the exact `.ttpart` path; Keep; Remove; PS3 folder destination; Cancel; no-device hint; Arabic | **18/18 passed, no page errors** |
-| Earlier UI checks re-run | A6a 16/16 (one check updated: copying is now a button), A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
-| Real Electron 43.8.13: copy channels allowed by the preload; copies from a non-drive path, a path climbing out of the drive, a folder sent as a file and a missing file all refused | **7/7 passed, no errors in logs** |
-| A real copy to your phone from your drive | **Not possible here** — see the report |
+| `npm test` | **125 passed, 0 failed** (113 before + 11 settings tests + 1 copy test); run 10+ times in a row without a failure after the A6b test fix |
+| Strings | 542/542, unchanged |
+| Settings click-through in the demo (7): every switch, choice, number and wallpaper in Settings; pin/unpin, moving an icon, arranging; game test results and hints; then all **76** saved changes checked against the real main-process rules: **0 refused**, the only adjusted value is a bit rate of 200 → 50 (and the field shows 50) | **7/7 passed, no page errors** |
+| Earlier UI checks re-run | A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13: program paths, wallpaper file and `__proto__` refused while an allowed key in the same change is saved; `settings.json` on disk clean; bad profile key refused; wallpaper link serves nothing outside TT Desk; Settings window saves through the rules (200 → 50 shown and on disk, a choice saved); refusals logged by key name only | **9/9 passed, no errors in logs** |
 
 ## Known problems
 
@@ -102,7 +104,7 @@ Changed:
 - The capability scan and the game scan have only been tested against recorded outputs, synthetic discs and a fake device; real phones may behave differently (check on your phone).
 - Game detection is by package/app name (the existing TT Desk rule): a few non-games can appear and some games can be missed. System apps are left out of the library (they are game hubs such as "Game Launcher").
 - When no device is connected, TT Desk's connect screen covers the desktop (existing behaviour), so the Gaming Center is reached after connecting.
-- Renderer may write any setting key, including executable paths (see Audit §4.1). Fix planned in T07.
+- Settings the window may change are a fixed list (T07a). A new setting added later must be put on that list; a test fails if the window's code saves one that is not.
 - CI runs no tests on Windows.
 - Electron 43 (needed for macOS 12) reaches end of life in January 2027.
 - scrcpy 5.1 exists; TT Desk is pinned to 5.0.1 (fine for now).
@@ -118,4 +120,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T07 recommended).
+2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T07b recommended).

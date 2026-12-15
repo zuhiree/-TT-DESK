@@ -98,3 +98,5 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 - Apps in windows need Android 10+, device audio needs Android 11+, phone camera capture needs Android 12+. Gamepad forwarding needs UHID support on the device (missing on some older Android versions).
 - Temperatures, GPU usage and FPS are only shown when the operating system or device exposes them.
 - Mac builds are not signed with an Apple Developer certificate, so secure storage (Keychain) may ask for permission again after updates.
+- Settings (T07a): only the settings with a control in TT Desk can be changed from its window. Program paths are changed only through Settings → Components → Choose. Editing `settings.json` by hand still works (TT Desk trusts its own file).
+- Stream keys are not stored yet; encrypted storage comes with T07b. On Linux without a desktop keyring TT Desk will refuse to store keys rather than keep them in weak storage.

@@ -287,3 +287,11 @@ Sources: ES-DE `es_systems.xml` / `es_find_rules.xml` · RPCS3 `PSF.cpp`, `PUP.c
 - **Cancel**: the adb process is killed (AbortSignal); the `.ttpart` is left until the user chooses to remove it.
 - **Unplugged drive**: detected when the drive is no longer in the current list after a failed push.
 - **Why `/sdcard/Games/<console>`**: shared storage readable by the emulators (they ask for a folder through Android's file picker) and already searched by TT Desk's game scan. Android/data folders of the emulators are not reliably writable over adb on Android 11+.
+
+## 19. Settings allow-list (T07a)
+
+- **Why**: TT Desk treats its window (renderer) as untrusted — it is sandboxed and talks to the main process only through allow-listed channels — so the main process must also check the values it receives. TT Desk's renderer could save any key, and three keys are paths of programs the main process runs; one is a file the `ddicon://` protocol serves back to the renderer.
+- **How**: `settings:set` passes the patch through `checkSettingsPatch()` — one rule per key (choice lists, booleans, number ranges with clamping, app-id lists, `{x,y}` layouts clamped to 0–1, adb serials as printable non-space text, structured gaming data). Unknown and main-only keys are dropped; values are rebuilt, not copied, so extra nested properties do not survive. Only own keys of plain objects are read, so `__proto__` cannot reach `Object.assign` on the store.
+- **Keeping it in sync**: a test scans the renderer source for every literal key passed to `settings:set` / `saveSettings` / the Settings page helpers and fails if one has no rule; another fails if a default setting is neither allowed nor main-only. The demo records every change it saves and the UI test checks all of them against the real rules.
+- **Wallpaper**: `wallpaper:choose` already copied the picked image to `userData/wallpaper.<ext>`; the protocol now serves only that file pattern in that folder (`isOwnWallpaper`). DroidDesk-era wallpapers (in the old `appData/DroidDesk` folder) are copied over once at start.
+- **Next (T07b)**: secrets go to a separate encrypted file through `safeStorage.encryptString`; on Linux `safeStorage.getSelectedStorageBackend()` returning `basic_text` means no real encryption, so TT Desk will refuse to store keys there.

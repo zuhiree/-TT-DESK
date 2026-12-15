@@ -126,7 +126,11 @@ function showTab(tab) {
     const numeric = ['uiScale', 'maxFps', 'mirrorMaxSize'].includes(key);
     save({ [key]: numeric ? Number(s.value) : s.value }, key === 'lang');
   }));
-  body.querySelectorAll('input[type=number][data-key]').forEach((i) => (i.onchange = () => save({ [i.dataset.key]: Number(i.value) })));
+  // TT Desk keeps numbers in range (T07): show the value that was actually saved
+  body.querySelectorAll('input[type=number][data-key]').forEach((i) => (i.onchange = async () => {
+    await save({ [i.dataset.key]: Number(i.value) });
+    i.value = state.settings[i.dataset.key];
+  }));
   body.querySelectorAll('[data-wall]').forEach((b) => (b.onclick = async () => {
     if (b.dataset.wall === 'custom') {
       const url = await dd.invoke('wallpaper:choose').catch(() => null);

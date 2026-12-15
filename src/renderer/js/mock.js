@@ -164,7 +164,13 @@ export function createMock() {
       throw new Error('scrcpy-not-found');
     },
     'settings:get': () => settings,
-    'settings:set': (patch) => (settings = { ...settings, ...patch }),
+    // the demo keeps every change it is asked to save, so the UI tests can check them against the real rules (T07)
+    'settings:set': (patch) => {
+      (window.__ttSettingsPatches = window.__ttSettingsPatches || []).push(JSON.parse(JSON.stringify(patch)));
+      const fixed = { ...patch };
+      if ('bitRateMbps' in fixed) fixed.bitRateMbps = Math.min(50, Math.max(1, Math.round(Number(fixed.bitRateMbps)) || 8)); // as the main process does
+      return (settings = { ...settings, ...fixed });
+    },
     'profiles:get': () => profiles,
     'profiles:set': (k, p) => {
       if (p) profiles[k] = p;

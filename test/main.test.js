@@ -10,14 +10,21 @@ const path = require('path');
 const net = require('net');
 
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-ud-'));
+const appData = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-appdata-'));
+// a custom wallpaper chosen under the app's old name (DroidDesk) lives in DroidDesk's folder (T07 copies it over once)
+const oldWallpaper = path.join(appData, 'DroidDesk', 'wallpaper.PNG');
+fs.mkdirSync(path.dirname(oldWallpaper));
+fs.writeFileSync(oldWallpaper, Buffer.from('89504e470d0a1a0a0001', 'hex'));
 const handlers = new Map();
 const sent = [];
+const protocols = new Map();
 const FAKE = path.join(__dirname, 'fake-adb.js');
+let pickedFile = null;
 
 const fakeElectron = {
   app: {
     whenReady: () => Promise.resolve(),
-    getPath: () => userData,
+    getPath: (name) => (name === 'appData' ? appData : userData),
     getVersion: () => '1.0.0',
     getLocale: () => 'ar',
     isPackaged: false,
@@ -42,9 +49,9 @@ const fakeElectron = {
     setFullScreen() {}
   },
   ipcMain: { handle: (ch, fn) => handlers.set(ch, fn), on: (ch, fn) => handlers.set(ch, fn) },
-  protocol: { registerSchemesAsPrivileged: () => {}, handle: () => {} },
+  protocol: { registerSchemesAsPrivileged: () => {}, handle: (scheme, fn) => protocols.set(scheme, fn) },
   net: { fetch: () => Promise.reject(new Error('offline')) },
-  dialog: {},
+  dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [pickedFile] }) },
   shell: { openExternal: () => {} },
   Menu: { setApplicationMenu: () => {}, buildFromTemplate: () => ({}) },
   clipboard: { readText: () => 'pc text', writeText: () => {} },
@@ -59,7 +66,7 @@ Module._resolveFilename = function (request, ...rest) {
 require.cache['electron-stub'] = { id: 'electron-stub', filename: 'electron-stub', loaded: true, exports: fakeElectron };
 
 // settings: point adb + server at the fakes
-fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adbPath: FAKE, serverPath: path.join(userData, 'srv') }));
+fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ adbPath: FAKE, serverPath: path.join(userData, 'srv'), customWallpaper: oldWallpaper }));
 fs.writeFileSync(path.join(userData, 'srv'), 'not the real server');
 process.env.FAKE_LOG = path.join(userData, 'adb.log');
 
@@ -82,6 +89,34 @@ test('main process boots and answers IPC', async () => {
 
   const set = await call('settings:set', { wallpaper: 'aurora' });
   assert.strictEqual(set.value.wallpaper, 'aurora');
+  // T07: the window cannot change program paths or the wallpaper file, nor unknown keys; good keys in the same patch stay
+  const mixed = await call('settings:set', { wallpaper: 'dusk', adbPath: '/tmp/evil', serverPath: '/tmp/evil', scrcpyPath: '/tmp/evil', customWallpaper: '/etc/passwd', made_up: 1, bitRateMbps: 500 });
+  assert.strictEqual(mixed.ok, true);
+  assert.strictEqual(mixed.value.wallpaper, 'dusk');
+  assert.strictEqual(mixed.value.bitRateMbps, 50);
+  assert.strictEqual(mixed.value.adbPath, FAKE);
+  assert.ok(!mixed.value.serverPath.includes('evil') && mixed.value.scrcpyPath === '' && mixed.value.customWallpaper === path.join(userData, 'wallpaper.png'));
+  assert.ok(!('made_up' in mixed.value));
+  const polluted = await call('settings:set', JSON.parse('{"__proto__": {"adbPath": "/tmp/evil"}, "lang": "en"}'));
+  assert.strictEqual(polluted.value.lang, 'en');
+  assert.strictEqual((await call('settings:get')).value.adbPath, FAKE);
+  assert.strictEqual({}.adbPath, undefined);
+  assert.strictEqual((await call('tools:detect', true)).value.adb, FAKE);
+  // the old DroidDesk wallpaper was copied into TT Desk's folder at start and is still shown
+  const ddicon = protocols.get('ddicon');
+  assert.ok(ddicon, 'ddicon protocol registered');
+  const adopted = await ddicon({ url: 'ddicon://wallpaper/current' });
+  assert.strictEqual(adopted.status, 200);
+  assert.deepStrictEqual(Buffer.from(await adopted.arrayBuffer()), fs.readFileSync(oldWallpaper));
+  assert.ok(fs.existsSync(oldWallpaper), 'the old file is left where it was');
+  pickedFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tt-wall-')), 'Beach.PNG');
+  fs.writeFileSync(pickedFile, Buffer.from('89504e470d0a1a0a0000', 'hex'));
+  assert.strictEqual((await call('wallpaper:choose')).ok, true);
+  assert.strictEqual((await call('settings:get')).value.customWallpaper, path.join(userData, 'wallpaper.png'));
+  const own = await ddicon({ url: 'ddicon://wallpaper/current' });
+  assert.deepStrictEqual([own.status, own.headers.get('content-type')], [200, 'image/png']);
+  assert.strictEqual((await call('profiles:set', '__proto__', { version: 1 })).ok, false);
+  assert.strictEqual((await call('profiles:set', 'com.game', 'not an object')).ok, false);
   const prof = await call('profiles:set', 'com.game', { version: 1, controls: [] });
   assert.ok(prof.value['com.game']);
 
