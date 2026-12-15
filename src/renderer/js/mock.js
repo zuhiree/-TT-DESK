@@ -11,6 +11,8 @@ export function createMock() {
   };
   let profiles = {};
   const demoKeys = []; // T07b demo stream keys (memory only)
+  const demoSessions = new Set(); // T08a: open demo windows (for the live check)
+  const demoLive = { check: null, state: null, timer: 0 };
   const now = Date.now();
   const apps = [
     ['Camera', 'com.sec.android.app.camera', true], ['Settings', 'com.android.settings', true], ['Clock', 'com.sec.android.app.clockpackage', true],
@@ -147,6 +149,50 @@ export function createMock() {
       const { secret, ...pub } = entry;
       return pub;
     },
+    // T08a: going live in the demo is simulated (nothing is sent anywhere)
+    'live:tool': () => (new URLSearchParams(location.search).get('ffmpeg') === 'none' ? null : { path: '/usr/local/bin/ffmpeg', version: '7.1', rtmp: true, rtmps: true, flv: true, aac: true, ok: true }),
+    'live:check': (sessionId, keyId) => {
+      const k = demoKeys.find((x) => x.id === keyId);
+      const noTool = new URLSearchParams(location.search).get('ffmpeg') === 'none';
+      const items = [
+        k ? { id: 'destination', ok: true, info: { platform: k.platform, host: k.host } } : { id: 'destination', ok: false, reason: 'key-missing' },
+        demoSessions.has(sessionId) ? { id: 'window', ok: true, info: { keyframeInterval: 2, bitRate: 8000000 } } : { id: 'window', ok: false, reason: 'window-missing' },
+        noTool ? { id: 'tool', ok: false, reason: 'tool-missing' } : { id: 'tool', ok: true, info: { version: '7.1' } },
+        k ? { id: 'server', ok: true, info: { host: k.host, port: 443 } } : { id: 'server', ok: false, reason: 'key-missing' },
+      ];
+      demoLive.check = { sessionId, keyId, ok: items.every((i) => i.ok) };
+      return { ok: demoLive.check.ok, items, checkedAt: Date.now() };
+    },
+    'live:start': (sessionId, keyId) => {
+      const c = demoLive.check;
+      if (!c || !c.ok || c.sessionId !== sessionId || c.keyId !== keyId) throw new Error('check-needed');
+      const k = demoKeys.find((x) => x.id === keyId);
+      demoLive.check = null;
+      demoLive.state = { id: `live-${Date.now()}`, sessionId, keyId, platform: k.platform, host: k.host, status: 'connecting', startedAt: Date.now(), liveAt: null, endedAt: null, frames: 0, droppedFrames: 0, bitrateKbps: 0, sentBytes: 0, reason: null, detail: null };
+      const tick = () => {
+        const s = demoLive.state;
+        if (!s || !['connecting', 'live'].includes(s.status)) return;
+        if (s.status === 'connecting') Object.assign(s, { status: 'live', liveAt: Date.now() });
+        s.frames += 30;
+        s.bitrateKbps = 5800 + Math.round(Math.random() * 300);
+        s.sentBytes += 730000;
+        emit('live:event', { ...s });
+        demoLive.timer = setTimeout(tick, 1000);
+      };
+      emit('live:event', { ...demoLive.state });
+      demoLive.timer = setTimeout(tick, 600);
+      return { ...demoLive.state };
+    },
+    'live:stop': () => {
+      const s = demoLive.state;
+      if (!s || !['connecting', 'live'].includes(s.status)) return false;
+      clearTimeout(demoLive.timer);
+      Object.assign(s, { status: 'ended', endedAt: Date.now() });
+      emit('live:event', { ...s });
+      return true;
+    },
+    'live:status': () => (demoLive.state ? { ...demoLive.state } : null),
+    'live:log': () => [],
     'keys:remove': (id) => {
       const i = demoKeys.findIndex((k) => k.id === id);
       if (i < 0) return false;
@@ -184,10 +230,17 @@ export function createMock() {
     'apps:set-icon': () => null,
     'files:push': (s, paths) => paths.map((p) => ({ name: p, ok: true, kind: 'push' })),
     'session:start': (id, serial, opts) => {
+      demoSessions.add(id);
       setTimeout(() => emit('session:event', { id, type: 'demo-start', opts }), 50);
       return { deviceName: 'Demo device', displayId: 9 };
     },
     'session:stop': (id) => {
+      demoSessions.delete(id);
+      if (demoLive.state && demoLive.state.sessionId === id && ['connecting', 'live'].includes(demoLive.state.status)) {
+        clearTimeout(demoLive.timer);
+        Object.assign(demoLive.state, { status: 'ended', reason: 'window-closed', endedAt: Date.now() });
+        setTimeout(() => emit('live:event', { ...demoLive.state }), 0);
+      }
       emit('session:event', { id, type: 'closed', reason: 'user' });
       return true;
     },

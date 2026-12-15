@@ -1,14 +1,16 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**T07b — Stream keys saved encrypted: COMPLETED.** With T07a this completes T07. TT Live Studio is now a live page (its first part).
+**T08a — Go live with one game window to one saved destination: COMPLETED** (tested end to end against a local RTMP server; not yet against YouTube/Twitch/Kick/Facebook).
 
 Direction set by you on 2026-12-15: console games (PS2, PS3, Xbox, Xbox 360) run **on the Android phone** inside emulator apps; TT Desk on the computer is the interface (library, window, controls). It must work with **any** Android phone, not one model; the first test phone is a Xiaomi 15T (Dimensity 8400 Ultra, Mali-G720).
+
+**TT Live Studio → Go live**: choose a saved destination and an open game window, press **Check** (destination key readable, window ready, streaming tool found, server answers), then **Go LIVE** — TT Desk asks once, naming the platform, key and window. The phone's H.264 picture is sent as it is (no re-encoding): TT Desk wraps the frames in FLV with the phone's own timestamps and hands them to **your own ffmpeg** (found on the computer or chosen with **Choose ffmpeg…**; TT Desk does not ship or download it), which adds a silent AAC sound track (platforms require one) and publishes to RTMP/RTMPS. Game windows now ask the phone for a keyframe every 2 seconds (YouTube's recommendation). While live: LIVE badge on the game window, clock, bit rate, frames sent, dropped frames, **Stop**; the window's picture size is locked. Closing the window, the server refusing, or the connection dropping ends the stream with a plain reason; ffmpeg's messages are kept with the key removed. One destination at a time.
 
 **TT Live Studio → Stream keys**: add, replace or delete the server address and stream key for YouTube, Twitch, Kick, Facebook or a custom RTMP/RTMPS server. The server address and the key are encrypted together by the operating system's key store (macOS Keychain, Windows DPAPI, GNOME keyring or KWallet on Linux) and kept in `stream-keys.json` (permissions 600) in TT Desk's data folder. The window only ever gets back the platform, the name, the server's host name and dates — there is no channel that returns a saved key, and keys never go to logs, `settings.json` or error messages. Where only weak storage exists (Linux without a keyring), TT Desk refuses to save and says how to fix it. Replacing keeps the saved server or key when that field is left empty; deleting asks first and names the key. Saved keys are not used yet: going live comes in T08.
 
@@ -34,6 +36,7 @@ The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It
 | A6b | Copy to phone: free-space check, progress, SHA-256 check of every file, `.ttpart` until verified, never overwrite, remove the unfinished copy only after confirmation | 2026-12-15 | Completed (needs a check with your phone and external drive) |
 | T07a | Settings locked down: the window may only save listed settings with checked values; program paths and the wallpaper file only through TT Desk's own pickers; control profiles checked; wallpaper link fenced | 2026-12-15 | Completed |
 | T07b | TT Live Studio → Stream keys: add/replace/delete, encrypted by the OS key store, never returned to the window, refused without real secure storage | 2026-12-15 | Completed (tested with a real GNOME keyring; needs a check on your Mac/Windows) |
+| T08a | Go live: one game window → one saved destination through your own ffmpeg; pre-flight check; 2-second keyframes; silent AAC track; live stats; Stop | 2026-12-15 | Completed (end to end with a local RTMP server; needs a real stream from you) |
 
 ## Current task
 
@@ -41,44 +44,46 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T08a — Go live with one game window to one saved destination.** In TT Live Studio: pick a saved stream key and an open game window from the phone; a pre-flight check (key present and decryptable, the streaming tool on the computer found, the connection to the server opens) must pass before the **LIVE** button works; then TT Desk sends that window's video (and the phone's sound when available) to the server through ffmpeg on the computer, shows live time, bit rate and dropped frames, and **Stop** ends it. One destination at a time — no multi-platform claims. The task starts by checking how to get ffmpeg legally and safely (the user's own copy or an official build) and whether the phone's H.264 can be sent without re-encoding. Needs your own stream key to try for real (a private/unlisted stream is enough). (Alternative: T06 Performance Center — no accounts needed.)
+**T08b — The phone's sound in the stream.** Replace the silent track with the phone's own sound (Android 11+, captured the same way TT Desk already plays device audio): an audio session for the game, Opus from the phone converted to AAC by ffmpeg, kept in sync with the picture; a "Sound" line in the check (available / not available on this phone → silent track, said clearly); a level meter while live. Testable here with a fake phone sending Opus; needs your phone for the real sound. (Alternatives: T06 Performance Center; reconnecting automatically after a short network drop.)
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
 | T06 | Performance Center: phone temperature/battery while playing, CPU/RAM | — | — |
-| T08–T10 | TT Live Studio: go live (T08a one window → one destination; then sound, overlays, PC capture) | T07b | Your stream keys |
+| T08b–T10 | TT Live Studio: the phone's sound (T08b), then reconnect, overlays, PC capture | T08a | Your stream keys |
 | T11 | Console Hub extras: open official PS Remote Play / Xbox apps on the phone | — | — |
 | T16 | Routing engine across all methods | A2–A6 | — |
 | T18 | OAuth sign-in for streaming platforms | T08 | Developer apps |
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (T07b)
+## Files modified in this session (T08a)
 
 New:
-- `src/main/secrets.js` — the stream-key store: checks for real secure storage (Linux `basic_text` and `unknown` refused), encrypts server + key with Electron's `safeStorage` async API, keeps only platform/name/host/dates in clear, atomic writes with permissions 600, one change at a time, sets an unreadable file aside instead of deleting it, re-encrypts when the system asks; a main-process-only `secret()` for T08
-- `src/renderer/js/ui/live.js` — TT Live Studio page: storage status, saved keys (name, platform, host, date), Add / Replace / Delete with confirmation; the key field is emptied after every save attempt
-- `test/stream-keys.test.js` — 11 tests with a stand-in key store (detection per system, nothing secret in the file or the answers, replace keeps fields, refusal without secure storage, all input checks, concurrent saves, delete, unreadable file, re-encryption, a key the system can no longer decrypt, no read-back channel)
+- `src/main/flv.js` — minimal FLV writer for H.264: splits Annex-B NAL units, builds the AVC decoder configuration record from SPS/PPS, writes video tags with the phone's timestamps (drops AUD/SPS/PPS from frames)
+- `src/main/ffmpeg.js` — finds the user's own ffmpeg (chosen file, PATH, usual install folders per system) and checks rtmp/rtmps output, flv muxer and aac encoder
+- `src/main/live.js` — LiveManager: pre-flight check (destination, window, tool, server reachability by TCP/verified TLS without sending anything), start only after a passing check for the same window and key (valid 2 minutes, one use), relay (waits for a keyframe, drops frames until the next keyframe if the connection falls behind, new sequence header on resolution change), stats from ffmpeg's progress, stop/finish, failure reasons, key removed from ffmpeg's output
+- `test/live.test.js` — 11 tests: FLV, redaction and reasons, keyframe request, protocol parsing, reachability, pre-flight reasons, start rules; 4 end-to-end with the real ffmpeg and a local RTMP server (relay with keyframe check, refused server, window closed, and the full chain through TT Desk's Session code with a fake phone)
 
 Changed:
-- `src/main/main.js`, `src/main/preload.js` — IPC `keys:status`, `keys:list`, `keys:save`, `keys:remove` (no channel returns a key)
-- `src/renderer/js/ui/gaming.js` — TT Live Studio is a live page (no "coming later" dot)
-- `src/renderer/js/mock.js` (demo keys in memory; `?keys=insecure` shows the no-keyring case), `src/renderer/js/i18n.js` (38 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/main.test.js` (keys through IPC; key absent from answers, events, settings and the key file)
+- `src/main/session.js` — keeps the codec name and latest SPS/PPS; `video_codec_options=i-frame-interval=N` when asked
+- `src/main/main.js` — game windows (`streamReady`) get 2-second keyframes; IPC `live:tool`, `live:check`, `live:start`, `live:stop`, `live:status`, `live:log`, event `live:event`; ffmpeg in Choose; a stream stops when TT Desk quits
+- `src/main/preload.js`, `src/main/config.js` (`ffmpegPath`), `src/main/settings-policy.js` (`ffmpegPath` main-process only)
+- `src/renderer/js/controller.js` (game and console windows opened ready for streaming; LIVE badge and size lock), `src/renderer/js/stream.js` (no picture resize while live), `src/renderer/js/ui/live.js` (Go live card), `src/renderer/js/mock.js` (simulated stream in the demo), `src/renderer/js/i18n.js` (58 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/main.test.js`
 - The six `TT_DESK_GAMING_*.md` files
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **136 passed, 0 failed** (125 before + 11 stream-key tests; `main.test.js` extended) |
-| Strings | 580/580 in English and Arabic, 0 missing |
-| TT Live Studio UI in the demo (15): live page; storage note; form with hidden key typing; wrong server → clear message, key emptied, server kept; key never in the page; saved row (name, platform, host, date); toast; replace keeps the key; delete asks (names it) / Cancel / Delete; no-keyring case with Add disabled; Arabic | **15/15 passed, no page errors** |
-| Earlier UI checks re-run | T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
-| Real Electron 43.8.13 on Linux **without** a keyring: reported as `basic_text` (not secure); save refused; nothing written; key not in the log | **4/4 passed** |
-| Real Electron 43.8.13 on Linux **with GNOME Keyring** (installed in the test machine): detected as secure; save returns public fields only; file has no key or server path, permissions 600; replace with empty fields decrypts the saved entry with the real keyring; page shows the row and "encrypted by the GNOME keyring"; delete; key not in the log | **8/8 passed** |
-| macOS Keychain / Windows DPAPI | **Not possible here** — same code path through Electron; check on your computer |
+| `npm test` | **147 passed, 0 failed**, three runs in a row (136 before + 11 live tests; `main.test.js` extended) |
+| End to end with the real ffmpeg 6.1.1 and a local RTMP server | relay starting mid-GOP waits for a keyframe; server receives H.264 640×360 + AAC, keyframes exactly 2.00 s apart, correct duration; refused server → "failed: server refused", key absent everywhere and shown as `[stream key]` in ffmpeg's lines; closing the window ends the stream; **full chain**: fake phone (scrcpy 5.0.1 wire format) → TT Desk Session (phone asked for `i-frame-interval=2`) → relay → ffmpeg → RTMP server |
+| Strings | 637/637 in English and Arabic, 0 missing |
+| Go live UI in the demo (17): no key/no window explained; check list; Go LIVE only after the check; confirmation names platform, key and window; Cancel; connecting → LIVE with clock, bit rate, frames, dropped; LIVE badge and size lock on that window only; Stop → ended, lock off, new check needed; window closed → reason; no ffmpeg → explained, Choose ffmpeg…, check fails; Arabic | **17/17 passed, no page errors** |
+| Earlier UI checks re-run | T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13: the installed ffmpeg found (rtmp, rtmps, flv, aac); check reports missing key/window; LIVE refused without a check; other live channels blocked; ffmpeg path not settable from the window; TT Live Studio shows it | **7/7 passed, no errors in logs** |
+| A real stream to YouTube/Twitch/Kick/Facebook from your phone | **Not possible here** — see the report |
 
 ## Known problems
 
@@ -107,6 +112,8 @@ Changed:
 - The capability scan and the game scan have only been tested against recorded outputs, synthetic discs and a fake device; real phones may behave differently (check on your phone).
 - Game detection is by package/app name (the existing TT Desk rule): a few non-games can appear and some games can be missed. System apps are left out of the library (they are game hubs such as "Game Launcher").
 - When no device is connected, TT Desk's connect screen covers the desktop (existing behaviour), so the Gaming Center is reached after connecting.
+- **Going live (T08a) is untested against real platforms and a real phone.** Tested end to end with a local RTMP server, a fake phone and real H.264. RTMPS was tested only for the connection check.
+- Live: silent sound track until T08b; the stream key is on ffmpeg's command line while streaming (other programs running as you could read it in the process list); no automatic reconnect; the phone's encoder decides the bit-rate mode (platforms prefer constant bit rate); whether a phone honours the 2-second keyframe request is device-dependent.
 - Stream keys (T07b): tested with a real GNOME keyring on Linux; macOS Keychain and Windows DPAPI are the same Electron calls but not run here. Unsigned Mac builds may make the Keychain ask for permission again after an update. Saved keys are not used until T08.
 - Settings the window may change are a fixed list (T07a). A new setting added later must be put on that list; a test fails if the window's code saves one that is not.
 - CI runs no tests on Windows.
@@ -124,4 +131,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T08a recommended).
+2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T08b recommended).

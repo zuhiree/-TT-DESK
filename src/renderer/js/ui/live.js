@@ -1,10 +1,13 @@
-// TT Desk Gaming T07b — TT Live Studio page of the Gaming Center: stream keys saved encrypted by the operating system.
-// The page can add, replace and delete keys; it never receives a saved server URL or key back from the main process
-// (only platform, name, server host and dates). Going live itself comes in T08–T10.
+// TT Desk Gaming T07b/T08a — TT Live Studio page of the Gaming Center.
+// T07b: stream keys saved encrypted by the operating system. The page can add, replace and delete keys; it never
+// receives a saved server URL or key back from the main process (only platform, name, server host and dates).
+// T08a: Go live — one game window to one saved destination, only after a passing pre-flight check.
 import { t } from '../i18n.js';
 import { icon, escapeHtml } from '../icons.js';
 import { dd } from '../bridge.js';
+import { on } from '../store.js';
 import { toast } from './toast.js';
+import { liveWindows, applyLiveState } from '../controller.js';
 
 const PLATFORMS = [
   ['youtube', 'YouTube'],
@@ -15,6 +18,8 @@ const PLATFORMS = [
 ];
 
 const st = { body: null, ctx: null, status: null, list: [], form: null, confirm: null, busy: false, error: null };
+// going live (T08a)
+const gl = { keyId: '', sessionId: '', tool: undefined, check: null, checking: false, confirm: false, live: null, log: null, showLog: false, timer: 0, offs: [] };
 
 const platformName = (id) => {
   const p = PLATFORMS.find(([k]) => k === id);
@@ -63,17 +68,220 @@ export function mountLive(body, ctx) {
   st.confirm = null;
   st.error = null;
   body.innerHTML = `${ctx.header(t('gNavLive'), t('gLiveSub'))}
+    <h3 class="g-st-h">${icon('broadcast', 16)}${escapeHtml(t('gGoLive'))}</h3>
+    <div class="g-golive"></div>
     <h3 class="g-st-h">${icon('lock', 16)}${escapeHtml(t('gKeysTitle'))}</h3>
     <div class="g-keys-status"></div>
     <div class="g-keys-list"></div>
     <div class="g-keys-form-host"></div>
     <p class="g-legal">${icon('lock', 13)} ${escapeHtml(t('gKeysNeverShown'))}</p>
-    <p class="g-legal">${icon('broadcast', 13)} ${escapeHtml(t('gKeysNotUsedYet'))}</p>`;
+    <p class="g-legal">${icon('lock', 13)} ${escapeHtml(t('gLiveKeyNote'))}</p>`;
+  gl.offs.forEach((off) => off());
+  gl.offs = [
+    dd.on('live:event', (s) => {
+      gl.live = s;
+      if (s && ['ended', 'failed'].includes(s.status)) loadLog();
+      renderGoLive();
+    }),
+    on('windows-changed', renderGoLive),
+  ];
+  clearInterval(gl.timer);
+  gl.timer = setInterval(() => {
+    if (st.body && gl.live && gl.live.status === 'live') renderLiveClock();
+  }, 1000);
+  dd.invoke('live:status').then((s) => {
+    gl.live = s;
+    applyLiveState(s);
+    renderGoLive();
+  }).catch(() => {});
+  dd.invoke('live:tool').then((tool) => {
+    gl.tool = tool;
+    renderGoLive();
+  }).catch(() => {
+    gl.tool = null;
+    renderGoLive();
+  });
   load();
 }
 
 export function stopLive() {
   st.body = null;
+  clearInterval(gl.timer);
+  gl.offs.forEach((off) => off());
+  gl.offs = [];
+}
+
+// ------------------------------------------------------------------ Go live (T08a)
+
+const fmtClock = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+};
+const fmtRate = (kbps) => (kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${kbps || 0} kbps`);
+const REASON_KEYS = {
+  'key-missing': 'gLrKeyMissing', 'key-unreadable': 'gLrKeyUnreadable', 'window-missing': 'gLrWindowMissing', 'window-codec': 'gLrWindowCodec',
+  'window-not-ready': 'gLrWindowNotReady', 'window-no-picture': 'gLrWindowNoPicture', 'tool-missing': 'gLrToolMissing', 'tool-incomplete': 'gLrToolIncomplete',
+  'tool-no-protocol': 'gLrToolNoProtocol', 'server-refused': 'gLrServerRefused', 'server-timeout': 'gLrServerTimeout', 'server-unknown': 'gLrServerUnknown',
+  'server-tls': 'gLrServerTls', 'server-unreachable': 'gLrServerUnreachable', 'bad-server': 'gLrBadServer', 'server-rejected': 'gLrServerRejected',
+  'connection-lost': 'gLrConnectionLost', 'stream-failed': 'gLrStreamFailed', 'window-closed': 'gLrWindowClosed', 'app-closed': 'gLrAppClosed',
+  'no-keyframe': 'gLrNoKeyframe', 'source-ended': 'gLrSourceEnded', busy: 'gLrBusy', 'check-needed': 'gLrCheckNeeded',
+};
+function reasonLine(reason, info) {
+  const k = REASON_KEYS[reason];
+  if (!k) return reason || '';
+  return t(k, info && (info.codec || (info.scheme || '').toUpperCase()));
+}
+
+function itemLine(it) {
+  if (!it.ok) return reasonLine(it.reason, it.info);
+  const i = it.info || {};
+  if (it.id === 'destination') return t('gLiveOkDestination', platformName(i.platform), i.host || '');
+  if (it.id === 'window') return t('gLiveOkWindow', i.keyframeInterval || 2);
+  if (it.id === 'tool') return t('gLiveOkTool', i.version || '');
+  return t('gLiveOkServer', i.host || '');
+}
+
+const activeLive = () => gl.live && ['connecting', 'live', 'stopping'].includes(gl.live.status);
+const checkMatches = () => gl.check && gl.check.ok && gl.check.keyId === gl.keyId && gl.check.sessionId === gl.sessionId && Date.now() - gl.check.at < 110000;
+
+function renderGoLive() {
+  const host = st.body && st.body.querySelector('.g-golive');
+  if (!host) return;
+  if (activeLive()) {
+    host.innerHTML = liveHtml();
+    host.querySelector('.g-live-stop').onclick = () => dd.invoke('live:stop').catch((e) => toast(e.message, 'error'));
+    renderLiveClock();
+    return;
+  }
+  const keys = st.list || [];
+  const wins = liveWindows();
+  if (!keys.some((k) => k.id === gl.keyId)) gl.keyId = keys[0] ? keys[0].id : '';
+  if (!wins.some((w) => w.sessionId === gl.sessionId)) gl.sessionId = wins[0] ? wins[0].sessionId : '';
+  const tool = gl.tool;
+  const toolLine = tool === undefined ? escapeHtml(t('gLiveChecking'))
+    : tool && tool.ok ? `${icon('check', 14)} ${escapeHtml(t('gLiveToolFound', tool.version))}`
+      : `<span class="g-live-bad">${escapeHtml(tool ? t('gLiveToolIncomplete', tool.version) : t('gLiveToolMissing'))}</span>`;
+  const ended = gl.live && ['ended', 'failed'].includes(gl.live.status) ? endedHtml(gl.live) : '';
+  const checklist = gl.check && gl.check.keyId === gl.keyId && gl.check.sessionId === gl.sessionId
+    ? `<ul class="g-live-checks">${gl.check.items.map((it) => `<li class="${it.ok ? 'ok' : 'bad'}">${icon(it.ok ? 'check' : 'close', 14)}<b>${escapeHtml(t(`gLiveItem${it.id[0].toUpperCase()}${it.id.slice(1)}`))}</b><span>${escapeHtml(itemLine(it))}</span></li>`).join('')}</ul>`
+    : `<p class="g-muted g-small">${escapeHtml(t('gLiveCheckFirst'))}</p>`;
+  const keyName = (id) => {
+    const k = keys.find((x) => x.id === id);
+    return k ? entryName(k) : '';
+  };
+  const winName = (wins.find((w) => w.sessionId === gl.sessionId) || {}).name || '';
+  const confirm = gl.confirm && checkMatches()
+    ? `<div class="g-job-confirm g-live-confirm">${escapeHtml(t('gLiveConfirm', platformName((keys.find((k) => k.id === gl.keyId) || {}).platform), keyName(gl.keyId), winName))}
+        <button class="btn btn-small btn-danger g-live-yes">${escapeHtml(t('gLiveConfirmYes'))}</button><button class="btn btn-small g-live-no">${escapeHtml(t('cancel'))}</button></div>`
+    : '';
+  host.innerHTML = `${ended}<div class="g-card-box g-live-card">
+      <label>${escapeHtml(t('gLiveDest'))}${keys.length ? `<select class="g-live-key">${keys.map((k) => `<option value="${escapeHtml(k.id)}" ${k.id === gl.keyId ? 'selected' : ''}>${escapeHtml(entryName(k))} · ${escapeHtml(platformName(k.platform))}</option>`).join('')}</select>` : `<span class="g-muted g-small">${escapeHtml(t('gLiveNoKeys'))}</span>`}</label>
+      <label>${escapeHtml(t('gLiveWindow'))}${wins.length ? `<select class="g-live-win">${wins.map((w) => `<option value="${escapeHtml(w.sessionId)}" ${w.sessionId === gl.sessionId ? 'selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select>` : `<span class="g-muted g-small">${escapeHtml(t('gLiveNoWindows'))}</span>`}</label>
+      <div class="g-live-tool"><b>${escapeHtml(t('gLiveTool'))}</b><span>${toolLine}</span>${tool && tool.ok ? '' : `<button class="btn btn-small g-live-choose">${escapeHtml(t('gLiveChooseTool'))}</button>`}</div>
+      ${checklist}
+      <div class="g-job-actions"><button class="btn btn-small g-live-check" ${gl.checking || !keys.length || !wins.length ? 'disabled' : ''}>${icon('check', 14)}${escapeHtml(gl.checking ? t('gLiveChecking') : t('gLiveCheck'))}</button>
+        <button class="btn btn-small btn-danger g-live-go" ${checkMatches() && !gl.confirm ? '' : 'disabled'}>${icon('broadcast', 14)}${escapeHtml(t('gLiveStart'))}</button></div>
+      ${confirm}
+      <p class="g-muted g-small">${escapeHtml(t('gLiveNote'))}</p>
+    </div>`;
+  const keySel = host.querySelector('.g-live-key');
+  if (keySel) keySel.onchange = () => {
+    gl.keyId = keySel.value;
+    gl.confirm = false;
+    renderGoLive();
+  };
+  const winSel = host.querySelector('.g-live-win');
+  if (winSel) winSel.onchange = () => {
+    gl.sessionId = winSel.value;
+    gl.confirm = false;
+    renderGoLive();
+  };
+  const choose = host.querySelector('.g-live-choose');
+  if (choose) choose.onclick = async () => {
+    await dd.invoke('tools:choose', 'ffmpeg').catch(() => {});
+    gl.tool = await dd.invoke('live:tool', true).catch(() => null);
+    renderGoLive();
+  };
+  host.querySelector('.g-live-check').onclick = runCheck;
+  host.querySelector('.g-live-go').onclick = () => {
+    gl.confirm = true;
+    renderGoLive();
+  };
+  const yes = host.querySelector('.g-live-yes');
+  if (yes) yes.onclick = goLive;
+  const no = host.querySelector('.g-live-no');
+  if (no) no.onclick = () => {
+    gl.confirm = false;
+    renderGoLive();
+  };
+  const det = host.querySelector('.g-live-details');
+  if (det) det.onclick = () => {
+    gl.showLog = !gl.showLog;
+    renderGoLive();
+  };
+}
+
+async function runCheck() {
+  gl.checking = true;
+  gl.confirm = false;
+  renderGoLive();
+  try {
+    const r = await dd.invoke('live:check', gl.sessionId, gl.keyId);
+    gl.check = { ...r, keyId: gl.keyId, sessionId: gl.sessionId, at: Date.now() };
+    const toolItem = r.items.find((i) => i.id === 'tool');
+    if (toolItem && toolItem.ok) gl.tool = gl.tool && gl.tool.ok ? gl.tool : { ok: true, version: toolItem.info.version };
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  gl.checking = false;
+  renderGoLive();
+}
+
+async function goLive() {
+  gl.confirm = false;
+  try {
+    gl.live = await dd.invoke('live:start', gl.sessionId, gl.keyId);
+    gl.check = null;
+    gl.log = null;
+    gl.showLog = false;
+    applyLiveState(gl.live);
+  } catch (e) {
+    toast(t('gLiveFailed', reasonLine(e.message)), 'error', 5000);
+    gl.check = null;
+  }
+  renderGoLive();
+}
+
+async function loadLog() {
+  gl.log = await dd.invoke('live:log').catch(() => []);
+  renderGoLive();
+}
+
+function liveHtml() {
+  const l = gl.live;
+  const key = (st.list || []).find((k) => k.id === l.keyId);
+  const win = liveWindows().find((w) => w.sessionId === l.sessionId);
+  const label = l.status === 'live' ? t('gLiveOn') : l.status === 'stopping' ? t('gLiveStopping') : t('gLiveConnecting');
+  return `<div class="g-card-box g-live-on g-live-${escapeHtml(l.status)}">
+      <div class="g-live-head"><span class="g-live-badge">${l.status === 'live' ? '<i></i>' : ''}${escapeHtml(label)}</span><b class="g-live-clock"></b></div>
+      <div class="g-small">${escapeHtml(key ? entryName(key) : platformName(l.platform))} · ${escapeHtml(platformName(l.platform))} · ${escapeHtml(l.host || '')}${win ? ` · ${escapeHtml(win.name)}` : ''}</div>
+      <div class="g-small g-live-stats">${escapeHtml(t('gLiveStats', fmtRate(l.bitrateKbps), (l.frames || 0).toLocaleString(), (l.droppedFrames || 0).toLocaleString()))}</div>
+      <div class="g-job-actions"><button class="btn btn-small btn-danger g-live-stop" ${l.status === 'stopping' ? 'disabled' : ''}>${icon('close', 14)}${escapeHtml(t('gLiveStop'))}</button></div>
+    </div>`;
+}
+
+function renderLiveClock() {
+  const el = st.body && st.body.querySelector('.g-live-clock');
+  if (el && gl.live) el.textContent = gl.live.status === 'live' && gl.live.liveAt ? fmtClock(Date.now() - gl.live.liveAt) : '';
+}
+
+function endedHtml(l) {
+  const dur = l.liveAt && l.endedAt ? fmtClock(l.endedAt - l.liveAt) : '00:00:00';
+  const failed = l.status === 'failed';
+  const text = failed ? t('gLiveFailed', reasonLine(l.reason)) : l.reason && l.reason !== 'user' ? `${t('gLiveEnded', dur)} ${reasonLine(l.reason)}` : t('gLiveEnded', dur);
+  const log = gl.showLog && gl.log && gl.log.length ? `<pre class="g-live-log">${escapeHtml(gl.log.join('\n'))}</pre>` : '';
+  return `<div class="${failed ? 'g-note' : 'g-keys-ok'} g-live-ended">${escapeHtml(text)}${failed && gl.log && gl.log.length ? ` <button class="btn btn-small g-live-details">${escapeHtml(t('gLiveDetails'))}</button>` : ''}${log}</div>`;
 }
 
 async function load() {
@@ -112,6 +320,7 @@ function render() {
     render();
   }));
   renderForm();
+  renderGoLive();
 }
 
 function entryName(e) {

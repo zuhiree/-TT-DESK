@@ -104,7 +104,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Going live with a game window to one of your saved destinations (T08), a Performance Center for the phone while playing (T06). See `TT_DESK_GAMING_PROGRESS.md` for the order.
+The phone's sound in your live stream (T08b), a Performance Center for the phone while playing (T06). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 
@@ -121,4 +121,14 @@ TT Desk's own screens can only change the settings they show, within the values 
 3. Click **Save encrypted**. The key is encrypted by your computer's own key store (Keychain on Mac, Windows' protected storage, the keyring on Linux). From then on TT Desk only shows the name, the platform, the server name and the date — never the key, and it never writes it to logs or settings.
 4. **Replace** changes the name, the server or the key; leave the server or the key empty to keep the saved one. **Delete** asks first.
 
-If TT Desk says it cannot save keys securely (Linux without a keyring), start GNOME Keyring or KWallet and restart TT Desk. Going live from TT Desk comes in the next update; saved keys are not used yet. Treat your stream key like a password: anyone who has it can stream to your channel.
+If TT Desk says it cannot save keys securely (Linux without a keyring), start GNOME Keyring or KWallet and restart TT Desk. Treat your stream key like a password: anyone who has it can stream to your channel.
+
+## TT Live Studio: going live
+
+1. Install **ffmpeg** on your computer if you don't have it (free, from ffmpeg.org; on a Mac `brew install ffmpeg`, on Windows `winget install ffmpeg`). TT Desk finds it, or use **Choose ffmpeg…**.
+2. Save a stream key (above), then open your game in a window (Game Library → Play). Game windows are ready for streaming.
+3. In **TT Live Studio → Go live**, choose the destination and the game window and press **Check**. Every line must get a ✓: the key, the window, ffmpeg, and the server answering.
+4. Press **Go LIVE** and confirm. The game window gets a red LIVE badge; the card shows the time, bit rate, frames sent and dropped frames.
+5. Press **Stop** to end. Closing the game window also ends the stream.
+
+For now the stream has no game sound (a silent track); that comes next. Start with a private or unlisted stream to check how it looks. Don't resize the game window while live — the picture keeps its size.

@@ -28,6 +28,8 @@ export function initController(windowManager) {
     const h = handlers.get(evt.id);
     if (h) h(evt);
   });
+  // TT Live Studio (T08a): the window being streamed keeps its picture size and shows a LIVE badge
+  dd.on('live:event', applyLiveState);
   dd.on('apps:icon', ({ pkg, url }) => {
     const a = appByPkg(pkg);
     if (a) {
@@ -375,7 +377,9 @@ export async function openApp(pkg, where = 'auto', opts = {}) {
   const saved = state.profiles[pkg];
   if (isGame && !(saved && saved.controls && saved.controls.length)) toast(t('gameTip', app.name), 'info', 7000);
   // "+pkg" makes the server force-stop the app first, so it starts fresh inside the window
-  await startSession(id, { mode: 'app', ...disp, startApp: restart ? `+${pkg}` : pkg }, win);
+  // game windows are opened ready for TT Live Studio (a keyframe every 2 seconds)
+  win.streamReady = !!isGame;
+  await startSession(id, { mode: 'app', ...disp, startApp: restart ? `+${pkg}` : pkg, streamReady: !!isGame }, win);
 }
 
 // Opens a web page in a new Android window (virtual display) — used by the desktop search bar
@@ -426,9 +430,10 @@ export async function openEmulatorGame({ gameId, title, emulatorName, launch }) 
   const size = presetSize(true);
   const { id, win, view } = streamWindow({ mode: 'blank', pkg: launch.pkg, name: title, iconHtml: appIconHtml(app), width: size.w, height: size.h, isGame: true });
   win.gameId = gameId;
+  win.streamReady = true; // console games can go live from TT Live Studio
   emit('windows-changed');
   const disp = view.initialDisplay(state.settings);
-  const r = await startSession(id, { mode: 'blank', ...disp }, win);
+  const r = await startSession(id, { mode: 'blank', ...disp, streamReady: true }, win);
   if (!r) return;
   for (let i = 0; i < 40 && r.displayId == null && view.displayId == null && !win.closed; i++) await new Promise((res) => setTimeout(res, 100));
   if (win.closed) return;
@@ -524,6 +529,28 @@ export async function uninstall(app) {
     state.apps = state.apps.filter((a) => a.pkg !== app.pkg);
     emit('apps', state.apps);
   } else toast(r.output || 'error', 'error');
+}
+
+export function applyLiveState(st) {
+  state.live = st || null;
+  if (!wm) return;
+  const active = st && ['connecting', 'live', 'stopping'].includes(st.status);
+  for (const w of wm.windows) {
+    if (w.kind !== 'stream' || !w.view || w.closed) continue;
+    const on = !!(active && w.view.id === st.sessionId);
+    const was = !!w.view.liveLock;
+    w.view.liveLock = on;
+    w.el.classList.toggle('dwin-live', on && st.status === 'live');
+    w.el.classList.toggle('dwin-live-wait', on && st.status !== 'live');
+    if (was && !on) w.view.onResize(); // back to following the window size
+  }
+  emit('live-state', state.live);
+}
+
+// Open windows that can go live (game windows, opened ready for streaming)
+export function liveWindows() {
+  if (!wm) return [];
+  return wm.windows.filter((w) => w.kind === 'stream' && !w.closed && w.view && w.streamReady).map((w) => ({ sessionId: w.view.id, name: w.view.name || w.title }));
 }
 
 export function windowManager() {

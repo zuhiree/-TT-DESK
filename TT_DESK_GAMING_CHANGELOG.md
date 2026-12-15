@@ -2,6 +2,18 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T08a: TT Live Studio — go live with a game window
+
+- **Go live** card in TT Live Studio: choose a saved destination and an open game window, **Check**, then **Go LIVE** (asks once, naming the platform, key and window).
+- **Pre-flight check** (must pass, valid 2 minutes, one stream per check): the saved key can be read; the window is open, H.264, asks for a keyframe every 2 seconds and has a picture; the streaming tool is found and supports the server's protocol; the server answers a connection (TCP, or verified TLS for rtmps) — nothing is sent.
+- **Your own ffmpeg**: found in the usual places or chosen with **Choose ffmpeg…**; TT Desk does not ship or download it. Its path is main-process only.
+- **No re-encoding**: the phone's H.264 frames are wrapped in FLV with the phone's timestamps and copied by ffmpeg; a silent AAC stereo track is added because platforms require a sound track (the phone's sound: T08b).
+- **Game windows ask for a keyframe every 2 seconds** (scrcpy codec option `i-frame-interval=2`); other windows keep scrcpy's default.
+- **While live**: LIVE badge on the game window, clock, bit rate, frames sent, dropped frames, **Stop**. The window's picture size is locked so the stream's resolution stays the same. If the connection falls behind, frames are dropped until the next keyframe.
+- **Ending**: Stop, closing the game window, closing TT Desk, or a failure (server refused / rejected / unreachable / connection lost / no keyframe for 10 s) — each with a plain reason. ffmpeg's last lines are available under **Details**, with the stream key replaced by `[stream key]`.
+- One destination at a time.
+- 11 new tests, including the full chain fake phone → Session → relay → real ffmpeg → local RTMP server (keyframes exactly 2 s apart, H.264 + AAC received). `npm test`: 147/147.
+
 ## 2026-12-15 — T07b: TT Live Studio — stream keys saved encrypted
 
 - **TT Live Studio is live** (first part): a **Stream keys** list where you add, replace or delete the server address and stream key for YouTube, Twitch, Kick, Facebook or a custom RTMP/RTMPS server.

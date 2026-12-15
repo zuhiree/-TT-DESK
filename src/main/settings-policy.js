@@ -129,7 +129,7 @@ const RULES = {
 };
 
 // Keys only the main process sets (listed so the refusal reason is clear in logs and tests)
-const MAIN_ONLY = ['adbPath', 'serverPath', 'scrcpyPath', 'customWallpaper', 'appMaxSize'];
+const MAIN_ONLY = ['adbPath', 'serverPath', 'scrcpyPath', 'ffmpegPath', 'customWallpaper', 'appMaxSize'];
 
 /**
  * Checks a settings change coming from the window.

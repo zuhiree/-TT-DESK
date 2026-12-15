@@ -13,6 +13,8 @@ const drives = require('./drives');
 const { TransferManager } = require('./transfer');
 const { checkSettingsPatch, checkProfile, isOwnWallpaper } = require('./settings-policy');
 const { StreamKeys } = require('./secrets');
+const { LiveManager } = require('./live');
+const { findFfmpeg } = require('./ffmpeg');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -26,6 +28,7 @@ let adb;
 let apps;
 let nativeScrcpy;
 let games;
+let live = null;
 const sessions = new Map();
 
 function settings() {
@@ -186,6 +189,8 @@ function sessionOptions(opts) {
     keepActive: !!s.keepActive,
     stayAwake: !!s.stayAwake && mode === 'mirror',
     audioDup: !!s.audioDup,
+    // game windows are ready for TT Live Studio: a keyframe every 2 seconds
+    keyframeInterval: opts.streamReady === true && (mode === 'app' || mode === 'blank') ? 2 : 0,
   };
 }
 
@@ -195,7 +200,7 @@ function registerIpc() {
   handle('tools:choose', async (kind) => {
     const r = await dialog.showOpenDialog(win, { properties: ['openFile'], title: `Choose ${kind}` });
     if (r.canceled || !r.filePaths[0]) return tools.detect(true);
-    const key = { adb: 'adbPath', server: 'serverPath', scrcpy: 'scrcpyPath' }[kind];
+    const key = { adb: 'adbPath', server: 'serverPath', scrcpy: 'scrcpyPath', ffmpeg: 'ffmpegPath' }[kind];
     if (key) stores.settings.set({ [key]: r.filePaths[0] });
     return tools.detect(true);
   });
@@ -239,6 +244,22 @@ function registerIpc() {
   handle('keys:list', () => streamKeys.list());
   handle('keys:save', (entry) => streamKeys.save(entry && typeof entry === 'object' ? entry : {}));
   handle('keys:remove', (id) => streamKeys.remove(String(id || '')));
+  // TT Desk Gaming T08a: going live with one game window. The user's own ffmpeg is found (never downloaded);
+  // start() only works after a passing check() for the same window and key.
+  let toolCache = null;
+  const tool = async (force = false) => {
+    if (!force && toolCache && Date.now() - toolCache.at < 20000) return toolCache.info;
+    const info = await findFfmpeg(settings().ffmpegPath || '');
+    toolCache = { at: Date.now(), info };
+    return info;
+  };
+  live = new LiveManager({ sessions: () => sessions, streamKeys, tool, emit: (state) => send('live:event', state) });
+  handle('live:tool', (force) => tool(!!force));
+  handle('live:check', (sessionId, keyId) => live.check(sessionId, keyId));
+  handle('live:start', (sessionId, keyId) => live.start(sessionId, keyId));
+  handle('live:stop', () => live.stop('user'));
+  handle('live:status', () => live.status());
+  handle('live:log', () => live.log());
   handle('drives:forget', (key) => {
     const index = drives.readIndex(driveIndexFile);
     if (typeof key !== 'string' || !index[key]) return false;
@@ -490,6 +511,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
+  if (live) live.stop('app-closed');
   stopAllSessions();
   if (nativeScrcpy) nativeScrcpy.killAll();
 });

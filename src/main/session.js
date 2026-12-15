@@ -91,6 +91,9 @@ function buildServerParams(o, scid) {
   if (o.maxFps) p.push(`max_fps=${Math.round(o.maxFps)}`);
   if (o.maxSize) p.push(`max_size=${Math.round(o.maxSize)}`);
   if (o.stayAwake) p.push('stay_awake=true');
+  // TT Live Studio (T08a): game windows ask the encoder for a keyframe every N seconds (scrcpy's default is 10;
+  // live platforms want 2, at most 4). scrcpy applies codec options after its defaults.
+  if (Number.isInteger(o.keyframeInterval) && o.keyframeInterval > 0 && o.keyframeInterval <= 10) p.push(`video_codec_options=i-frame-interval=${o.keyframeInterval}`);
   if (o.mode === 'app' || o.mode === 'blank') {
     const w = Math.max(200, Math.round(o.width || 1080) & ~1);
     const h = Math.max(200, Math.round(o.height || 1920) & ~1);
@@ -222,7 +225,8 @@ class Session extends EventEmitter {
   async videoLoop(r) {
     const codec = (await r.read(4)).readUInt32BE(0);
     if (codec === 0 || codec === 1) throw new Error(codec === 0 ? 'video disabled by device' : 'video configuration error');
-    this.emit('video-codec', { codec: Buffer.from([codec >>> 24, (codec >> 16) & 255, (codec >> 8) & 255, codec & 255]).toString('latin1').replace(/\0/g, '') });
+    this.videoCodecName = Buffer.from([codec >>> 24, (codec >> 16) & 255, (codec >> 8) & 255, codec & 255]).toString('latin1').replace(/\0/g, '');
+    this.emit('video-codec', { codec: this.videoCodecName });
     for (;;) {
       const h = await r.read(12);
       if (h[0] & 0x80) {
@@ -236,6 +240,7 @@ class Session extends EventEmitter {
       const pts = (hi & 0x1fffffff) * 4294967296 + lo;
       const len = h.readUInt32BE(8);
       const data = await r.read(len);
+      if (config) this.lastVideoConfig = data; // TT Live Studio (T08a) starts a stream from the latest SPS/PPS
       this.emit('video-packet', { config, key, pts: config ? 0 : pts, data });
     }
   }

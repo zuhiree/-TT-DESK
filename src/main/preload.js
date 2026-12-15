@@ -8,10 +8,11 @@ const INVOKE = new Set([
   'apps:list', 'apps:force-stop', 'apps:uninstall', 'apps:launch-main', 'apps:set-icon',
   'files:push', 'session:start', 'session:stop', 'native:open', 'games:scan', 'emu:launch', 'device:uhid', 'drives:list', 'drives:scan', 'drives:forget', 'transfer:start', 'transfer:cancel', 'transfer:cleanup', 'transfer:list',
   'keys:status', 'keys:list', 'keys:save', 'keys:remove',
+  'live:tool', 'live:check', 'live:start', 'live:stop', 'live:status', 'live:log',
   'settings:get', 'settings:set', 'profiles:get', 'profiles:set', 'wallpaper:choose',
   'clipboard:read', 'clipboard:write', 'window:fullscreen', 'shell:external', 'app:info',
 ]);
-const EVENTS = new Set(['session:event', 'apps:icon', 'tools:progress', 'window:fullscreen', 'app:update', 'transfer:event']);
+const EVENTS = new Set(['session:event', 'apps:icon', 'tools:progress', 'window:fullscreen', 'app:update', 'transfer:event', 'live:event']);
 
 contextBridge.exposeInMainWorld('dd', {
   async invoke(channel, ...args) {

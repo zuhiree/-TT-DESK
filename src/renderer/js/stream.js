@@ -390,6 +390,8 @@ export class StreamView {
   onResize() {
     this.game.layout();
     if (this.mode !== 'app' && this.mode !== 'blank') return;
+    // while this window is live (TT Live Studio), the phone's picture keeps its size; the window just scales it
+    if (this.liveLock) return;
     if (!state.settings.flexDisplay || this.demo) return;
     clearTimeout(this.resizeTimer);
     this.resizeTimer = setTimeout(() => {

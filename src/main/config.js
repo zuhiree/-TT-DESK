@@ -26,6 +26,7 @@ const DEFAULTS = {
   adbPath: '',
   serverPath: '',
   scrcpyPath: '',
+  ffmpegPath: '', // TT Live Studio: the user's own ffmpeg, chosen with the file picker
   pinnedTaskbar: [],
   pinnedDesktop: ['__mirror__'],
   desktopLayout: {}, // pkg -> { x, y } as fractions of the desktop

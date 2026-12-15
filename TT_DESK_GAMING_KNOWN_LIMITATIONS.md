@@ -102,3 +102,17 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 - Stream keys (T07b) are saved only where the system has real secure storage. On Linux without a running keyring (GNOME Keyring or KWallet) TT Desk refuses to save them. Saved keys are not used until going live arrives (T08).
 - Stream keys are tied to this computer and this user account: they cannot be moved to another computer (add them again there), and if the system's key store is reset they can no longer be read (TT Desk says so; delete them and add them again).
 - A saved key cannot be shown again, even to you; replace it if you are unsure which one is saved.
+
+## Going live (T08a)
+
+- **Not yet tested with a real platform or a real phone**: tested with a local RTMP server, a fake phone and real H.264. RTMPS publishing was not tried here (only the secure connection check).
+- **No phone sound yet**: the stream carries a silent sound track (platforms require one). The phone's sound comes in T08b.
+- Needs **your own ffmpeg** with RTMP/RTMPS, FLV and AAC (normal full builds have them). TT Desk does not download it.
+- Only **game windows opened after this update** can go live (they ask for 2-second keyframes). Close and reopen older windows. The phone screen mirror and non-game apps cannot go live yet.
+- Whether a phone honours the 2-second keyframe request depends on its video encoder; if a platform warns about keyframes, tell us the phone model.
+- The bit rate is the window's video bit rate (Settings → Video, default 8 Mbps) and the phone decides constant or variable bit rate; lower it if your upload is slow or the platform limits it.
+- The server check only opens a connection: a wrong stream key shows up after Go LIVE as "the server rejected the stream".
+- **No automatic reconnect**: if the network drops, the stream ends; check and go live again.
+- One destination at a time; no multi-platform streaming.
+- While streaming, the stream key is on ffmpeg's command line, where other programs running under your account could read it. It never appears in TT Desk's screens, logs or settings.
+- While live, the window's picture size is locked; making the window bigger scales the picture instead of adding pixels.

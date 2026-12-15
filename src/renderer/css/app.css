@@ -738,3 +738,34 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-keys-form p { margin: 0; }
 .g-keys-form .g-note { align-self: stretch; }
 .g-keys-form-host > .btn { margin: 0; align-self: flex-start; }
+
+/* TT Desk Gaming T08a: going live */
+.g-live-card { gap: 10px; max-width: 640px; }
+.g-live-card > label { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12.5px; color: var(--g-soft); font-weight: 600; }
+.g-live-card select { height: 34px; border-radius: 9px; background: var(--g-panel-2); color: var(--g-text); border: 1px solid var(--g-line); padding: 0 10px; font-weight: 400; }
+.g-live-card p { margin: 0; }
+.g-live-tool { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.g-live-tool b { color: var(--g-soft); font-size: 12.5px; }
+.g-live-tool .btn { margin: 0; }
+.g-live-bad { color: #fbbf24; }
+.g-live-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.g-live-checks li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.g-live-checks li b { min-width: 120px; }
+.g-live-checks li span { color: var(--g-soft); }
+.g-live-checks li.ok .ico { color: #4ade80; }
+.g-live-checks li.bad .ico, .g-live-checks li.bad span { color: #f87171; }
+.g-live-on { gap: 6px; border-inline-start: 3px solid #ef4444; max-width: 640px; }
+.g-live-head { display: flex; align-items: center; gap: 12px; }
+.g-live-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: 0.06em; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+.g-live-live .g-live-badge { background: #dc2626; color: #fff; }
+.g-live-badge i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: g-live-pulse 1.2s ease-in-out infinite; }
+@keyframes g-live-pulse { 50% { opacity: 0.3; } }
+.g-live-clock { font-variant-numeric: tabular-nums; font-size: 18px; }
+.g-live-stats { color: var(--g-soft); font-variant-numeric: tabular-nums; }
+.g-live-ended { margin-bottom: 10px; max-width: 640px; }
+.g-live-ended .btn { margin: 0 0 0 6px; }
+.g-live-log { margin: 8px 0 0; white-space: pre-wrap; font-size: 11.5px; max-height: 160px; overflow: auto; color: var(--g-soft); }
+.g-live-confirm { color: #fca5a5; }
+/* the window being streamed */
+.dwin-live .dwin-title::after, .dwin-live-wait .dwin-title::after { content: 'LIVE'; margin-inline-start: 8px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; background: #dc2626; color: #fff; }
+.dwin-live-wait .dwin-title::after { background: rgba(220, 38, 38, 0.35); }

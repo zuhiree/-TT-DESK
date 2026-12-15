@@ -143,6 +143,16 @@ test('main process boots and answers IPC', async () => {
   assert.strictEqual((await call('keys:save', 'not an object')).error, 'bad-platform');
   assert.strictEqual((await call('keys:remove', savedKey.value.id)).value, true);
   assert.deepStrictEqual((await call('keys:list')).value, []);
+  // T08a: going live — every check fails for its own reason without a window or key; LIVE needs a passing check
+  const lc = await call('live:check', 'no-window', 'no-key');
+  assert.strictEqual(lc.ok, true, lc.error);
+  const lr = Object.fromEntries(lc.value.items.map((i) => [i.id, i.ok ? 'ok' : i.reason]));
+  assert.deepStrictEqual([lc.value.ok, lr.destination, lr.window, lr.server], [false, 'key-missing', 'window-missing', 'key-missing']);
+  assert.deepStrictEqual(await call('live:start', 'no-window', 'no-key'), { ok: false, error: 'check-needed' });
+  assert.strictEqual((await call('live:status')).value, null);
+  assert.strictEqual((await call('live:stop')).value, false);
+  assert.ok(handlers.has('live:tool') && handlers.has('live:log'));
+  assert.strictEqual((await call('settings:set', { ffmpegPath: '/tmp/evil-ffmpeg' })).value.ffmpegPath, '', 'the window cannot point TT Desk at another ffmpeg');
   const prof = await call('profiles:set', 'com.game', { version: 1, controls: [] });
   assert.ok(prof.value['com.game']);
 
