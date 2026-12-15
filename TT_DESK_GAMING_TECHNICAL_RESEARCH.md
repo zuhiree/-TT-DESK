@@ -66,7 +66,7 @@ Sources: playstation.com/remote-play · playstation.com/support/games/playstatio
 | Console | Pathway | Status | Decision |
 |---|---|---|---|
 | Xbox 360 | Xenia Canary on Windows PC (BSD-3 per its ports' READMEs); Android ports **experimental**: aX360e (Play Store beta since Dec 2025), XenDroid/Xendroid+, X360 Mobile (alpha; Android Authority reported security concerns), Xeo | Launch Xenia on Windows if installed; Android ports listed as experimental and not recommended by default |
-| Xbox One / Series X|S | Official **Xbox app remote play** (Android 6+, iOS, Windows 10/11; Xbox 360/original Xbox back-compat titles excluded on mobile) | Open the official app |
+| Xbox One / Series X|S | Official **Xbox remote play** — on phones now in the web browser at xbox.com/remoteplay (moved out of the Xbox mobile app; see T11 below) | Open the official page (T11) |
 | Cloud | **Xbox Cloud Gaming** via the Xbox app or xbox.com/play (Game Pass Essential/Premium/Ultimate; Android 12+; region limits) | Open the official app or URL; label "Cloud gaming — runs on Microsoft servers" |
 
 Sources: xbox.com/consoles/remote-play · xbox.com/xbox-on-mobile · news.xbox.com (cloud gaming out of beta) · github.com/xenia-android/xenia-android · androidauthority.com/ax360e-xbox-360-emulator-3625517 · androidauthority.com/new-xbox-360-emulator-android-3672973
@@ -337,3 +337,28 @@ Sources: ES-DE `es_systems.xml` / `es_find_rules.xml` · RPCS3 `PSF.cpp`, `PUP.c
 - **What is retried**: only after the stream has been live, and only network-type failures. A rejected publish (for example `NetStream.Publish.BadName`) or a TLS failure is not retried.
 - **Each attempt**: a new ffmpeg with a new Matroska header; the relay waits for the next keyframe (at most 2 s away with the 2-second keyframe interval), so the platform's new segment starts cleanly.
 - **Tested**: the local test server (`ffmpeg -listen 1`) killed with SIGKILL during a live stream and a new one started on the same port; the relay reconnected and the new server received H.264 + AAC beginning with a keyframe.
+
+
+## T11 — PS5/PS4 and Xbox Series/One on the phone (checked 2026-12-15)
+
+What exists today, and what TT Desk does with it. None of these run the game on the phone; the method is labelled on every card.
+
+| Option | How it reaches the phone | Method (where the game runs / who encodes) | Package or address | What TT Desk does |
+|---|---|---|---|---|
+| PS Remote Play | Sony's Android app | Console Remote Play (your PS5/PS4 / your console) | `com.playstation.remoteplay` | Detects it; opens it in a game window (streamReady, 2-second keyframes); else opens its Google Play page on the phone |
+| PlayStation App | Sony's companion app (friends, store; can start Remote Play) | — (companion) | `com.scee.psxandroid` | Detects it; opens it in a normal window; else its Google Play page |
+| Xbox Cloud Gaming | Web page in the phone's browser | Cloud gaming (Microsoft's servers) | https://www.xbox.com/play | Opens the page in a new game window (blank virtual display + `am start -a VIEW`), streamReady |
+| Xbox remote play | Web page in the phone's browser (moved out of the Xbox mobile app) | Console Remote Play (your Xbox) | https://www.xbox.com/remoteplay | Same as above |
+| Xbox app | Microsoft's companion app (friends, Game Pass, store) | — (companion) | `com.microsoft.xboxone.smartglass` | Detects it; opens it in a normal window; else its Google Play page |
+
+Requirements shown on the cards, from the makers:
+- **PS Remote Play**: console on or in rest mode, signed in to the same account, at least 15 Mbps recommended by Sony. Sony supports DualSense / DUALSHOCK 4 in the app, so TT Desk's virtual Xbox 360 controller may not be recognised there (untested).
+- **Xbox Cloud Gaming**: Game Pass Essential, Premium or Ultimate (select free-to-play games with a free Microsoft account), at least 20 Mbps recommended. Source: news.xbox.com "Getting started with Xbox Cloud Gaming" (Dec 2025).
+- **xbox.com/play on Android**: Android 12.0 or later, Microsoft Edge or Google Chrome 85+. Source: support.xbox.com "Supported browsers for cloud gaming on the web". TT Desk warns (does not block) below Android 12 (SDK 31).
+- **xbox.com/remoteplay**: remote features turned on on the console. Source: xbox.com/xbox-on-mobile ("stream games … at xbox.com/play or play games installed on your console remotely at xbox.com/remoteplay").
+
+Not done, on purpose:
+- No sign-in, pairing, account or subscription handling: these stay inside Sony's and Microsoft's apps and pages.
+- No claim that these windows can always be streamed: an app that sets Android's secure-window flag shows black in a captured display (TT Desk says so on the card). Untested with PS Remote Play.
+
+Sources: play.google.com (com.playstation.remoteplay, com.scee.psxandroid, com.microsoft.xboxone.smartglass) · playstation.com/remote-play · support.xbox.com/help/games-apps/cloud-gaming/supported_browsers · news.xbox.com/en-us/2025/12/19/getting-started-with-xbox-cloud-gaming · xbox.com/en-US/xbox-on-mobile

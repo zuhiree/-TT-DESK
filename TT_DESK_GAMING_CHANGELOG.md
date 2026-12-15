@@ -2,6 +2,14 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T11: PS5/PS4 and Xbox Series/One through the makers' own apps and pages
+
+- The **PlayStation 4 / 5** and **Xbox One / Series** cards still say plainly that these consoles cannot run on Android. They now also list the official ways to play them on the phone, each with a real action. No Play/Try button and no "runs on the phone" claim appear on these cards.
+- **PS Remote Play** (Console Remote Play): detected on the phone. **Open in a window** gives a game window ready for TT Live Studio; otherwise **Google Play (on the device)**. The card shows Sony's requirements (console on or in rest mode, same account, 15 Mbps recommended) and an honest controller note. The **PlayStation App** is listed as a companion app.
+- **Xbox Cloud Gaming** (xbox.com/play) and **Xbox remote play** (xbox.com/remoteplay): **Open on the phone** opens the page in the phone's browser in its own game window, ready for TT Live Studio; clicking again brings that window forward. The card shows Microsoft's requirements (Game Pass Essential/Premium/Ultimate, 20 Mbps, remote features on the console; Android 12+ with Chrome or Edge) and warns on older Android. The **Xbox app** is listed as a companion. The old text saying the Xbox app does remote play is corrected: Microsoft moved it to the web.
+- Gaming Home: Remote Play and Cloud gaming now say "Through the official apps".
+- 2 new tests. `npm test`: 166/166.
+
 ## 2026-12-15 — T08c: streams reconnect after short network drops
 
 - A stream that has been live and loses its connection (broken/reset connection, refused, timed out, name not found, or no data leaving for 12 s) is **retried automatically**: after 1, 2, 4, 8, 15 and 15 seconds (6 attempts, about 45 s). The game window and its sound keep running.

@@ -162,3 +162,50 @@ test('gameLaunchers: only installed emulators with a recipe; the user\'s choice 
   assert.deepStrictEqual(K.gameLaunchers('x360', { ...caps, packages: ['aenu.ax360e'] }).map((l) => l.id), ['ax360e']);
   assert.deepStrictEqual(K.gameLaunchers('ps3', { ...caps, packages: ['aenu.aps3e'] }).map((l) => [l.id, l.spec.mode, l.folderSpec.mode]), [['aps3e', 'extrauri:iso_uri', 'extra:game_dir']]);
 });
+
+// T11: PS5/PS4 and Xbox Series/One are never emulated; the makers' own Remote Play / Cloud gaming is offered instead
+test('consoles that cannot run on Android point to the official apps and pages', () => {
+  for (const id of ['ps45', 'xone']) {
+    const r = K.consoleReadiness(id, MALI_PHONE);
+    assert.strictEqual(r.status, 'impossible');
+    assert.deepStrictEqual(r.emulators, [], `${id}: no emulator is ever listed`);
+  }
+  const ps = K.remoteOptions('ps-remote', MALI_PHONE);
+  assert.deepStrictEqual(ps.map((o) => [o.id, o.kind, o.method, o.installed]), [
+    ['ps-remote-play', 'app', 'remote-play', false],
+    ['ps-app', 'app', 'companion', false],
+  ]);
+  assert.strictEqual(ps[0].pkg, 'com.playstation.remoteplay');
+  // found from the capability scan or from the installed-apps list
+  assert.strictEqual(K.remoteOptions('ps-remote', { ...MALI_PHONE, packages: ['com.playstation.remoteplay'] })[0].installed, true);
+  assert.strictEqual(K.remoteOptions('ps-remote', null, [{ pkg: 'com.playstation.remoteplay', name: 'PS Remote Play' }])[0].installed, true);
+  assert.strictEqual(K.remoteOptions('ps-remote', null)[0].installed, false);
+  const xb = K.remoteOptions('xbox-remote', MALI_PHONE, [{ pkg: 'com.microsoft.xboxone.smartglass', name: 'Xbox' }]);
+  assert.deepStrictEqual(xb.map((o) => [o.id, o.kind, o.method, o.installed]), [
+    ['xbox-cloud', 'web', 'cloud', null],
+    ['xbox-remote-play', 'web', 'remote-play', null],
+    ['xbox-app', 'app', 'companion', true],
+  ]);
+  // only the makers' own https pages are ever opened
+  for (const o of xb.filter((x) => x.kind === 'web')) assert.match(o.url, /^https:\/\/www\.xbox\.com\/(play|remoteplay)$/);
+  assert.deepStrictEqual(K.remoteOptions('nope', MALI_PHONE), []);
+  // Microsoft supports the Xbox pages from Android 12 (SDK 31): an older phone gets a warning, an unknown one none
+  assert.deepStrictEqual(xb.map((o) => o.androidOk), [true, true, null]);
+  assert.deepStrictEqual(K.remoteOptions('xbox-remote', { ...MALI_PHONE, sdk: 28 }).map((o) => o.androidOk), [false, false, null]);
+  assert.deepStrictEqual(K.remoteOptions('xbox-remote', null).map((o) => o.androidOk), [null, null, null]);
+});
+
+test('every text the official-options card uses exists in English and Arabic', async () => {
+  globalThis.document ??= { documentElement: {} }; // setLang marks the page's language
+  const I = await import('../src/renderer/js/i18n.js');
+  const keys = new Set(['gAltPs', 'gAltXbox', 'gRmCompanion', 'gRmInBrowser', 'gRmOpenPhone', 'gRmOpen', 'gRmNeeds', 'gRmBlack', 'gViaOfficial', 'gRmOldAndroid']);
+  for (const list of Object.values(K.REMOTE_OPTIONS)) for (const o of list) for (const k of ['what', 'needs', 'note']) if (o[k]) keys.add(o[k]);
+  for (const lang of ['en', 'ar']) {
+    I.setLang(lang);
+    for (const k of keys) {
+      assert.notStrictEqual(I.t(k), k, `${lang}: ${k}`);
+      if (lang === 'ar') assert.match(I.t(k), /[\u0600-\u06FF]/, `ar: ${k} is translated, not the English fallback`);
+    }
+  }
+  I.setLang('en');
+});

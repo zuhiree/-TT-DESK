@@ -42,7 +42,7 @@ export function createMock() {
     // TT Desk Gaming demo capabilities (a Snapdragon phone and a 32-bit TV box)
     'device:caps': (serial) => (serial.includes('192.168')
       ? { manufacturer: 'Amlogic', model: 'HK1 X3', soc: { manufacturer: null, model: null, platform: 'sm1', hardware: 'amlogic' }, abis: ['armeabi-v7a', 'armeabi'], arm64: false, sdk: 28, release: '9', ramMB: 3794, gpu: { vendor: 'mali', renderer: 'ARM, Mali-G31', modelNumber: 31 }, vulkan: { supported: false, version: null, level: null }, armv81: null, storage: { totalMB: 25600, freeMB: 22323 }, packages: [] }
-      : { manufacturer: 'samsung', model: 'Galaxy S24', soc: { manufacturer: 'QTI', model: 'SM8650', platform: 'pineapple', hardware: 'qcom' }, abis: ['arm64-v8a'], arm64: true, sdk: 35, release: '15', ramMB: 7476, gpu: { vendor: 'adreno', renderer: 'Qualcomm, Adreno (TM) 750', modelNumber: 750 }, vulkan: { supported: true, version: { major: 1, minor: 3, patch: 0 }, level: 1 }, armv81: true, storage: { totalMB: 230000, freeMB: 120000 }, packages: ['come.nanodata.armsx2', 'aenu.ax360e.free', 'aenu.aps3e'] }),
+      : { manufacturer: 'samsung', model: 'Galaxy S24', soc: { manufacturer: 'QTI', model: 'SM8650', platform: 'pineapple', hardware: 'qcom' }, abis: ['arm64-v8a'], arm64: true, sdk: 35, release: '15', ramMB: 7476, gpu: { vendor: 'adreno', renderer: 'Qualcomm, Adreno (TM) 750', modelNumber: 750 }, vulkan: { supported: true, version: { major: 1, minor: 3, patch: 0 }, level: 1 }, armv81: true, storage: { totalMB: 230000, freeMB: 120000 }, packages: ['come.nanodata.armsx2', 'aenu.ax360e.free', 'aenu.aps3e', 'com.playstation.remoteplay'] }),
     // TT Desk Gaming demo game scan: invented titles and file names (no real games), one demo BIOS file
     'games:scan': (serial) => (serial.includes('192.168')
       ? { consoles: { ps2: [], ps3: [], xbox: [], x360: [] }, bios: { ps2: [] }, firmware: { ps3: [] }, skipped: { ps1: 0, ps3: 0, other: 0, unreadable: 0, limit: 0 }, scannedAt: new Date().toISOString() }
@@ -276,7 +276,7 @@ export function createMock() {
     'device:connect': (hp) => ({ ok: true, output: `connected to ${hp}` }),
     'device:pair': () => ({ ok: true, output: 'Successfully paired', connected: null }),
     'device:disconnect': () => true,
-    'device:open-url': () => true,
+    'device:open-url': (serial, displayId, url) => { (window.__ttOpenUrls ||= []).push(url); return true; },
     'apps:list': () => apps,
     'apps:force-stop': () => true,
     'apps:uninstall': () => ({ ok: true }),
@@ -285,6 +285,7 @@ export function createMock() {
     'files:push': (s, paths) => paths.map((p) => ({ name: p, ok: true, kind: 'push' })),
     'session:start': (id, serial, opts) => {
       demoSessions.add(id);
+      (window.__ttSessionOpts ||= []).push(opts);
       setTimeout(() => emit('session:event', { id, type: 'demo-start', opts }), 50);
       return { deviceName: 'Demo device', displayId: 9 };
     },

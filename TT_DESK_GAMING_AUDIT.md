@@ -153,3 +153,9 @@ Connect screen and components panel; USB/Wi-Fi/pairing; desktop, wallpapers, wid
 | Performance Center | Battery only | `dumpsys battery`, device info |
 | TT Live Studio | No | Device H.264 stream (could be sent to RTMP without re-encoding), audio stream, camera control IDs |
 | Secure credentials | No | — |
+
+## Update 2026-12-15 — T11
+
+- PS5/PS4 and Xbox Series/One cards (impossible consoles) now list the makers' own options with real actions: PS Remote Play / PlayStation App (detected via `pm list packages` and the app list; opened in a window or their Google Play page), Xbox Cloud Gaming and Xbox remote play (web pages opened in a new game window on a virtual display via the existing `device:open-url`, which accepts only http(s)), Xbox app (companion).
+- `openWebSearch()` gained a `game` option: the window is marked streamReady (2-second keyframes through the existing main-process rule for `blank` sessions) and offered to TT Live Studio; ordinary web-search windows are unchanged. No new IPC channel, no main-process change.
+- Security: no credentials, accounts or pairing are touched; addresses are fixed https constants in the catalogue, not taken from the window.

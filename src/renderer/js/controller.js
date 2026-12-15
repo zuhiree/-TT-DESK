@@ -383,7 +383,8 @@ export async function openApp(pkg, where = 'auto', opts = {}) {
 }
 
 // Opens a web page in a new Android window (virtual display) — used by the desktop search bar
-export async function openWebSearch(query) {
+// opts.game (T11): the page is a game service (Xbox Cloud Gaming, remote play): a game window, ready for TT Live Studio
+export async function openWebSearch(query, opts = {}) {
   if (!state.serial) return;
   const url = /^https?:\/\//i.test(query) ? query : `https://www.google.com/search?q=${encodeURIComponent(query)}`;
   if (!state.device.canWindows) {
@@ -391,10 +392,19 @@ export async function openWebSearch(query) {
     openMirror();
     return;
   }
-  const size = presetSize();
-  const { id, win, view } = streamWindow({ mode: 'blank', name: query, iconHtml: fallbackIcon('com.android.chrome', 'browser'), width: size.w, height: size.h });
+  const game = !!opts.game;
+  // a game service already open in a window is brought to the front instead of being opened twice
+  const open = game && wm.find((w) => w.kind === 'stream' && !w.closed && w.webUrl === url);
+  if (open) {
+    wm.focus(open);
+    return;
+  }
+  const size = presetSize(game);
+  const { id, win, view } = streamWindow({ mode: 'blank', name: opts.name || query, iconHtml: fallbackIcon('com.android.chrome', 'browser'), width: size.w, height: size.h, isGame: game });
+  win.webUrl = url;
+  if (game) win.streamReady = true;
   const disp = view.initialDisplay(state.settings);
-  const r = await startSession(id, { mode: 'blank', ...disp }, win);
+  const r = await startSession(id, { mode: 'blank', ...disp, streamReady: game }, win);
   if (!r) return;
   // the virtual display is created right after the connection: wait for its id (logged by the server)
   for (let i = 0; i < 40 && r.displayId == null && view.displayId == null && !win.closed; i++) await new Promise((res) => setTimeout(res, 100));

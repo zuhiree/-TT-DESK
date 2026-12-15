@@ -229,6 +229,36 @@ export function consolesFor(family) {
   return CONSOLES.filter((c) => c.family === family);
 }
 
+// ------------------------------------------------------------------ consoles that cannot run on Android (T11)
+// PS5/PS4 and Xbox Series/One are never emulated. Their makers' own services bring the games to the phone:
+// Remote Play streams the user's own console; Cloud gaming runs the game on the maker's servers. Verified Dec 2026:
+// PS Remote Play is an app (com.playstation.remoteplay); Xbox remote play and Xbox Cloud Gaming are web pages
+// (xbox.com/remoteplay, xbox.com/play) since Microsoft moved them out of its mobile app.
+export const REMOTE_OPTIONS = {
+  'ps-remote': [
+    { id: 'ps-remote-play', kind: 'app', method: 'remote-play', name: 'PS Remote Play', pkg: 'com.playstation.remoteplay', what: 'gRmPsRemote', needs: 'gRmPsRemoteNeeds', note: 'gRmPsPad' },
+    { id: 'ps-app', kind: 'app', method: 'companion', name: 'PlayStation App', pkg: 'com.scee.psxandroid', what: 'gRmPsApp', optional: true },
+  ],
+  'xbox-remote': [
+    // support.xbox.com (supported browsers): Android 12.0 or later, Microsoft Edge or Google Chrome 85+
+    { id: 'xbox-cloud', kind: 'web', method: 'cloud', name: 'Xbox Cloud Gaming', url: 'https://www.xbox.com/play', what: 'gRmXboxCloud', needs: 'gRmXboxCloudNeeds', note: 'gRmXboxWeb', minSdk: 31 },
+    { id: 'xbox-remote-play', kind: 'web', method: 'remote-play', name: 'Xbox remote play', url: 'https://www.xbox.com/remoteplay', what: 'gRmXboxRemote', needs: 'gRmXboxRemoteNeeds', note: 'gRmXboxWeb', minSdk: 31 },
+    { id: 'xbox-app', kind: 'app', method: 'companion', name: 'Xbox app', pkg: 'com.microsoft.xboxone.smartglass', what: 'gRmXboxApp', optional: true },
+  ],
+};
+
+// The official ways for one impossible console, with whether each app is on the phone
+export function remoteOptions(alternative, caps, appList = []) {
+  const pkgs = new Set([...((caps && caps.packages) || []), ...(appList || []).map((a) => a.pkg)]);
+  const sdk = caps && caps.sdk;
+  return (REMOTE_OPTIONS[alternative] || []).map((o) => ({
+    ...o,
+    installed: o.kind === 'app' ? pkgs.has(o.pkg) : null,
+    // false only when the scan shows an Android version older than the maker supports; null when unknown or no minimum
+    androidOk: o.minSdk && sdk ? sdk >= o.minSdk : null,
+  }));
+}
+
 export function playStoreUrl(pkg) {
   return `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`;
 }

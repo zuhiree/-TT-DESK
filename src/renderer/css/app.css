@@ -821,3 +821,9 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-live-reconnecting .g-live-badge { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
 .g-live-rc { color: #fcd34d; }
 .g-live-rc b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* TT Desk Gaming T11: official Remote Play / Cloud gaming for consoles that cannot run on Android */
+.g-con-off .g-remote { margin-top: 4px; }
+.g-con-off .g-remote .g-emu { opacity: 1; }
+.g-rm-optional { opacity: 0.85; }
+.g-remote .g-emu-name small { color: var(--g-soft); margin-inline-start: 6px; font-size: 11.5px; }

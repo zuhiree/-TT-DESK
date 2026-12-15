@@ -102,9 +102,25 @@ Sections marked with a small dot (PC Gaming, Steam, Retro Gaming, TT Live Studio
 
 The game runs on the Android device; the device encodes the video and TT Desk shows it.
 
+## PS5, PS4, Xbox Series and Xbox One
+
+These consoles **cannot run on Android** — no emulator exists, and TT Desk never pretends otherwise. Their makers stream them to your phone instead, and TT Desk opens those official ways in its windows. Open **Gaming Center → PlayStation** or **Xbox** and scroll to the PS4/PS5 or Xbox One/Series card.
+
+**PlayStation 4 / PlayStation 5 — PS Remote Play** (Console Remote Play: the game runs on your own console at home):
+1. If PS Remote Play is not on the phone, press **Google Play (on the device)** and install it there.
+2. Press **Check again**, then **Open in a window**. Sign in and pair your console inside PS Remote Play. Your console must be on or in rest mode and signed in to the same account; Sony recommends at least 15 Mbps.
+3. Controllers: pair your DualSense or DUALSHOCK 4 with the phone. TT Desk's controller sending (a virtual Xbox 360 controller) may not work in PS Remote Play.
+
+**Xbox One / Series X|S** (Microsoft now does this in the phone's web browser, not in the Xbox app):
+- **Xbox Cloud Gaming → Open on the phone**: xbox.com/play, games run on Microsoft's servers. Needs Game Pass Essential, Premium or Ultimate (a few free-to-play games need only a Microsoft account); Microsoft recommends 20 Mbps.
+- **Xbox remote play → Open on the phone**: xbox.com/remoteplay, games installed on your own Xbox. Turn on remote features on the console.
+- Microsoft supports these pages on Android 12 or later in Chrome or Edge; TT Desk warns on older devices.
+
+The windows opened here are game windows: they can be chosen in **TT Live Studio**. If a window stays black, that app protects its picture from capture and it cannot be shown or streamed — the app's choice, not something TT Desk can change. The **PlayStation App** and the **Xbox app** are listed as companion apps (friends, store); playing happens in the options above.
+
 ## Coming next
 
-PS5 / PS4 / Xbox Series / Xbox One through their official apps on the phone (T11). See `TT_DESK_GAMING_PROGRESS.md` for the order.
+One answer to "how does this game run?" shared by every page (T16a). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

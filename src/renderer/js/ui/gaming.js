@@ -339,8 +339,9 @@ function renderHome(body) {
   const legend = Object.entries(METHOD_KEYS).map(([id, [label, sub, ic]]) => {
     const live = id === L.METHOD.ANDROID_NATIVE.id;
     const partly = id === L.METHOD.EMULATION.id;
-    return `<div class="g-method${live ? ' live' : partly ? ' partly' : ''}"><div class="g-method-ico">${icon(ic, 18)}</div><div><b>${escapeHtml(t(label))}</b>
-      <span>${escapeHtml(t(sub))}</span><em>${escapeHtml(live ? t('gAvailableNow') : partly ? t('gEmuPartly') : t('gNotYet'))}</em></div></div>`;
+    const official = id === L.METHOD.REMOTE_PLAY.id || id === L.METHOD.CLOUD.id; // T11: through the makers' apps and pages
+    return `<div class="g-method${live ? ' live' : partly || official ? ' partly' : ''}"><div class="g-method-ico">${icon(ic, 18)}</div><div><b>${escapeHtml(t(label))}</b>
+      <span>${escapeHtml(t(sub))}</span><em>${escapeHtml(live ? t('gAvailableNow') : partly ? t('gEmuPartly') : official ? t('gViaOfficial') : t('gNotYet'))}</em></div></div>`;
   }).join('');
   body.innerHTML = `<div class="g-hero"><div><h1>${escapeHtml(t('gHomeTitle'))}</h1><p>${escapeHtml(t('gHomeSub'))}</p></div>${icon('gamepad', 64, 'g-hero-ico')}</div>
     <div class="g-cards">${deviceCard}${libCard}${playingCard}</div>
@@ -726,12 +727,31 @@ function emulatorRow(e, showFiles = false) {
       <div class="g-badges g-badges-left">${badges}</div>${checks}${note}</div><div class="g-emu-actions">${action}</div></div>`;
 }
 
+const RM_METHOD = { 'remote-play': ['gMRemote', 'ok'], cloud: ['gMCloud', 'ok'], companion: ['gRmCompanion', 'none'] };
+
+// One official way to reach an impossible console (T11): what it is, what it needs, and a real action
+function remoteRow(o) {
+  const [mk, mt] = RM_METHOD[o.method];
+  const badges = [badge(mk, mt), o.kind === 'app' ? (o.installed ? badge('gInstalled', 'ok') : badge('gNotInstalled', 'none')) : badge('gRmInBrowser', 'none')].join('');
+  let action = '';
+  if (o.kind === 'web') action = `<button class="btn btn-small btn-primary g-rm-web" data-url="${escapeHtml(o.url)}" data-name="${escapeHtml(o.name)}">${icon('play', 13)}${escapeHtml(t('gRmOpenPhone'))}</button>`;
+  else if (o.installed) action = `<button class="btn btn-small${o.method === 'companion' ? '' : ' btn-primary'} g-rm-open" data-pkg="${escapeHtml(o.pkg)}" data-name="${escapeHtml(o.name)}" data-game="${o.method === 'companion' ? '0' : '1'}">${icon('play', 13)}${escapeHtml(t('gRmOpen'))}</button>`;
+  else action = `<button class="btn btn-small g-emu-play" data-pkg="${escapeHtml(o.pkg)}">${icon('download', 13)}${escapeHtml(t('gGetPlay'))}</button>`;
+  const lines = [o.what && `<div class="g-small">${escapeHtml(t(o.what))}</div>`, o.needs && `<div class="g-muted g-small">${escapeHtml(t('gRmNeeds', t(o.needs)))}</div>`, o.note && `<div class="g-muted g-small">${escapeHtml(t(o.note))}</div>`,
+    o.androidOk === false && `<div class="g-note g-rm-old">${escapeHtml(t('gRmOldAndroid', (state.device && state.device.android) || (capsReady() && capsReady().release) || '?'))}</div>`].filter(Boolean).join('');
+  return `<div class="g-emu${o.optional ? ' g-rm-optional' : ''}" data-rm="${escapeHtml(o.id)}"><div class="g-emu-main"><div class="g-emu-name"><b>${escapeHtml(o.name)}</b>${o.kind === 'web' ? `<small>${escapeHtml(o.url.replace(/^https:\/\/www\./, ''))}</small>` : ''}</div>
+      <div class="g-badges g-badges-left">${badges}</div>${lines}</div><div class="g-emu-actions">${action}</div></div>`;
+}
+
 function consoleCard(r) {
   const con = r.console;
   const [rk, rt] = READY_KEYS[r.status];
   if (r.status === 'impossible') {
+    const opts = K.remoteOptions(con.alternative, capsReady(), state.apps);
     return `<div class="g-con g-con-off"><div class="g-con-head"><h3>${escapeHtml(con.name)}</h3>${badge(rk, rt)}</div>
-      <p class="g-muted">${escapeHtml(t(con.alternative === 'ps-remote' ? 'gAltPs' : 'gAltXbox'))}</p></div>`;
+      <p class="g-muted">${escapeHtml(t(con.alternative === 'ps-remote' ? 'gAltPs' : 'gAltXbox'))}</p>
+      <div class="g-emus g-remote">${opts.map(remoteRow).join('')}</div>
+      <p class="g-muted g-small">${icon('info', 13)} ${escapeHtml(t('gRmBlack'))}</p></div>`;
   }
   // System files: one line for the console when every emulator needs the same, otherwise one line per emulator
   const kinds = [...new Set(r.emulators.map((e) => e.emulator.files))];
@@ -830,6 +850,9 @@ function renderConsoles(body, family) {
   body.querySelectorAll('.g-emu-open').forEach((b) => (b.onclick = () => C.openApp(b.dataset.pkg, 'auto', { game: true, name: b.dataset.name })));
   body.querySelectorAll('.g-emu-play').forEach((b) => (b.onclick = () => C.openWebSearch(K.playStoreUrl(b.dataset.pkg))));
   body.querySelectorAll('.g-emu-web').forEach((b) => (b.onclick = () => dd.invoke('shell:external', b.dataset.url)));
+  // T11: the makers' own Remote Play / Cloud gaming, opened on the phone in a TT Desk window
+  body.querySelectorAll('.g-rm-open').forEach((b) => (b.onclick = () => C.openApp(b.dataset.pkg, 'auto', { game: b.dataset.game === '1', name: b.dataset.name })));
+  body.querySelectorAll('.g-rm-web').forEach((b) => (b.onclick = () => C.openWebSearch(b.dataset.url, { game: true, name: b.dataset.name })));
   if (!gamesReady() && !games.loading && !games.error) scanGames();
   wireGames(body);
 }

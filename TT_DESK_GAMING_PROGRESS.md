@@ -1,10 +1,21 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06) → `gaming/t08c-reconnect` (T08c); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2) → `gaming/a3a-controllers` (A3a) → `gaming/a3b-pad-to-phone` (A3b) → `gaming/a4-xbox-games` (A4) → `gaming/a5-ps3-games` (A5) → `gaming/a6a-drives` (A6a) → `gaming/a6b-copy-verify` (A6b) → `gaming/t07-hardening` (T07a) → `gaming/t07b-stream-keys` (T07b) → `gaming/t08a-go-live` (T08a) → `gaming/t08b-stream-sound` (T08b) → `gaming/t06-performance` (T06) → `gaming/t08c-reconnect` (T08c) → `gaming/t11-console-apps` (T11); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
+
+**T11 — PS5 / PS4 / Xbox Series / Xbox One through the makers' official apps and pages: COMPLETED** (tested in the demo and in the real app; needs a check with your phone, console and accounts).
+
+**PS5 / PS4 / Xbox Series / Xbox One (T11).** These consoles still cannot run on Android, and the cards say so first. Under that, each card now lists the makers' own ways to play them on the phone, each with a real action:
+- **PlayStation 4 / 5 → PS Remote Play** (`com.playstation.remoteplay`, Remote Play): streams your own PS5/PS4. TT Desk detects whether it is installed. If installed, **Open in a window** opens it in a game window ready for TT Live Studio. If not, **Google Play (on the device)** opens its store page on the phone. The card lists Sony's requirements: console on or in rest mode, same account, at least 15 Mbps recommended. It also says the controller TT Desk sends (a virtual Xbox 360 pad) may not be recognised there.
+- **PlayStation App** (`com.scee.psxandroid`) is listed as a companion app.
+- **Xbox One / Series → Xbox Cloud Gaming** (xbox.com/play, Cloud gaming, Game Pass Essential/Premium/Ultimate, 20 Mbps recommended) and **Xbox remote play** (xbox.com/remoteplay, your own console with remote features on). Microsoft moved these out of its mobile app to the web. **Open on the phone** opens the page in the phone's browser in its own TT Desk game window, ready for TT Live Studio. A second click brings that window to the front instead of opening another.
+- On phones older than Android 12 (Microsoft's minimum for these pages), the card warns but does not block.
+- The **Xbox app** (`com.microsoft.xboxone.smartglass`) is listed as a companion only.
+- Gaming Home's legend now shows Remote Play and Cloud gaming as "Through the official apps".
+- Sign-in, console pairing and subscriptions stay entirely in Sony's and Microsoft's apps and pages; TT Desk never touches them.
 
 **T08c — Keep a stream going through short network drops: COMPLETED** (tested end to end: the local RTMP server was killed mid-stream and brought back; the stream reconnected by itself).
 
@@ -46,6 +57,7 @@ The Gaming Center's **Storage Manager** (A6a) shows the phone and the drives. It
 | T08b | The phone's sound in the stream: Opus → AAC, in sync, shared or own capture, silence filler, Sound line and level meter | 2026-12-15 | Completed (end to end with a fake phone; needs your phone) |
 | T06 | Performance Center: thermal status and sensors, battery, CPU load and speeds, memory, GPU (Adreno), frames per second per window, warnings, 3-minute charts | 2026-12-15 | Completed (needs a check with your phone) |
 | T08c | Streams reconnect after short drops: 6 attempts with growing waits, stall and connect time limits, RECONNECTING state with off-air time, totals | 2026-12-15 | Completed (tested with a local server going away and back) |
+| T11 | PS5/PS4 and Xbox Series/One through the makers' own Remote Play / Cloud gaming: detect, open in a game window ready for streaming, Google Play page, honest requirements and warnings | 2026-12-15 | Completed (needs a check with your phone, console and accounts) |
 
 ## Current task
 
@@ -53,38 +65,39 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**T11 — PS5 / PS4 / Xbox Series / Xbox One through the official apps on the phone.** These consoles cannot run on Android (and never will in TT Desk), but their makers' own apps stream your console to your phone: PS Remote Play and the Xbox app (remote play from your own console, or Xbox Cloud Gaming with Game Pass Ultimate). In the PlayStation and Xbox pages, TT Desk finds which of these apps are on the phone, opens them in a TT Desk window (controller sent like for other games, ready for TT Live Studio), or offers the Play Store page to install them. It is clearly labelled Remote Play / Cloud gaming, never "runs on the phone". Package names are verified first; sign-in and console pairing stay in the official apps. (Alternative: T16 — one "how will this game run" decision across all methods.)
+**T16a — One answer to "how does this game run?" for every game.** Today each page decides on its own (Android game, emulator, Remote Play, cloud). T16a puts that decision in one place. For every game and console, TT Desk records the method (Android native, emulation, Remote Play, Cloud gaming), where it runs and where the picture is made, whether it is tested, and the one action that really works. The library, the details panel, the console pages and Gaming Home then all read from that place, so they can never disagree and no Play button can appear without a verified way to start the game. (Alternative: **T09a** — a text/image overlay on live streams; this needs the computer to re-encode the picture, so it is heavier on the computer.)
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
 | T09–T10 | TT Live Studio: overlays (webcam, text), PC capture | T08c | Your stream keys |
-| T11 | Console Hub extras: open official PS Remote Play / Xbox apps on the phone | — | — |
-| T16 | Routing engine across all methods | A2–A6 | — |
+| T16 | Routing engine across all methods (T16a first: one decision per game, used by every page) | A2–A6, T11 | — |
 | T18 | OAuth sign-in for streaming platforms | T08 | Developer apps |
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (T08c)
+## Files modified in this session (T11)
 
 Changed:
-- `src/main/live.js` — one stream, possibly several connections: `launch()` (new ffmpeg, new stream header, picture from the next keyframe, `-rw_timeout 10 s`), `connectionEnded()` (stopping → ended; after going live a network failure → retry; otherwise failed with the reason and the attempts), `scheduleReconnect()` (1, 2, 4, 8, 15, 15 s), `checkStall()` (no bytes leaving for 12 s while live → end the connection and retry; nothing sent 20 s after starting → give up the attempt); bytes and frames counted over all connections; reconnect count and time off air; Stop or a closed window during a wait ends at once; DNS failures recognised; the stream's URL is dropped from memory when it ends
-- `src/renderer/js/ui/live.js` (RECONNECTING card: reason, attempt n of 6, off-air time, next try; totals after reconnecting and at the end), `src/renderer/js/controller.js` (the window keeps its badge and size lock while reconnecting), `src/renderer/js/ui/perf.js`, `src/renderer/js/mock.js` (`?drop=1` simulates a drop), `src/renderer/js/i18n.js` (7 new strings each language), `src/renderer/css/app.css`
-- `test/live.test.js` — 6 new tests: retry with growing waits and a fresh header/keyframe, retries running out, no retry before live or when rejected, Stop / window closed while waiting, stall and connect time limits, and end to end with the real ffmpeg: the local RTMP server killed mid-stream and restarted → the stream reconnects, the server receives picture and sound again starting with a keyframe
-- The six `TT_DESK_GAMING_*.md` files
+- `src/renderer/js/gaming/consoles.js` — `REMOTE_OPTIONS` (PS Remote Play + PlayStation App; Xbox Cloud Gaming + Xbox remote play pages + Xbox app, with package names, addresses, method, Android 12 minimum for the Xbox pages) and `remoteOptions()` (installed from the capability scan or the app list; Android version check).
+- `src/renderer/js/ui/gaming.js` — PS4/PS5 and Xbox One/Series cards list the official options (`remoteRow`) with method badges, installed/browser badges, needs, honest notes and one real action each; Gaming Home legend.
+- `src/renderer/js/controller.js` — `openWebSearch(url, { game, name })`: a game page opens in a game window ready for TT Live Studio (2-second keyframes); an already-open one is brought to the front.
+- `src/renderer/js/i18n.js` — 19 new texts in English and Arabic; the PS/Xbox explanations rewritten (the Xbox app no longer does remote play).
+- `src/renderer/css/app.css`, `src/renderer/js/mock.js` (demo phone has PS Remote Play; demo records opened pages and stream options).
+- `test/gaming-consoles.test.mjs` — 2 new tests.
+- The six `TT_DESK_GAMING_*.md` files.
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **164 passed, 0 failed**, two runs in a row (158 before + 6 reconnect tests) |
-| End to end: local RTMP server killed during a live stream, a new one started on the same port 1–2 s later | the relay went to reconnecting, connected again by itself, the new server received H.264 + AAC starting with a keyframe; reconnects = 1, time off air measured; the key in no status or log line |
-| Strings | 711/711 in English and Arabic, 0 missing |
-| Reconnect UI in the demo (9): RECONNECTING with reason and attempt; off-air time and next try counting; window badge and size lock kept; meter at zero; Stop available; back on air with the totals; totals in the end summary; Stop while reconnecting; Arabic | **9/9 passed, no page errors** |
-| Earlier UI checks re-run | T06 17/17, T08b 6/6, T08a 17/17, T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
-| Real Electron 43.8.13 live checks | **7/7 passed** |
-| A real drop with YouTube/Twitch | **Not possible here** — how long a platform keeps the broadcast open after a drop depends on the platform and its settings |
+| `npm test` | **166 passed, 0 failed** (164 before + 2) |
+| Strings | 729/729 in English and Arabic, 0 missing |
+| T11 UI in the demo (30): cards say "cannot run on Android"; no Play/Try/emulator buttons; PS Remote Play installed → opens in a game window started with `streamReady` and offered to TT Live Studio; PlayStation App → store page opened on the phone; Xbox pages open xbox.com/play and xbox.com/remoteplay in their own game windows; second click focuses; ordinary web search windows are not offered for streaming; Android 9 box warns (Android 12+), still opens; Gaming Home legend; Arabic | **30/30** |
+| Earlier UI checks re-run | T08c 9/9, T06 17/17, T08b 6/6, T08a 17/17, T07b 15/15, T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
+| Real Electron 43.8.13 | **4/4**: both pages open; only http(s) pages can be opened on the phone; the official options load |
+| PS Remote Play / Xbox pages on a real phone with a real console | **Not possible here** — needs your phone, console and accounts |
 
 ## Known problems
 
@@ -123,16 +136,18 @@ Changed:
 - CI runs no tests on Windows.
 - Electron 43 (needed for macOS 12) reaches end of life in January 2027.
 - scrcpy 5.1 exists; TT Desk is pinned to 5.0.1 (fine for now).
+- **T11 untested on a real phone.** Some apps protect their picture from capture (Android's secure-window flag); if PS Remote Play does, its TT Desk window stays black and it cannot be streamed — only the phone's own screen shows it. Whether PS Remote Play and the Xbox pages work on a phone's second (virtual) display, and whether they accept TT Desk's virtual Xbox 360 controller, can only be checked on your phone.
+- Xbox pages on phones without a separate-window display (for example TV boxes) open on the main screen through the Phone Screen window, which is not offered to TT Live Studio.
 
 ## Blocked features (need hardware, accounts or decisions)
 
 - Windows games running on Android: depends on a third-party compatibility app and your phone's GPU; prototype needs your device (T15).
 - Game/system audio capture on macOS 12 for live streaming: not provided by the OS.
 - OAuth sign-in for streaming platforms: needs developer apps registered by you (T18).
-- PS4/PS5/Xbox One/Series games on Android: only through official Remote Play or cloud — never native.
+- PS4/PS5/Xbox One/Series games on Android: only through official Remote Play or cloud — never native. TT Desk opens the official app/page (T11); sign-in, pairing and subscriptions are yours, in their apps.
 - Any compatibility status other than "Not Tested": needs a real test.
 
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01–A6b with your phone, controller and an external drive (see the report), then write CONTINUE DEVELOPMENT for the next task (T11 recommended).
+2. Check T01–T11 with your phone, controller, external drive and console (see the report), then write CONTINUE DEVELOPMENT for the next task (T16a recommended).

@@ -77,7 +77,10 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 
 ## Games and platforms
 
-- **PlayStation 4/5 and Xbox One/Series games do not run natively on Android.** They can only be played through the official PS Remote Play or Xbox remote play apps (your own console at home) or Xbox Cloud Gaming (subscription, supported regions).
+- **PlayStation 4/5 and Xbox One/Series games do not run natively on Android.** They can only be played through Sony's PS Remote Play app or Microsoft's remote play page (your own console at home), or Xbox Cloud Gaming (subscription, supported regions). TT Desk only opens these (T11); signing in, pairing and subscriptions happen in Sony's and Microsoft's apps and pages.
+- **A black window for PS Remote Play is possible.** Android lets an app protect its picture from capture; if PS Remote Play does that, TT Desk (and TT Live Studio) cannot show or stream it. Untested on a real phone.
+- **Controllers in PS Remote Play**: Sony supports its own DualSense / DUALSHOCK 4 controllers there. TT Desk sends a virtual Xbox 360 controller, which PS Remote Play may not accept; pair your PlayStation controller with the phone, or use the on-screen buttons.
+- **Xbox pages need Android 12+** (Microsoft's minimum, Chrome or Edge). Older phones and TV boxes get a warning; on devices without separate windows the page opens on the main screen and cannot be streamed from TT Live Studio.
 - **PS5 has no emulator.** PS4 emulation (shadPS4) is experimental on PC only. PS3 (RPCS3) and Xbox 360 (Xenia) emulation is partial; Android versions of these are experimental.
 - **Windows games on Android** depend on a third-party compatibility app (Winlator or a fork) and on the phone's GPU and drivers. Many games will not start or will run slowly. Games protected by DRM or anti-cheat generally cannot be used this way.
 - A **Windows game folder is not an Android or macOS game**. Copying it to the phone does not make it run there.
