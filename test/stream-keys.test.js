@@ -152,6 +152,17 @@ test('when the system asks for it, a key is encrypted again on read', async () =
   assert.ok(!fs.readFileSync(file, 'utf8').includes(KEY));
 });
 
+test('a key the system can no longer decrypt gives a clear code, can still be deleted', async () => {
+  const { keys, ss } = make();
+  const a = await keys.save({ platform: 'kick', server: SERVER, key: KEY });
+  ss.decryptStringAsync = async () => {
+    throw new Error('Error while decrypting the ciphertext provided to safeStorage.decryptString.');
+  };
+  await assert.rejects(keys.secret(a.id), (e) => e.message === 'unreadable');
+  await assert.rejects(keys.save({ id: a.id, platform: 'kick', label: 'x' }), (e) => e.message === 'unreadable');
+  assert.strictEqual(await keys.remove(a.id), true);
+});
+
 test('the window can never read a key back: no channel for it, and the main process never sends one', () => {
   const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'preload.js'), 'utf8');
   const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'main.js'), 'utf8');

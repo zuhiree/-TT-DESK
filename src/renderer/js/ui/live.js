@@ -37,6 +37,7 @@ function errorText(msg) {
   if (m === 'bad-label') return t('gKeysErrName');
   if (m === 'too-many') return t('gKeysErrTooMany');
   if (m === 'not-found') return t('gKeysErrNotFound');
+  if (m === 'unreadable') return t('gKeysErrUnreadable');
   return t('gKeysErrFailed', m.slice(0, 80));
 }
 

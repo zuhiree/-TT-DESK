@@ -120,11 +120,17 @@ class StreamKeys {
     return this.read().entries.map(publicView);
   }
 
+  // A key the system can no longer decrypt (key store reset, other user or computer) -> 'unreadable', never a raw error
   async decrypt(entry) {
-    const r = await this.ss.decryptStringAsync(Buffer.from(entry.enc, 'base64'));
-    const text = r && typeof r === 'object' ? r.result : r;
-    const value = JSON.parse(text);
-    return { value, reEncrypt: !!(r && r.shouldReEncrypt) };
+    try {
+      const r = await this.ss.decryptStringAsync(Buffer.from(entry.enc, 'base64'));
+      const text = r && typeof r === 'object' ? r.result : r;
+      const value = JSON.parse(text);
+      if (!value || typeof value.server !== 'string' || typeof value.key !== 'string') throw new Error('shape');
+      return { value, reEncrypt: !!(r && r.shouldReEncrypt) };
+    } catch {
+      throw new Error('unreadable');
+    }
   }
 
   /**

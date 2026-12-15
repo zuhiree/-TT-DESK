@@ -11,7 +11,8 @@ All changes made for the TT Desk Gaming project, newest first. The app's own rel
 - **Replace** keeps the saved server or key when that field is left empty; **Delete** asks first and names the key.
 - Checks: server must be `rtmp://` or `rtmps://` with a host and no user/password; key printable without spaces (up to 1,024 characters); name up to 60 characters; at most 20 keys.
 - Saved keys are not used yet: going live comes in T08.
-- 10 new tests; also tested in the real app with and without a GNOME keyring. `npm test`: 135/135.
+- A key the system can no longer decrypt (key store reset) is reported clearly and can be deleted.
+- 11 new tests; also tested in the real app with and without a GNOME keyring. `npm test`: 136/136.
 
 ## 2026-12-15 — T07a: Settings locked down
 

@@ -60,20 +60,20 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 New:
 - `src/main/secrets.js` — the stream-key store: checks for real secure storage (Linux `basic_text` and `unknown` refused), encrypts server + key with Electron's `safeStorage` async API, keeps only platform/name/host/dates in clear, atomic writes with permissions 600, one change at a time, sets an unreadable file aside instead of deleting it, re-encrypts when the system asks; a main-process-only `secret()` for T08
 - `src/renderer/js/ui/live.js` — TT Live Studio page: storage status, saved keys (name, platform, host, date), Add / Replace / Delete with confirmation; the key field is emptied after every save attempt
-- `test/stream-keys.test.js` — 10 tests with a stand-in key store (detection per system, nothing secret in the file or the answers, replace keeps fields, refusal without secure storage, all input checks, concurrent saves, delete, unreadable file, re-encryption, no read-back channel)
+- `test/stream-keys.test.js` — 11 tests with a stand-in key store (detection per system, nothing secret in the file or the answers, replace keeps fields, refusal without secure storage, all input checks, concurrent saves, delete, unreadable file, re-encryption, a key the system can no longer decrypt, no read-back channel)
 
 Changed:
 - `src/main/main.js`, `src/main/preload.js` — IPC `keys:status`, `keys:list`, `keys:save`, `keys:remove` (no channel returns a key)
 - `src/renderer/js/ui/gaming.js` — TT Live Studio is a live page (no "coming later" dot)
-- `src/renderer/js/mock.js` (demo keys in memory; `?keys=insecure` shows the no-keyring case), `src/renderer/js/i18n.js` (37 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/main.test.js` (keys through IPC; key absent from answers, events, settings and the key file)
+- `src/renderer/js/mock.js` (demo keys in memory; `?keys=insecure` shows the no-keyring case), `src/renderer/js/i18n.js` (38 new strings each language, 1 removed), `src/renderer/css/app.css`, `test/main.test.js` (keys through IPC; key absent from answers, events, settings and the key file)
 - The six `TT_DESK_GAMING_*.md` files
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **135 passed, 0 failed** (125 before + 10 stream-key tests; `main.test.js` extended) |
-| Strings | 579/579 in English and Arabic, 0 missing |
+| `npm test` | **136 passed, 0 failed** (125 before + 11 stream-key tests; `main.test.js` extended) |
+| Strings | 580/580 in English and Arabic, 0 missing |
 | TT Live Studio UI in the demo (15): live page; storage note; form with hidden key typing; wrong server → clear message, key emptied, server kept; key never in the page; saved row (name, platform, host, date); toast; replace keeps the key; delete asks (names it) / Cancel / Delete; no-keyring case with Add disabled; Arabic | **15/15 passed, no page errors** |
 | Earlier UI checks re-run | T07a 7/7, A6b 18/18, A6a 16/16, A5 13/13, A4 17/17, A3b 25/25, A3a 27/27, A2 23/23, A1 20/20, T01 25/25 |
 | Real Electron 43.8.13 on Linux **without** a keyring: reported as `basic_text` (not secure); save refused; nothing written; key not in the log | **4/4 passed** |
