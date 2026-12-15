@@ -121,3 +121,33 @@ test('helpers', () => {
   assert.strictEqual(K.androidVersionForSdk(30), '11');
   assert.strictEqual(K.playStoreUrl('come.nanodata.armsx2'), 'https://play.google.com/store/apps/details?id=come.nanodata.armsx2');
 });
+
+// ---------------------------------------------------------------- A2: starting a game in an emulator
+
+test('launch recipes: ARMSX2 opens the file (VIEW + data), NetherSX2 takes bootPath with a fresh task', () => {
+  const armsx2 = K.EMULATORS.find((e) => e.id === 'armsx2');
+  const nether = K.EMULATORS.find((e) => e.id === 'nethersx2');
+  assert.deepStrictEqual(K.launchSpec(armsx2, 'come.nanodata.armsx2'), {
+    components: ['come.nanodata.armsx2/com.armsx2.MainActivity', 'come.nanodata.armsx2/kr.co.iefriends.pcsx2.MainActivity'],
+    action: 'android.intent.action.VIEW', mode: 'data', clearTask: false,
+  });
+  assert.deepStrictEqual(K.launchSpec(armsx2, 'com.armsx2').components, ['com.armsx2/.MainActivity']);
+  assert.deepStrictEqual(K.launchSpec(nether, 'xyz.aethersx2.android'), {
+    components: ['xyz.aethersx2.android/.EmulationActivity'], action: 'android.intent.action.MAIN', mode: 'extra:bootPath', clearTask: true,
+  });
+  assert.strictEqual(K.launchSpec(armsx2, 'unknown.pkg'), null);
+  // every package an emulator is detected by has a launch recipe, when the emulator has any
+  for (const em of K.EMULATORS.filter((e) => e.launch)) for (const p of em.packages) assert.ok(K.launchSpec(em, p), `${em.id} ${p}`);
+  // consoles not done yet have no recipe, so no game gets a start button for them
+  assert.ok(K.EMULATORS.filter((e) => e.console !== 'ps2').every((e) => !e.launch));
+});
+
+test('gameLaunchers: only installed emulators with a recipe; the user\'s choice first', () => {
+  const caps = { arm64: true, abis: ['arm64-v8a'], sdk: 35, packages: ['come.nanodata.armsx2', 'xyz.aethersx2.android'] };
+  assert.deepStrictEqual(K.gameLaunchers('ps2', caps).map((l) => l.id), ['armsx2', 'nethersx2']);
+  assert.deepStrictEqual(K.gameLaunchers('ps2', caps, [], 'nethersx2').map((l) => l.id), ['nethersx2', 'armsx2']);
+  assert.deepStrictEqual(K.gameLaunchers('ps2', { ...caps, packages: [] }), []);
+  // without a capability scan the installed-apps list is enough to find the emulator
+  assert.deepStrictEqual(K.gameLaunchers('ps2', null, [{ pkg: 'xyz.aethersx2.android', name: 'NetherSX2' }]).map((l) => l.pkg), ['xyz.aethersx2.android']);
+  assert.deepStrictEqual(K.gameLaunchers('x360', { ...caps, packages: ['aenu.ax360e'] }), []);
+});

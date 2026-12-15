@@ -1,0 +1,156 @@
+'use strict';
+// TT Desk Gaming: disc identification, BIOS check, scan and launch (src/main/discs.js, src/main/games.js)
+const test = require('node:test');
+const assert = require('node:assert');
+const D = require('../src/main/discs');
+const { GameScanner } = require('../src/main/games');
+
+const { buildIso, toRaw, biosImage } = require('./iso-helper');
+
+const PS2_CNF = 'BOOT2 = cdrom0:\\SLUS_209.46;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n';
+const PS1_CNF = 'BOOT = cdrom:\\SCUS_944.26;1\r\nTCB = 4\r\n';
+
+// ---------------------------------------------------------------- pure functions
+
+test('find/stat output: parsed, de-duplicated across /sdcard and /storage/emulated/0', () => {
+  const list = D.parseFindStat('734003200|/sdcard/Games/A.iso\n734003200|/storage/emulated/0/Games/A.iso\ngarbage\n4194304|/sdcard//BIOS/x.bin\n');
+  assert.deepStrictEqual(list, [{ size: 734003200, path: '/sdcard/Games/A.iso' }, { size: 4194304, path: '/sdcard/BIOS/x.bin' }]);
+});
+
+test('file classification', () => {
+  const MB = 1024 * 1024;
+  assert.strictEqual(D.classifyFile({ size: 4194304, path: '/sdcard/bios/SCPH-70012.BIN' }), 'bios');
+  assert.strictEqual(D.classifyFile({ size: 700 * MB, path: '/sdcard/Download/God of War.iso' }), 'disc');
+  assert.strictEqual(D.classifyFile({ size: 5 * MB, path: '/sdcard/Download/small.iso' }), null);
+  assert.strictEqual(D.classifyFile({ size: 900 * MB, path: '/sdcard/ROMs/ps2/Okami.chd' }), 'folder');
+  assert.strictEqual(D.classifyFile({ size: 900 * MB, path: '/sdcard/ROMs/psp/Game.cso' }), null);
+  assert.strictEqual(D.classifyFile({ size: 9 * MB, path: '/sdcard/backup.tar.gz' }), null);
+});
+
+test('ISO 9660: a PS2 disc is identified from SYSTEM.CNF (2048-byte image)', () => {
+  const img = buildIso([{ name: 'SYSTEM.CNF', data: PS2_CNF }, { name: 'SLUS_209.46', data: 'x' }], { volumeId: 'GOW2' });
+  const layout = D.detectLayout(img.subarray(16 * 2048, 17 * 2048), 2048);
+  assert.deepStrictEqual(layout, { sectorSize: 2048, dataOffset: 0 });
+  const pvd = D.parsePvd(img.subarray(16 * 2048, 17 * 2048));
+  assert.deepStrictEqual(pvd, { blockSize: 2048, rootLba: 20, rootSize: 2048, volumeId: 'GOW2' });
+  const root = D.parseDirectory(img.subarray(20 * 2048, 21 * 2048));
+  assert.deepStrictEqual(root.map((e) => e.name), ['SYSTEM.CNF', 'SLUS_209.46']);
+  assert.strictEqual(D.classifyRoot(root), 'system-cnf');
+  const cnf = root[0];
+  assert.deepStrictEqual(D.parseSystemCnf(img.toString('latin1', cnf.lba * 2048, cnf.lba * 2048 + cnf.size)), { kind: 'ps2', serial: 'SLUS-20946' });
+});
+
+test('raw 2352-byte CD images are read too', () => {
+  const raw = toRaw(buildIso([{ name: 'SYSTEM.CNF', data: PS2_CNF }]));
+  const layout = D.detectLayout(raw.subarray(16 * 2352, 17 * 2352), 2352);
+  assert.deepStrictEqual(layout, { sectorSize: 2352, dataOffset: 24 });
+  assert.strictEqual(D.userData(raw.subarray(16 * 2352, 18 * 2352), layout).length, 4096);
+});
+
+test('SYSTEM.CNF variants: PS1, lowercase, no serial; PS3 root', () => {
+  assert.deepStrictEqual(D.parseSystemCnf(PS1_CNF), { kind: 'ps1', serial: 'SCUS-94426' });
+  assert.deepStrictEqual(D.parseSystemCnf('boot2 = cdrom0:\\slps_250.88;1'), { kind: 'ps2', serial: 'SLPS-25088' });
+  assert.deepStrictEqual(D.parseSystemCnf('BOOT2 = cdrom0:\\MAIN.ELF;1'), { kind: 'ps2', serial: null });
+  assert.deepStrictEqual(D.parseSystemCnf('hello'), { kind: 'unknown', serial: null });
+  assert.strictEqual(D.classifyRoot([{ name: 'PS3_DISC.SFB' }, { name: 'PS3_GAME' }]), 'ps3');
+  assert.strictEqual(D.parsePvd(Buffer.alloc(2048)), null);
+});
+
+test('PS2 BIOS check reads the ROMDIR table', () => {
+  assert.strictEqual(D.looksLikePs2Bios(biosImage(true).subarray(0, 16384)), true);
+  assert.strictEqual(D.looksLikePs2Bios(biosImage(false).subarray(0, 16384)), false);
+  assert.strictEqual(D.looksLikePs2Bios(Buffer.from('RESET\u0000' + 'x'.repeat(200) + 'ROMDIR\u0000')), false); // too far apart
+});
+
+test('titles from file names', () => {
+  assert.strictEqual(D.titleFromPath('/sdcard/ps2/God_of_War_II (USA).iso'), 'God of War II (USA)');
+});
+
+test('launch command: validated and quoted', () => {
+  const data = D.buildLaunchCommand({ component: 'come.nanodata.armsx2/com.armsx2.MainActivity', action: 'android.intent.action.VIEW', mode: 'data', path: "/sdcard/PS2/Tony Hawk's #3.iso", displayId: 7 });
+  assert.strictEqual(data, "am start --display 7 -n 'come.nanodata.armsx2/com.armsx2.MainActivity' -a android.intent.action.VIEW -d 'file:///sdcard/PS2/Tony%20Hawk'\\''s%20%233.iso'");
+  const extra = D.buildLaunchCommand({ component: 'xyz.aethersx2.android/.EmulationActivity', action: 'android.intent.action.MAIN', mode: 'extra:bootPath', path: '/storage/1234-ABCD/PS2/a.iso', clearTask: true });
+  assert.strictEqual(extra, "am start --activity-clear-task --activity-clear-top -n 'xyz.aethersx2.android/.EmulationActivity' -a android.intent.action.MAIN --es bootPath '/storage/1234-ABCD/PS2/a.iso'");
+  const bad = { component: 'come.nanodata.armsx2/com.armsx2.MainActivity', action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/a.iso' };
+  assert.throws(() => D.buildLaunchCommand({ ...bad, component: 'x; rm -rf /' }), /invalid component/);
+  assert.throws(() => D.buildLaunchCommand({ ...bad, component: 'com.android.settings/.Settings' }), /unknown emulator/);
+  assert.throws(() => D.buildLaunchCommand({ ...bad, action: 'android.intent.action.DELETE' }), /invalid action/);
+  assert.throws(() => D.buildLaunchCommand({ ...bad, path: '/data/data/x' }), /invalid path/);
+  assert.throws(() => D.buildLaunchCommand({ ...bad, path: '/sdcard/../data/x.iso' }), /invalid path/);
+  assert.throws(() => D.buildLaunchCommand({ ...bad, path: '/sdcard/a\n.iso' }), /invalid path/);
+  assert.throws(() => D.buildLaunchCommand({ ...bad, mode: 'shell' }), /invalid mode/);
+  assert.strictEqual(D.launchFailed('Starting: Intent { cmp=x/y }'), false);
+  assert.strictEqual(D.launchFailed('Error: Activity class {x/y} does not exist.'), true);
+});
+
+test('scan command looks in shared storage, SD cards and the PS2 emulators\' folders', () => {
+  const c = D.scanCommand();
+  assert.ok(c.includes('/sdcard/') && c.includes('/storage/????-????/'));
+  assert.ok(c.includes('/sdcard/Android/data/xyz.aethersx2.android/files') && c.includes('/sdcard/Android/data/come.nanodata.armsx2/files'));
+  assert.ok(c.includes("-iname '*.iso'") && c.includes("stat -c '%s|%n'"));
+});
+
+// ---------------------------------------------------------------- scanner against an in-memory device
+
+function fakeDevice(files) {
+  const calls = [];
+  return {
+    calls,
+    async shell(serial, cmd) {
+      calls.push(cmd);
+      if (cmd.startsWith('for d in')) return Object.entries(files).map(([p, b]) => `${b.length}|${p}`).join('\n') + '\n';
+      if (cmd.startsWith('am start')) {
+        if (cmd.includes('com.armsx2.MainActivity')) return 'Error: Activity class {come.nanodata.armsx2/com.armsx2.MainActivity} does not exist.';
+        return 'Starting: Intent { act=android.intent.action.VIEW }';
+      }
+      return '';
+    },
+    async run(args) {
+      const m = args[1].match(/^dd if='(.+)' bs=(\d+) skip=(\d+) count=(\d+)/);
+      const buf = files[m[1].replace(/'\\''/g, "'")];
+      const bs = +m[2];
+      const start = +m[3] * bs;
+      return { code: 0, stdout: buf ? buf.subarray(start, start + +m[4] * bs) : Buffer.alloc(0), stderr: '' };
+    },
+  };
+}
+
+test('scanPs2 finds PS2 discs and valid BIOS files, and skips the rest', async () => {
+  const pad = 40 * 1024 * 1024 / 2048; // discs must be at least 30 MB to be probed
+  const files = {
+    "/sdcard/PS2/God of War II (USA).iso": buildIso([{ name: 'SYSTEM.CNF', data: PS2_CNF }], { minSectors: pad }),
+    '/sdcard/Download/Ridge Racer.bin': toRaw(buildIso([{ name: 'SYSTEM.CNF', data: 'BOOT2 = cdrom0:\\SCES_500.00;1' }], { minSectors: pad })),
+    '/sdcard/Download/Crash.iso': buildIso([{ name: 'SYSTEM.CNF', data: PS1_CNF }], { minSectors: pad }),
+    '/sdcard/Movies/Holiday.iso': buildIso([{ name: 'VIDEO_TS.IFO', data: 'dvd' }], { minSectors: pad }),
+    '/sdcard/ROMs/ps2/Okami.chd': Buffer.alloc(1024),
+    '/sdcard/BIOS/SCPH-70012.bin': biosImage(true),
+    '/sdcard/Music/notabios.bin': biosImage(false),
+  };
+  const r = await new GameScanner(fakeDevice(files)).scanPs2('S1');
+  assert.deepStrictEqual(r.games.map((g) => [g.title, g.serial, g.identifiedBy]), [
+    ['God of War II (USA)', 'SLUS-20946', 'disc'],
+    ['Okami', null, 'folder'],
+    ['Ridge Racer', 'SCES-50000', 'disc'],
+  ]);
+  assert.deepStrictEqual(r.bios.map((b) => b.path), ['/sdcard/BIOS/SCPH-70012.bin']);
+  assert.strictEqual(r.skipped.ps1, 1);
+  assert.strictEqual(r.skipped.other, 1);
+  assert.strictEqual(r.console, 'ps2');
+});
+
+test('launch falls back to the next known activity when one does not exist', async () => {
+  const dev = fakeDevice({});
+  const r = await new GameScanner(dev).launch('S1', {
+    components: ['come.nanodata.armsx2/com.armsx2.MainActivity', 'come.nanodata.armsx2/kr.co.iefriends.pcsx2.MainActivity'],
+    action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/PS2/a.iso', displayId: 3,
+  });
+  assert.strictEqual(r.component, 'come.nanodata.armsx2/kr.co.iefriends.pcsx2.MainActivity');
+  assert.strictEqual(dev.calls.filter((c) => c.startsWith('am start')).length, 2);
+  await assert.rejects(new GameScanner(dev).launch('S1', { components: [] }), /no-component/);
+});
+
+test('main-process emulator allow-list matches the renderer\'s launch recipes', async () => {
+  const K = await import('../src/renderer/js/gaming/consoles.js');
+  const recipePkgs = K.EMULATORS.filter((e) => e.launch).flatMap((e) => Object.keys(e.launch.activities)).sort();
+  assert.deepStrictEqual([...D.EMULATOR_PACKAGES].sort(), recipePkgs);
+});

@@ -1,15 +1,15 @@
 # TT Desk Gaming — Progress Tracker
 
 Last updated: 2026-12-15
-Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1); each builds on the previous. `main` is untouched.
+Working branches: `gaming/00-audit` (T00) → `gaming/01-gaming-center` (T01) → `gaming/a1-device-scan` (A1) → `gaming/a2-ps2-games` (A2); each builds on the previous. `main` is untouched.
 Rule: one task per session, then stop and wait for **CONTINUE DEVELOPMENT**.
 
 ## Current project status
 
-**A1 — Device capability scan + consoles on Android: COMPLETED.**
+**A2 — PS2 games on the phone, started from TT Desk: COMPLETED** (scope note: sending games with progress and a checksum check moved to A6, which handles all copying to the phone).
 Direction set by you on 2026-12-15: console games (PS2, PS3, Xbox, Xbox 360) run **on the Android phone** inside emulator apps; TT Desk on the computer is the interface (library, window, controls). It must work with **any** Android phone, not one model; the first test phone is a Xiaomi 15T (Dimensity 8400 Ultra, Mali-G720).
 
-The Gaming Center's PlayStation and Xbox pages now check the connected phone and show, per console, which emulators exist, whether each is installed, whether the phone meets each emulator's published minimum (with the reason for every requirement), and Open / Get buttons. PS4/PS5 and Xbox One/Series are shown as not possible on Android, with the official alternatives.
+TT Desk now finds PS2 game files on the phone (internal storage and SD card), recognises real PS2 discs by reading the disc's own boot file (SYSTEM.CNF → disc ID such as SLUS-20946), checks whether a real PS2 BIOS file is on the phone (report only), lists the games in the Game Library and on the PlayStation page, and starts a game in ARMSX2 or NetherSX2 inside a TT Desk window. Games stay **Not tested** with a **Try** button until you mark them **It works** (then **Play**) or **It doesn't work**.
 
 ## Completed tasks
 
@@ -18,6 +18,7 @@ The Gaming Center's PlayStation and Xbox pages now check the connected phone and
 | T00 | Audit the existing repository, research feasibility, create the documentation set | 2026-12-15 | Completed |
 | T01 | Gaming Center shell + Android game library | 2026-12-15 | Completed (needs a check with a real phone) |
 | A1 | Device capability scan (any phone) + emulator detection + console readiness pages | 2026-12-15 | Completed (needs a check with a real phone) |
+| A2 | PS2 games on the phone: find + identify, BIOS check, library entries, start in the emulator, your test results | 2026-12-15 | Completed (needs a check with a real phone, a PS2 emulator, your own game and BIOS) |
 
 ## Current task
 
@@ -25,22 +26,18 @@ None. Waiting for **CONTINUE DEVELOPMENT**.
 
 ## Next recommended task
 
-**A2 — PS2 games on the phone, started from TT Desk.**
-1. Find the PS2 game files already on the phone, and send games from the computer or an external drive to the phone with progress and a checksum check.
-2. Check that a PS2 BIOS is in place (only report; never provide one).
-3. Start a chosen game directly in ARMSX2 or NetherSX2 inside a TT Desk window. This needs a research step first: which launch intent each emulator accepts (ES-DE's Android launch rules are the reference). Where an emulator cannot be started with a game, TT Desk opens the emulator and says so.
+**A3 — Controllers.** Detect gamepads connected to the computer (Gamepad API), show a live tester, and forward the gamepad to the phone as a real Android gamepad through scrcpy's UHID messages, so PS2 games (and every Android game) can be played with a controller. Splits into A3a (detection + tester, no phone needed) and A3b (forwarding to the phone).
 
-Games get the "Emulation — runs on the device" method and stay "Not tested" until you play them.
+Alternative if you prefer more consoles first: **A4** (Xbox 360 / original Xbox games, same flow as A2).
 
 ## Remaining tasks (new order, Android-first)
 
 | ID | Task | Depends on | Needs from you |
 |---|---|---|---|
-| A2 | PS2 games: find/send game files, BIOS check, direct launch in the emulator, library entries | A1 | Test on your 15T with your own PS2 game + BIOS |
 | A3 | Controllers: detect PC gamepads (Gamepad API), live tester, forward to the phone as a real gamepad (scrcpy UHID) | A1 | A controller + your phone |
 | A4 | Xbox 360 and original Xbox games: same flow as A2 for aX360e / hakuX (no BIOS needed) | A2 | Test on your phone |
 | A5 | PS3 games: firmware file check, same flow for ARMSX3 | A2 | Test on your phone |
-| A6 | External drive library: detect the drive on the computer, list its games, copy to the phone with verification, missing-drive handling | A2 | An external drive |
+| A6 | External drive library + sending games: detect the drive on the computer, list its games, copy to the phone with progress and checksum verification (also from the computer), missing-drive handling | A2 | An external drive |
 | T05 | Storage Manager (read-only): computer drives, phone storage | — | — |
 | T06 | Performance Center: phone temperature/battery while playing, CPU/RAM | — | — |
 | T07 | Hardening before credentials: whitelist renderer-writable settings; `safeStorage` | — | — |
@@ -51,40 +48,46 @@ Games get the "Emulation — runs on the device" method and stay "Not tested" un
 | T19 | Security review, Windows CI tests, release notes, builds | all | — |
 | Deferred | T04 Steam on PC, T12/T13 emulators on PC, T14 PC-to-phone streaming, T15 Windows games on the phone | — | You chose Android-only console games; kept for later |
 
-## Files modified in this session (A1)
+## Files modified in this session (A2)
 
 New:
-- `src/renderer/js/gaming/consoles.js` — emulator catalog (verified packages, sources, published requirements), requirement checks, console readiness
-- `test/gaming-caps.test.js` — 6 tests for the capability parser
-- `test/gaming-consoles.test.mjs` — 12 tests for readiness
+- `src/main/discs.js` — pure: ISO 9660 reading (2048- and raw 2352-byte sectors), SYSTEM.CNF parsing (PS2 / PS1 / PS3 told apart), PS2 BIOS header check, device scan command, safe `am start` builder (allow-listed emulator packages, VIEW/MAIN only, shared-storage paths only, quoted arguments)
+- `src/main/games.js` — `GameScanner`: lists files over adb, reads only the few sectors needed (`adb exec-out dd`), checks BIOS candidates, launches with fallback to the next known activity
+- `test/gaming-discs.test.js` — 12 tests (synthetic ISO images, raw CD images, BIOS check, launch command validation, scanner against an in-memory device, allow-list in step with the catalog)
+- `test/iso-helper.js` — builds tiny synthetic ISO images for tests (no real games)
 
 Changed:
-- `src/main/parsers.js` — `deviceCapsCommand()` and `parseDeviceCaps()` (chip, GPU vendor/model, Vulkan version, RAM, ABIs, ARMv8.1, free storage, installed packages)
-- `src/main/adb.js` — `caps(serial)`
-- `src/main/main.js`, `src/main/preload.js` — new IPC channel `device:caps`
-- `src/renderer/js/ui/gaming.js` — live PlayStation and Xbox pages, capability card in Android Gaming, emulation marked "partly available" on Home
-- `src/renderer/js/controller.js` — `openApp(pkg, where, opts)` accepts `{ game, name }` so emulators open in a landscape game window (existing callers unchanged)
-- `src/renderer/js/mock.js` — demo capabilities (Snapdragon phone, 32-bit TV box)
-- `src/renderer/js/i18n.js` — 52 new strings in each language (2 obsolete ones removed)
-- `src/renderer/css/app.css`, `test/fake-adb.js`, `test/main.test.js`
+- `src/main/main.js`, `src/main/preload.js` — IPC channels `games:scan` and `emu:launch`
+- `src/renderer/js/gaming/consoles.js` — launch recipes for ARMSX2 and NetherSX2 (from ES-DE's Android rules), more package names (ARMSX2 builds, NetherSX2 Turnip builds, `com.armsx3`, `aenu.aps3e.premium`, hakuX `com.rfandango.haku_x`), `launchSpec()`, `gameLaunchers()`
+- `src/renderer/js/gaming/library.js` — emulated game entries, `LAUNCH.EMULATOR`, `canTry()` (Try vs Play), test records, search by disc ID / file location
+- `src/renderer/js/controller.js` — `openEmulatorGame()`: new TT Desk window → virtual display → `am start` on that display; if the emulator refuses, the emulator opens in the window instead and TT Desk says so
+- `src/renderer/js/ui/gaming.js` — PS2 games block on the PlayStation page (games, BIOS status, emulator choice, Find games again, how to add games), PS2 games in the Game Library with their own details panel and It works / It doesn't work / Clear
+- `src/renderer/js/mock.js` — demo PS2 scan (invented titles, no real games) and launch
+- `src/renderer/js/i18n.js` — 33 new strings in each language
+- `src/renderer/css/app.css`, `test/fake-adb.js`, `test/main.test.js`, `test/gaming-library.test.mjs`, `test/gaming-consoles.test.mjs`
 - The six `TT_DESK_GAMING_*.md` files
 
 ## Tests performed (actual results)
 
 | Test | Result |
 |---|---|
-| `npm test` | **51 passed, 0 failed** (33 before + 6 parser + 12 readiness; the main-process test now also scans a fake device through IPC) |
-| Strings: every key in English and Arabic, every key used defined | 382/382, 0 missing |
-| Demo-mode UI checks (20): live PlayStation/Xbox pages; PS2 ready with installed ARMSX2 and **Open** starts it in a landscape TT Desk window; PS3 ARMSX3 meets minimum but not recommended; aPS3e "no published requirements"; Google Play button opens a device window; Xbox 360 ready with aX360e; XenDroid has no Get button (no verified source); hakuX official-page button; PS4/PS5 and Xbox One/Series "not possible" with alternatives; rescan; capability card; 32-bit TV box: everything below minimum with the reason and no Get buttons; no-device prompt; Arabic RTL | **20/20 passed, no page errors** |
-| T01 UI checks re-run (regression) | **25/25 passed** |
-| Real Electron 43.8.13 launch: Gaming Center, PlayStation page, `device:caps` allowed by the preload | **6/6 passed, no errors in logs** |
-| Real phone (your Xiaomi 15T) | **Not possible here** — see the report |
+| `npm test` | **69 passed, 0 failed** (51 before + 12 disc/scanner + 4 library + 2 catalog; the main-process test now also scans a synthetic PS2 disc on a fake device through IPC and launches it) |
+| Strings: every key in English and Arabic, every key used defined | 415/415, 0 missing (one dynamic key, `supportCups1–3`, was already like that) |
+| Demo-mode UI checks for A2 (23): PS2 games listed with disc IDs; **Try** (never Play) while not tested; Try opens the game in a new TT Desk window named after the game; running game shows **Show** and does not open twice; Library PlayStation chip and filter; details (emulation, runs in ARMSX2 on the device, disc ID, path, how it was recognised); It works → Supported + Play; It doesn't work → Unsupported + Try; Clear; search by disc ID; Find games again; TV box: no games + BIOS guidance; Arabic | **23/23 passed, no page errors** |
+| A1 UI checks re-run (regression) | **20/20 passed** |
+| T01 UI checks re-run | **25/25 passed** (one check updated: the Library now also has a PlayStation chip in demo mode) |
+| Real Electron 43.8.13: Gaming Center, PlayStation page, `games:scan` and `emu:launch` allowed by the preload, launch refused without an emulator | **9/9 passed, no errors in logs** |
+| Real phone, real emulator, real game | **Not possible here** — see the report |
 
 ## Known problems
 
 - Emulator requirements are only those each project publishes; meeting them does not mean games run. aPS3e publishes none we could verify, so it always shows "no published requirements".
-- hakuX's package name is not verified; TT Desk finds it by its app name.
-- The capability scan has only been tested against recorded outputs and a fake device; real phones may print values differently (A1 check on your phone).
+- hakuX: package `com.rfandango.haku_x` is now known (from its project); the app-name match is kept as a fallback.
+- **Starting a PS2 game directly is untested on a real phone.** ES-DE hands games to these emulators as storage-access (SAF) links; from adb TT Desk can only pass a file path (`file://` for ARMSX2, a plain path for NetherSX2). If the emulator refuses or cannot read it, TT Desk opens the emulator in the same window and asks you to pick the game in its own list. Your first test on the 15T decides whether direct start works.
+- Compressed games (CHD/CSO/ZSO/GZ…) are not opened: they are listed only when they sit in a folder named like PS2/AetherSX2/NetherSX2/ARMSX2, and their disc ID is unknown.
+- The BIOS check reports what is on the phone; TT Desk cannot set the emulator's BIOS folder. The emulators' own app folders under Android/data may not be readable over adb on every phone.
+- The game scan checks at most 150 disc files and 20 BIOS candidates per search, 5 folders deep.
+- The capability scan and the game scan have only been tested against recorded outputs, synthetic discs and a fake device; real phones may behave differently (check on your phone).
 - Game detection is by package/app name (the existing TT Desk rule): a few non-games can appear and some games can be missed. System apps are left out of the library (they are game hubs such as "Game Launcher").
 - When no device is connected, TT Desk's connect screen covers the desktop (existing behaviour), so the Gaming Center is reached after connecting.
 - Renderer may write any setting key, including executable paths (see Audit §4.1). Fix planned in T07.
@@ -103,4 +106,4 @@ Changed:
 ## Decisions waiting for you
 
 1. Keep supporting macOS 12 (stay on Electron 43 after January 2027) or require macOS 13+ (Electron 44+)?
-2. Check T01 + A1 with your phone (see the report), then write CONTINUE DEVELOPMENT for A2.
+2. Check T01 + A1 + A2 with your phone (see the report), then write CONTINUE DEVELOPMENT for the next task (A3 recommended, or say A4).

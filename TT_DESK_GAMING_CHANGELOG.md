@@ -2,6 +2,17 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A2: PS2 games on the phone, started from TT Desk
+
+- **Game scan** (new IPC `games:scan`): looks for disc images (ISO, BIN, IMG, MDF, NRG) in the phone's storage and SD cards, 5 folders deep, and reads only the disc's first sectors over adb to find its boot file. Real PS2 discs are recognised by SYSTEM.CNF and get their disc ID (for example SLUS-20946); PS1 and PS3 discs, DVD videos and other images are skipped. Compressed images (CHD, CSO, ZSO, GZ…) are listed only when they are in a PS2-named folder.
+- **BIOS check**: 4 MB / 8 MB `.bin` files are checked for the PS2 BIOS header (RESET + ROMDIR). TT Desk only reports what it finds and where; it never provides a BIOS.
+- **PlayStation page**: the PS2 card now lists the games on the phone with their disc ID and size, the BIOS status, a choice of emulator when both ARMSX2 and NetherSX2 are installed, **Find games again**, and how to add games (drop your own files onto a TT Desk window).
+- **Game Library**: PS2 games appear under a new PlayStation filter, with a details panel (emulation, runs in ARMSX2/NetherSX2 on the phone, picture encoded on the phone, disc ID, how it was recognised, file location).
+- **Try / Play**: a game that nobody has confirmed gets **Try**, never Play. After playing you choose **It works** (status Supported, tested by you, button becomes Play) or **It doesn't work** (Unsupported, Try stays); **Clear** removes your result. Results are saved per phone and file.
+- **Starting a game** (new IPC `emu:launch`): TT Desk opens a new window (its own Android display), then starts the emulator with the game on that display, using ES-DE's launch rules (ARMSX2: open-file request; NetherSX2: `bootPath`). Only known emulator packages, two intent actions and files on shared storage are accepted; every argument is quoted. If the emulator refuses, the emulator itself opens in the window and TT Desk tells you to pick the game there. On Android 9 and older the game opens on the Phone Screen.
+- More emulator package names recognised (ARMSX2 builds, NetherSX2 Turnip builds, ARMSX3 `com.armsx3`, aPS3e premium, hakuX `com.rfandango.haku_x`).
+- 18 new tests (synthetic ISO and raw CD images, BIOS check, launch validation, scanner, library rules, catalog), plus an IPC test that scans a synthetic disc on a fake device. `npm test`: 69/69.
+
 ## 2026-12-15 — A1: Device capability scan + consoles on Android
 
 - New direction: console games run on the Android phone inside emulator apps; TT Desk is the interface. Works with any Android phone.

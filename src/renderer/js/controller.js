@@ -355,6 +355,49 @@ export async function openWebSearch(query) {
   await dd.invoke('device:open-url', state.serial, displayId ?? null, url).catch((e) => toast(e.message, 'error'));
 }
 
+// TT Desk Gaming: starts a console game file in an emulator app on the device, inside a new TT Desk window.
+// launch = library entry .launch { serial, pkg, path, spec }; the emulator runs on the phone, TT Desk shows it.
+// If the emulator refuses the hand-over, the emulator itself is opened in the window so the game can be picked there.
+export async function openEmulatorGame({ gameId, title, emulatorName, launch }) {
+  if (!state.serial || !launch || launch.serial !== state.serial) return;
+  const spec = { ...launch.spec, path: launch.path };
+  const d = state.device || {};
+  if (d.canWindows === false) {
+    // Android 9 or older: no separate windows, the game opens on the phone screen
+    try {
+      await dd.invoke('emu:launch', state.serial, { ...spec, displayId: null });
+    } catch (e) {
+      toast(t('gLaunchFailedMain', emulatorName, e.message), 'error', 9000);
+    }
+    openMirror();
+    return;
+  }
+  const running = wm.find((w) => w.kind === 'stream' && w.gameId === gameId && !w.closed);
+  if (running) {
+    wm.focus(running);
+    return;
+  }
+  // one emulator, one game: a window already showing this emulator is closed first
+  wm.windows.filter((w) => w.kind === 'stream' && w.pkg === launch.pkg && !w.closed).forEach((w) => wm.close(w));
+  const app = appByPkg(launch.pkg) || { pkg: launch.pkg, name: emulatorName };
+  const size = presetSize(true);
+  const { id, win, view } = streamWindow({ mode: 'blank', pkg: launch.pkg, name: title, iconHtml: appIconHtml(app), width: size.w, height: size.h, isGame: true });
+  win.gameId = gameId;
+  emit('windows-changed');
+  const disp = view.initialDisplay(state.settings);
+  const r = await startSession(id, { mode: 'blank', ...disp }, win);
+  if (!r) return;
+  for (let i = 0; i < 40 && r.displayId == null && view.displayId == null && !win.closed; i++) await new Promise((res) => setTimeout(res, 100));
+  if (win.closed) return;
+  const displayId = r.displayId ?? view.displayId ?? null;
+  try {
+    await dd.invoke('emu:launch', state.serial, { ...spec, displayId });
+  } catch (e) {
+    view.send(Proto.startApp(launch.pkg));
+    toast(t('gLaunchFallback', emulatorName, e.message), 'error', 10000);
+  }
+}
+
 // ------------------------------------------------------------------ device actions
 export function focusedStream() {
   const w = wm.focused;

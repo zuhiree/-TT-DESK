@@ -1,0 +1,194 @@
+'use strict';
+// TT Desk Gaming — game discs on the Android device. Pure functions only (no I/O), so they can be unit-tested.
+//  - ISO 9660 reading: a PS2 disc has SYSTEM.CNF with a "BOOT2" line naming its serial (e.g. SLUS_209.46).
+//    PS1 discs say "BOOT", PS3 discs have PS3_DISC.SFB. 2048-byte images and raw 2352-byte CD images are supported.
+//  - PS2 BIOS check: a real BIOS image starts with a ROMDIR table whose first entries are RESET and ROMDIR.
+//  - Safe "am start" command for launching a game in an emulator (validated, single-quoted arguments).
+
+const SECTOR = 2048;
+const RAW_SECTOR = 2352;
+// [sector size, offset of the 2048 user-data bytes inside a sector]
+const LAYOUTS = [[SECTOR, 0], [RAW_SECTOR, 24], [RAW_SECTOR, 16]];
+
+const DISC_EXT = new Set(['iso', 'bin', 'img', 'mdf', 'nrg']);
+const COMPRESSED_EXT = new Set(['chd', 'cso', 'zso', 'ciso', 'gz', 'isz']);
+const PS2_FOLDER_HINT = /(^|\/)(ps2|playstation ?2|pcsx2|aethersx2|nethersx2|armsx2)(\/|$)/i;
+const BIOS_SIZES = new Set([4194304, 8388608]);
+
+function extOf(p) {
+  const m = String(p).match(/\.([A-Za-z0-9]+)$/);
+  return m ? m[1].toLowerCase() : '';
+}
+
+function dirOf(p) {
+  return String(p).replace(/\/[^/]*$/, '');
+}
+
+// "size|/path" lines from `stat -c '%s|%n'`
+function parseFindStat(text) {
+  const out = [];
+  const seen = new Set();
+  for (const line of String(text).split(/\r?\n/)) {
+    const m = line.match(/^(\d+)\|(\/.+)$/);
+    if (!m) continue;
+    const path = m[2].replace(/\/{2,}/g, '/');
+    const key = path.replace(/^\/storage\/emulated\/0\//, '/sdcard/');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ size: parseInt(m[1], 10), path });
+  }
+  return out;
+}
+
+// What to do with a found file: 'bios' (check its header), 'disc' (read the ISO), 'folder' (compressed, only
+// trusted when it sits in a PS2-named folder) or null (ignore).
+function classifyFile({ size, path }) {
+  const ext = extOf(path);
+  if (ext === 'bin' && BIOS_SIZES.has(size)) return 'bios';
+  if (DISC_EXT.has(ext)) return size >= 30 * 1024 * 1024 ? 'disc' : null;
+  if (COMPRESSED_EXT.has(ext)) return PS2_FOLDER_HINT.test(dirOf(path)) ? 'folder' : null;
+  return null;
+}
+
+// Finds the ISO 9660 primary volume descriptor in sector 16 read with each layout. Returns the layout or null.
+function detectLayout(sector16Raw, onlySize = null) {
+  for (const [size, off] of LAYOUTS) {
+    if (onlySize && size !== onlySize) continue;
+    const b = sector16Raw.subarray(off, off + SECTOR);
+    if (b.length >= 7 && b[0] === 1 && b.toString('latin1', 1, 6) === 'CD001') return { sectorSize: size, dataOffset: off };
+  }
+  return null;
+}
+
+// 2048 user-data bytes of each raw sector in a buffer read with the given layout
+function userData(raw, layout) {
+  if (layout.sectorSize === SECTOR && layout.dataOffset === 0) return raw;
+  const parts = [];
+  for (let i = 0; i + layout.sectorSize <= raw.length; i += layout.sectorSize) parts.push(raw.subarray(i + layout.dataOffset, i + layout.dataOffset + SECTOR));
+  return Buffer.concat(parts);
+}
+
+function parsePvd(pvd) {
+  if (!pvd || pvd.length < 190 || pvd[0] !== 1 || pvd.toString('latin1', 1, 6) !== 'CD001') return null;
+  const blockSize = pvd.readUInt16LE(128) || SECTOR;
+  const root = pvd.subarray(156, 156 + 34);
+  return { blockSize, rootLba: root.readUInt32LE(2), rootSize: root.readUInt32LE(10), volumeId: pvd.toString('latin1', 40, 72).trim() };
+}
+
+// Directory records of one directory extent → [{ name, lba, size, dir }]
+function parseDirectory(data) {
+  const out = [];
+  let i = 0;
+  while (i < data.length) {
+    const len = data[i];
+    if (!len) {
+      i = (Math.floor(i / SECTOR) + 1) * SECTOR; // records never cross a sector: skip padding
+      continue;
+    }
+    if (i + len > data.length || len < 34) break;
+    const nameLen = data[i + 32];
+    const raw = data.toString('latin1', i + 33, i + 33 + nameLen);
+    if (nameLen === 1 && (raw === '\u0000' || raw === '\u0001')) {
+      i += len;
+      continue; // "." and ".."
+    }
+    out.push({ name: raw.replace(/;\d+$/, '').toUpperCase(), lba: data.readUInt32LE(i + 2), size: data.readUInt32LE(i + 10), dir: (data[i + 25] & 2) !== 0 });
+    i += len;
+  }
+  return out;
+}
+
+// "BOOT2 = cdrom0:\SLUS_209.46;1" → { kind: 'ps2', serial: 'SLUS-20946' }; "BOOT = cdrom:\..." → PS1
+function parseSystemCnf(text) {
+  const s = String(text);
+  const m2 = s.match(/^\s*BOOT2\s*=\s*cdrom0?:\\?\\?([A-Z]{4})[_-](\d{3})\.(\d{2})/im);
+  if (m2) return { kind: 'ps2', serial: `${m2[1].toUpperCase()}-${m2[2]}${m2[3]}` };
+  if (/^\s*BOOT2\s*=/im.test(s)) return { kind: 'ps2', serial: null };
+  const m1 = s.match(/^\s*BOOT\s*=\s*cdrom:\\?\\?([A-Z]{4})[_-](\d{3})\.(\d{2})/im);
+  if (m1 || /^\s*BOOT\s*=/im.test(s)) return { kind: 'ps1', serial: m1 ? `${m1[1].toUpperCase()}-${m1[2]}${m1[3]}` : null };
+  return { kind: 'unknown', serial: null };
+}
+
+function classifyRoot(entries) {
+  const names = new Set(entries.map((e) => e.name));
+  if (names.has('PS3_DISC.SFB')) return 'ps3';
+  if (names.has('SYSTEM.CNF')) return 'system-cnf';
+  return 'other';
+}
+
+// Readable title from a file name: "God of War II (USA).iso" → "God of War II (USA)"
+function titleFromPath(p) {
+  return String(p).split('/').pop().replace(/\.[A-Za-z0-9]+$/, '').replace(/[_]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+// A PS2 BIOS image: ROMDIR with RESET first, then ROMDIR, within the first 16 KB
+function looksLikePs2Bios(head) {
+  if (!head || head.length < 64) return false;
+  const s = head.toString('latin1');
+  const reset = s.indexOf('RESET\u0000');
+  return reset >= 0 && s.indexOf('ROMDIR\u0000', reset) > reset && s.indexOf('ROMDIR\u0000', reset) - reset <= 32;
+}
+
+// ---------------------------------------------------------------- shell helpers
+
+function shQuote(s) {
+  return `'${String(s).replace(/'/g, `'\\''`)}'`;
+}
+
+// Paths that may be passed to the device shell: shared storage only, no control characters or "..".
+function isSafeDevicePath(p) {
+  const s = String(p || '');
+  return /^\/(sdcard|storage)\//.test(s) && !/[\u0000-\u001f]/.test(s) && !/(^|\/)\.\.(\/|$)/.test(s) && s.length < 1024;
+}
+
+function fileUri(p) {
+  return 'file://' + String(p).split('/').map((seg) => encodeURIComponent(seg)).join('/');
+}
+
+// The device-side scan: game discs (and compressed images) on shared storage and SD cards, plus BIOS candidates,
+// including the two PS2 emulators' own folders. One line per file: "size|/path".
+function scanCommand() {
+  const exts = ['iso', 'bin', 'img', 'mdf', 'nrg', 'chd', 'cso', 'zso', 'ciso', 'gz', 'isz'].map((e) => `-iname '*.${e}'`).join(' -o ');
+  const shared = `for d in /sdcard/ /storage/????-????/; do [ -d "$d" ] && find "$d" -maxdepth 5 -type f \\( ${exts} \\) -size +4000 -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
+  const appDirs = `for d in /sdcard/Android/data/xyz.aethersx2.android/files /sdcard/Android/data/come.nanodata.armsx2/files; do [ -d "$d" ] && find "$d" -maxdepth 3 -type f -iname '*.bin' -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
+  return `${shared}; ${appDirs}; true`;
+}
+
+// Raw bytes of whole sectors: dd with the image's sector size
+function ddCommand(path, sectorSize, skip, count) {
+  return `dd if=${shQuote(path)} bs=${sectorSize} skip=${skip} count=${count} 2>/dev/null`;
+}
+
+const ALLOWED_ACTIONS = new Set(['android.intent.action.VIEW', 'android.intent.action.MAIN']);
+// Only emulator apps TT Desk knows how to hand a game to can be started this way (kept in step with the launch
+// recipes in src/renderer/js/gaming/consoles.js; a test checks that).
+const EMULATOR_PACKAGES = new Set([
+  'come.nanodata.armsx2', 'com.armsx2', 'com.armsx2.nightly', 'come.nanodata.armsx2.debug',
+  'xyz.aethersx2.android', 'xyz.aethersx2.tturnip', 'xyz.aethersx2.cturnip',
+]);
+
+// "am start" for launching a game in an emulator. Throws on anything that does not validate.
+function buildLaunchCommand({ component, action, mode, path, displayId, clearTask }) {
+  if (!/^[A-Za-z][\w]*(\.[\w]+)+\/[\w.$]+$/.test(String(component))) throw new Error('invalid component');
+  if (!EMULATOR_PACKAGES.has(String(component).split('/')[0])) throw new Error('unknown emulator');
+  if (!ALLOWED_ACTIONS.has(action)) throw new Error('invalid action');
+  if (!isSafeDevicePath(path)) throw new Error('invalid path');
+  const parts = ['am start'];
+  if (clearTask) parts.push('--activity-clear-task --activity-clear-top');
+  if (Number.isInteger(displayId) && displayId >= 0) parts.push(`--display ${displayId}`);
+  parts.push(`-n ${shQuote(component)}`, `-a ${action}`);
+  if (mode === 'data') parts.push(`-d ${shQuote(fileUri(path))}`);
+  else if (mode === 'extra:bootPath') parts.push(`--es bootPath ${shQuote(path)}`);
+  else throw new Error('invalid mode');
+  return parts.join(' ');
+}
+
+function launchFailed(output) {
+  return /Error:|Exception|does not exist|Unable to resolve/i.test(String(output));
+}
+
+module.exports = {
+  SECTOR, RAW_SECTOR, LAYOUTS, BIOS_SIZES, EMULATOR_PACKAGES,
+  extOf, parseFindStat, classifyFile, detectLayout, userData, parsePvd, parseDirectory, parseSystemCnf, classifyRoot,
+  titleFromPath, looksLikePs2Bios, shQuote, isSafeDevicePath, fileUri, scanCommand, ddCommand, buildLaunchCommand, launchFailed,
+};

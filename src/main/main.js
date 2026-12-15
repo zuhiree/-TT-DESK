@@ -8,6 +8,7 @@ const { Adb } = require('./adb');
 const { AppService } = require('./apps');
 const { Session } = require('./session');
 const { NativeScrcpy } = require('./native');
+const { GameScanner } = require('./games');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -20,6 +21,7 @@ let tools;
 let adb;
 let apps;
 let nativeScrcpy;
+let games;
 const sessions = new Map();
 
 function settings() {
@@ -200,6 +202,12 @@ function registerIpc() {
   handle('device:info', (serial) => adb.info(serial));
   handle('device:battery', (serial) => adb.battery(serial));
   handle('device:caps', (serial) => adb.caps(serial));
+  // TT Desk Gaming: console games on the device (PS2 for now) and launching them in an emulator
+  handle('games:scan', (serial, consoleId) => {
+    if (consoleId !== 'ps2') throw new Error('unsupported-console');
+    return games.scanPs2(serial);
+  });
+  handle('emu:launch', (serial, spec) => games.launch(serial, spec || {}));
   handle('device:notifications', (serial) => adb.notifications(serial));
   handle('device:media', (serial) => adb.media(serial));
   handle('device:key', (serial, code) => adb.keyevent(serial, code));
@@ -402,6 +410,7 @@ app.whenReady().then(async () => {
     getSettings: settings,
     onIcon: (pkg, url) => send('apps:icon', { pkg, url }),
   });
+  games = new GameScanner(adb);
   nativeScrcpy = new NativeScrcpy(() => tools.detect(), () => (tools.cache ? tools.cache.adb : null));
   registerProtocol();
   registerIpc();

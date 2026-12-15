@@ -27,9 +27,27 @@ if (cmd === 'push') {
       'package:come.nanodata.armsx2'].join(S) + '\n');
     process.exit(0);
   }
+  if (/^for d in \/sdcard\//.test(args[1]) && process.env.FAKE_DISC) {
+    // TT Desk Gaming game scan: one synthetic PS2 disc at a fixed device path
+    process.stdout.write(`${fs.statSync(process.env.FAKE_DISC).size}|/sdcard/PS2/Test Game.iso\n`);
+    process.exit(0);
+  }
+  if (/^am start/.test(args[1])) {
+    process.stdout.write('Starting: Intent { act=android.intent.action.VIEW }\n');
+    process.exit(0);
+  }
   if (/new_display=/.test(args[1])) process.stdout.write('[server] INFO: New display: 1280x800/160 (id=7)\n');
   setInterval(() => {}, 1000);
   process.on('SIGTERM', () => process.exit(0));
+} else if (cmd === 'exec-out') {
+  // "dd if='/sdcard/PS2/Test Game.iso' bs=N skip=N count=N" → bytes of the synthetic disc
+  const m = String(args[1]).match(/^dd if='(.+)' bs=(\d+) skip=(\d+) count=(\d+)/);
+  if (m && m[1] === '/sdcard/PS2/Test Game.iso' && process.env.FAKE_DISC) {
+    const buf = fs.readFileSync(process.env.FAKE_DISC);
+    const bs = +m[2];
+    process.stdout.write(buf.subarray(+m[3] * bs, (+m[3] + +m[4]) * bs));
+  }
+  process.exit(0);
 } else {
   process.exit(0);
 }

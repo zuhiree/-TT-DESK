@@ -7,7 +7,7 @@ This guide only describes features that exist. It grows with each finished task.
 Open it with the **gamepad button** next to the apps button in the taskbar, or the **Gaming Center** tile in the app drawer. Connect your Android device first.
 
 - **Gaming Home** — your connected device, how many games are in your library, the games you are playing now (click **Show** to bring a game window forward), and the seven ways a game can run. Only "Android native" is available today.
-- **Game Library** — the games installed on your connected Android device. Search by name, filter by platform, and click a game to see:
+- **Game Library** — the games installed on your connected Android device, and PS2 game files found on it (see below). Search by name, filter by platform, and click a game to see:
   - **How it runs** and **Runs on**: Android games run on your device, not on the computer.
   - **Picture encoded by**: your device compresses the picture; TT Desk only shows it.
   - **Compatibility**: why the game is marked Supported.
@@ -30,7 +30,15 @@ Console games run **on your phone** inside an emulator app; TT Desk shows the ga
 
 Meeting an emulator's minimum does not guarantee a game runs. You need games from your own discs, and for PS2 a BIOS from your own console, for PS3 the official system software file. TT Desk does not provide games, BIOS or firmware. PS4/PS5 and Xbox One/Series games cannot run on Android; use the official PS Remote Play or Xbox apps.
 
-Starting a game directly from TT Desk comes in the next update.
+### PS2 games on your phone
+
+1. Put your own PS2 game files on the phone: drop them onto any TT Desk window (they are copied to the phone's **Download** folder), or copy them yourself to the phone or its SD card. Discs in ISO, BIN, IMG, MDF or NRG format are recognised from the disc itself. Compressed files (CHD, CSO…) are recognised when they are in a folder named **PS2** (or AetherSX2, NetherSX2, ARMSX2).
+2. Install ARMSX2 or NetherSX2 on the phone (the PlayStation page shows how) and complete the emulator's own first setup, including choosing the folder that holds your BIOS.
+3. Open **PlayStation** in the Gaming Center. The PS2 card shows the games found on the phone with their disc ID, and whether a PS2 BIOS file is on the phone. **Find games again** searches again after you add files. If both emulators are installed, choose which one starts your games.
+4. Click **Try** next to a game. TT Desk opens a new window and starts the game in the emulator there. If the emulator does not accept the game from TT Desk, the emulator opens in the window instead: pick the game in its own list.
+5. After playing, open the game in the **Game Library** and click **It works** or **It doesn't work**. A game you marked as working gets a **Play** button; **Clear** removes your result.
+
+The game runs on the phone; the phone also encodes the picture that TT Desk shows. Keyboard controls (Ctrl/⌘ + Shift + G) work on top of the emulator's on-screen buttons. Controllers come in a later update.
 
 The **Android Gaming** page also shows the phone's gaming capabilities.
 
@@ -48,7 +56,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Starting PS2 games directly from TT Desk, physical controllers forwarded to the phone, Xbox 360 and PS3 games, and an external-drive library. See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Physical controllers forwarded to the phone, Xbox 360 and PS3 games, and an external-drive library with verified copying to the phone. See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

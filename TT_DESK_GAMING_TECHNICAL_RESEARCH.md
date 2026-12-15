@@ -176,7 +176,7 @@ Phone capabilities are read in one `adb shell` call: `ro.soc.*`, `ro.board.platf
 | NetherSX2 | PS2 | `xyz.aethersx2.android` | github.com/Trixarian/NetherSX2-patch; patch of the closed-source AetherSX2 | Android 8.0+, 64-bit ARM |
 | ARMSX3 | PS3 | `com.armsx3.play` | Google Play; RPCS3-based, GPL-2.0 | Minimum: Android 11, 64-bit ARMv8.1, Snapdragon 865/870 or Mali-G57-class GPU (Adreno 650 with Vulkan 1.1), 8 GB RAM. Recommended: Android 13, Snapdragon 8 Gen 2 / Adreno 740, 12 GB RAM. Supports the MaliSX2 driver for Mali-G31…G720 (Dec 2026). |
 | aPS3e | PS3 | `aenu.aps3e` | Google Play | None verified → always "no published requirements" |
-| hakuX | Original Xbox | not verified (found by app name) | github.com/rfandango/hakuX | 64-bit ARM + Vulkan; no BIOS, MCPX or HDD image needed (README) |
+| hakuX | Original Xbox | `com.rfandango.haku_x` (from the project; app-name match kept as fallback) | github.com/rfandango/hakuX | 64-bit ARM + Vulkan; no BIOS, MCPX or HDD image needed (README) |
 | X1 BOX | Original Xbox | `com.izzy2lost.x1box` | no verified download page | Android 8.0+; needs the user's own Xbox BIOS, MCPX ROM and HDD image |
 | aX360e | Xbox 360 | `aenu.ax360e` (paid), `aenu.ax360e.free` | Google Play (paid) + github.com/aenu1/ax360e (free) | Android 9+, Vulkan, 64-bit ARM |
 | XenDroid | Xbox 360 | `xendroid.compose` | no verified download page | Android 10+; README: Snapdragon 8 Gen 2+ with Adreno 740+, lower Adreno 7xx untested (treated as "unknown"), other GPUs outside its stated support |
@@ -190,6 +190,26 @@ Rules TT Desk follows:
 - Meeting a minimum is not a compatibility result: games stay "Not tested" until played.
 - First test phone, Xiaomi 15T: Dimensity 8400 Ultra, Mali-G720 MC7, 12 GB RAM (GSMArena). Expected from the tables above: ARMSX2/NetherSX2 meet; ARMSX3 meets its minimum but not the recommended tier; aX360e meets its listed minimum; XenDroid is outside its stated GPU support. To be confirmed on the phone.
 
-Open for A2: how each emulator accepts a game from outside (launch intent and file access). ES-DE's Android launch rules are the reference to study; file paths under scoped storage may need the emulator's own folder or a document URI.
+Answered in A2 — see §13.
 
 Sources: apkcombo.com/armsx2-ps2-emulator/come.nanodata.armsx2 · androidauthority.com (ARMSX2 Play release, ARMSX2 Mali update, ARMSX3 Play release, ARMSX3 MaliSX2 support, XenDroid, hakuX, X360 Mobile, Mali emulation tips) · cafebazaar.ir/app/com.armsx3.play (ARMSX3 requirements) · cafebazaar.ir/app/aenu.ax360e.free · alternativeto.net/software/ax360e · alternativeto.net/software/xendroid (README requirements) · apkpure.net (NetherSX2 Android 8.0+, XenDroid package) · github.com/Trixarian/NetherSX2-patch · apkcombo.com/x1-box/com.izzy2lost.x1box · gsmarena.com/xiaomi_15t-review-2889.php
+
+## 13. Starting a PS2 game from TT Desk (A2)
+
+**Reference.** ES-DE (the Android frontend) publishes how it starts each emulator in `resources/systems/android/es_find_rules.xml` and `es_systems.xml` (read from the GitHub mirror RetroDECK/ES-DE, commit `15e1b23`, 2026-09-26). TT Desk copies only package/activity names and intent shapes, no code.
+
+| Emulator | Packages / activities (ES-DE find rules) | How ES-DE passes the game |
+|---|---|---|
+| ARMSX2 | `come.nanodata.armsx2/com.armsx2.MainActivity`, `com.armsx2/.MainActivity`, `com.armsx2.nightly/com.armsx2.MainActivity`, `come.nanodata.armsx2/kr.co.iefriends.pcsx2.MainActivity`, `come.nanodata.armsx2.debug/kr.co.iefriends.pcsx2.MainActivity` | action VIEW, data = the game (SAF link) |
+| NetherSX2 / AetherSX2 | `xyz.aethersx2.android/.EmulationActivity`; Turnip builds `xyz.aethersx2.tturnip/…` and `xyz.aethersx2.cturnip/xyz.aethersx2.android.EmulationActivity` | clear task + clear top, action MAIN, extra `bootPath` = the game (SAF link) |
+| ARMSX3 (for A5) | `com.armsx3/com.armsx2.Main` | — |
+| aPS3e (for A5) | `aenu.aps3e(.premium)/aenu.aps3e.EmulatorActivity` | — |
+| aX360e, XenDroid (for A4) | `aenu.ax360e(.free)/aenu.ax360e.EmulatorActivity`, `xendroid.compose/.EmulatorHostActivity` | — |
+
+ES-DE's PS2 extensions: .bin .chd .ciso .cso .dump .elf .gz .m3u .mdf .img .iso .isz .nrg.
+
+**What TT Desk does over adb.** It has no storage-access grant of its own, so it passes `file:///…` (ARMSX2) or the plain path (NetherSX2) with `am start --display <TT Desk window's display>`. Whether the emulator accepts that depends on its version and on whether it has "All files access" (NetherSX2 asks for it). If `am start` reports that the activity does not exist, the next known activity is tried; if the hand-over fails, the emulator is opened in the window instead (scrcpy START_APP on that display) so the user can pick the game. **Status: implemented, not yet tested on a real phone.**
+
+**Recognising a PS2 disc.** ISO 9660: the primary volume descriptor is in sector 16 ("CD001" at byte 1); raw CD images use 2352-byte sectors with the 2048 data bytes at offset 24 (Mode 2 Form 1) or 16 (Mode 1). The root directory record sits at byte 156 of the descriptor (extent LBA at +2, size at +10, little-endian). A PS2 disc's SYSTEM.CNF has `BOOT2 = cdrom0:\SLUS_209.46;1` → disc ID SLUS-20946; PS1 discs use `BOOT =`; PS3 discs have `PS3_DISC.SFB`. TT Desk reads at most 1 + 1 + 8 + 1 sectors per disc with `adb exec-out dd`.
+
+**PS2 BIOS check.** A PS2 BIOS image is 4 MB (some 8 MB) and starts with a ROMDIR table whose first entries are `RESET` and `ROMDIR`. TT Desk checks the first 16 KB of 4/8 MB `.bin` files for that pattern and reports the file; the BIOS folder itself is chosen in each emulator's setup wizard (NetherSX2's default is `Android/data/xyz.aethersx2.android/files/bios`; ARMSX2 asks for BIOS, games and data folders).

@@ -19,30 +19,57 @@ export const FILES = Object.freeze({ PS2_BIOS: 'ps2-bios', PS3_FIRMWARE: 'ps3-fi
 // Requirements are copied from each project's own listing/README (see TT_DESK_GAMING_TECHNICAL_RESEARCH.md §12).
 // req: null = the project publishes no requirements we could verify.
 // get.play = Google Play package; get.url = official project page. No entry = no verified source, no Get button.
+// packages / launch: package names and the activities that open a game, taken from ES-DE's Android find rules and
+// system commands (research §13). launch.activities maps each package to its activities, tried in order.
+const VIEW = 'android.intent.action.VIEW';
+const MAIN = 'android.intent.action.MAIN';
+
 export const EMULATORS = Object.freeze([
   {
-    id: 'armsx2', console: 'ps2', name: 'ARMSX2', packages: ['come.nanodata.armsx2'], license: 'GPL-3.0', maturity: 'established',
+    id: 'armsx2', console: 'ps2', name: 'ARMSX2', packages: ['come.nanodata.armsx2', 'com.armsx2', 'com.armsx2.nightly', 'come.nanodata.armsx2.debug'],
+    license: 'GPL-3.0', maturity: 'established',
     get: { play: 'come.nanodata.armsx2' }, files: FILES.PS2_BIOS,
     req: { arm64: true },
+    // ES-DE: "open file" (VIEW) with the game as data
+    launch: {
+      action: VIEW, mode: 'data',
+      activities: {
+        'come.nanodata.armsx2': ['com.armsx2.MainActivity', 'kr.co.iefriends.pcsx2.MainActivity'],
+        'com.armsx2': ['.MainActivity'],
+        'com.armsx2.nightly': ['com.armsx2.MainActivity'],
+        'come.nanodata.armsx2.debug': ['kr.co.iefriends.pcsx2.MainActivity'],
+      },
+    },
   },
   {
-    id: 'nethersx2', console: 'ps2', name: 'NetherSX2', packages: ['xyz.aethersx2.android'], license: null, maturity: 'established',
+    // xyz.aethersx2.tturnip / .cturnip are NetherSX2 builds with the Turnip GPU driver (ES-DE lists them separately)
+    id: 'nethersx2', console: 'ps2', name: 'NetherSX2', packages: ['xyz.aethersx2.android', 'xyz.aethersx2.tturnip', 'xyz.aethersx2.cturnip'],
+    license: null, maturity: 'established',
     get: { url: 'https://github.com/Trixarian/NetherSX2-patch' }, files: FILES.PS2_BIOS,
     req: { minSdk: 26, arm64: true },
+    // ES-DE: MAIN with a "bootPath" extra and a fresh task
+    launch: {
+      action: MAIN, mode: 'extra:bootPath', clearTask: true,
+      activities: {
+        'xyz.aethersx2.android': ['.EmulationActivity'],
+        'xyz.aethersx2.tturnip': ['xyz.aethersx2.android.EmulationActivity'],
+        'xyz.aethersx2.cturnip': ['xyz.aethersx2.android.EmulationActivity'],
+      },
+    },
   },
   {
-    id: 'armsx3', console: 'ps3', name: 'ARMSX3', packages: ['com.armsx3.play'], license: 'GPL-2.0', maturity: 'experimental',
+    id: 'armsx3', console: 'ps3', name: 'ARMSX3', packages: ['com.armsx3.play', 'com.armsx3'], license: 'GPL-2.0', maturity: 'experimental',
     get: { play: 'com.armsx3.play' }, files: FILES.PS3_FIRMWARE,
     req: { minSdk: 30, arm64: true, armv81: true, vulkan: [1, 1], ramGB: 8, gpu: { adreno: 650, mali: 'valhall' } },
     recommended: { minSdk: 33, ramGB: 12, gpu: { adreno: 740 } },
   },
   {
-    id: 'aps3e', console: 'ps3', name: 'aPS3e', packages: ['aenu.aps3e'], license: null, maturity: 'experimental',
+    id: 'aps3e', console: 'ps3', name: 'aPS3e', packages: ['aenu.aps3e', 'aenu.aps3e.premium'], license: null, maturity: 'experimental',
     get: { play: 'aenu.aps3e' }, files: FILES.PS3_FIRMWARE,
     req: null,
   },
   {
-    id: 'hakux', console: 'xbox', name: 'hakuX', packages: [], namePattern: /\bhaku\s?x\b/i, license: null, maturity: 'experimental',
+    id: 'hakux', console: 'xbox', name: 'hakuX', packages: ['com.rfandango.haku_x'], namePattern: /\bhaku\s?x\b/i, license: null, maturity: 'experimental',
     get: { url: 'https://github.com/rfandango/hakuX' }, files: FILES.NONE,
     req: { arm64: true, vulkan: [1, 0] },
   },
@@ -184,4 +211,26 @@ export function consolesFor(family) {
 
 export function playStoreUrl(pkg) {
   return `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`;
+}
+
+// ------------------------------------------------------------------ starting a game (A2)
+
+// The am-start recipe for an installed emulator package, or null when TT Desk knows no way to hand it a game.
+export function launchSpec(em, pkg) {
+  if (!em || !em.launch || !pkg) return null;
+  const acts = em.launch.activities[pkg];
+  if (!acts || !acts.length) return null;
+  return { components: acts.map((a) => `${pkg}/${a}`), action: em.launch.action, mode: em.launch.mode, clearTask: !!em.launch.clearTask };
+}
+
+// Installed emulators for a console that TT Desk can start a game in, best first (installed + meets, then the rest).
+// preferredId (the user's choice) goes first when it is installed.
+export function gameLaunchers(consoleId, caps, appList = [], preferredId = null) {
+  const r = consoleReadiness(consoleId, caps, appList);
+  if (!r || !r.emulators) return [];
+  const out = r.emulators
+    .filter((e) => e.installed && launchSpec(e.emulator, e.installed.pkg))
+    .map((e) => ({ id: e.emulator.id, name: e.emulator.name, pkg: e.installed.pkg, verdict: e.verdict, spec: launchSpec(e.emulator, e.installed.pkg) }));
+  if (preferredId) out.sort((a, b) => (b.id === preferredId) - (a.id === preferredId));
+  return out;
 }

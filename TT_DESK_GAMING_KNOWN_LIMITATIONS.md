@@ -1,6 +1,6 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15 (A1). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+Last updated: 2026-12-15 (A2). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
 
 ## Gaming Center today (T01)
 
@@ -16,7 +16,16 @@ Last updated: 2026-12-15 (A1). Limits of the platforms and technologies found du
 - Most Android console emulators were built for Snapdragon/Adreno first. MediaTek/Mali phones (such as the Xiaomi 15T) are improving in 2026 but some emulators (for example XenDroid) list Adreno only.
 - PS3 and Xbox 360 emulation on Android is experimental: few games, high heat and battery use, flagship phones recommended.
 - Playing through TT Desk adds video encoding on the phone (to send the picture to the computer); a USB cable is better than Wi-Fi.
-- Starting a game directly in the emulator from TT Desk is not available yet (A2).
+
+## PS2 games (A2)
+
+- **Direct start has not been tested on a real phone yet.** Launchers such as ES-DE hand games to ARMSX2/NetherSX2 through Android's storage-access links; TT Desk, working over adb, passes the file's path instead. Depending on the emulator version and its storage permission it may refuse or fail to open the file. TT Desk then opens the emulator in the window so you can pick the game yourself.
+- Only uncompressed disc images are identified from the disc. Compressed images are listed by folder name only and have no disc ID.
+- Each search checks at most 150 disc files and 20 BIOS candidates, up to 5 folders deep.
+- TT Desk reports a BIOS it finds but cannot set the emulator's BIOS folder; that is done in the emulator. Files inside other apps' private folders may not be visible over adb on some phones.
+- Sending games from the computer uses the existing drop-to-window copy (to the phone's Download folder) without a progress bar or checksum; verified copying comes with the external-drive library (A6).
+- One emulator window at a time: starting another game in the same emulator closes the previous game window.
+- "Supported" for a PS2 game only ever comes from your own "It works" on that phone.
 
 ## Games and platforms
 

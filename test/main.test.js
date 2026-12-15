@@ -99,6 +99,20 @@ test('main process boots and answers IPC', async () => {
   assert.deepStrictEqual(caps.value.packages, ['come.nanodata.armsx2']);
   assert.ok(fs.readFileSync(process.env.FAKE_LOG, 'utf8').includes('getprop ro.soc.model'));
 
+  // TT Desk Gaming: PS2 game scan reads the disc header through "adb exec-out dd", then launch in an emulator
+  const { buildIso } = require('./iso-helper');
+  const disc = path.join(userData, 'disc.iso');
+  fs.writeFileSync(disc, buildIso([{ name: 'SYSTEM.CNF', data: 'BOOT2 = cdrom0:\\SLUS_209.46;1\r\n' }], { minSectors: 20000 }));
+  process.env.FAKE_DISC = disc;
+  const scan = await call('games:scan', 'FAKE1', 'ps2');
+  assert.strictEqual(scan.ok, true);
+  assert.deepStrictEqual(scan.value.games.map((g) => [g.title, g.serial]), [['Test Game', 'SLUS-20946']]);
+  assert.strictEqual((await call('games:scan', 'FAKE1', 'ps9')).ok, false);
+  const launched = await call('emu:launch', 'FAKE1', { components: ['come.nanodata.armsx2/com.armsx2.MainActivity'], action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/PS2/Test Game.iso', displayId: 7 });
+  assert.strictEqual(launched.ok, true);
+  assert.ok(fs.readFileSync(process.env.FAKE_LOG, 'utf8').includes("--display 7 -n 'come.nanodata.armsx2/com.armsx2.MainActivity' -a android.intent.action.VIEW -d 'file:///sdcard/PS2/Test%20Game.iso'"));
+  assert.strictEqual((await call('emu:launch', 'FAKE1', { components: ['bad; reboot'], action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/a.iso' })).ok, false);
+
   const clip = await call('clipboard:read');
   assert.strictEqual(clip.value, 'pc text');
 });

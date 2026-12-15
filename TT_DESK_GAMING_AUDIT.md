@@ -109,6 +109,12 @@ Points to address before adding gaming/streaming features (none is an active bug
 4. Tests are skipped on Windows in CI. Windows-specific code (paths, `where`, Steam registry paths later) will need Windows CI tests.
 5. The platform-tools download is trusted on HTTPS alone. Acceptable, but documented.
 
+Added by TT Desk Gaming so far (A1–A2), with how each is kept safe:
+- `device:caps` runs one fixed read-only shell command (no renderer input in the command).
+- `games:scan` runs a fixed `find`/`stat` command and `dd` reads of the files it found; file paths are single-quoted and only read.
+- `emu:launch` builds `am start` in the main process from validated parts only: an allow-listed emulator package, the actions VIEW or MAIN, a path under `/sdcard/` or `/storage/` without `..` or control characters, and single-quoted arguments. Anything else is refused before adb runs.
+- Gaming settings (`gamingTests`, `gamingEmulators`) are plain data and are never executed; they will be on the T07 allow-list.
+
 ## 5. Platform constraints that shape the gaming plan
 
 1. **Electron and macOS 12.** Electron 44 drops macOS 12 (Monterey); Electron 43 is the last line that runs on it, and the 43 series reaches end of life in January 2027. TT Desk is on 43.8.13 with `minimumSystemVersion` 12.0. Macs that cannot go past Monterey (for example 2017 MacBook Air models, which TT Desk's own development uses) can only run TT Desk builds on Electron ≤ 43. A decision is needed before January 2027 (stay on 43 without security updates, or require macOS 13+).
@@ -129,7 +135,7 @@ Connect screen and components panel; USB/Wi-Fi/pairing; desktop, wallpapers, wid
 | Detection & routing engine | No | Device info (ABI, SDK, TV flag) |
 | Steam / PC games | No | — |
 | Android games | Yes (launch, window, key mapping) | Everything in §2.3–2.4 |
-| PlayStation / Xbox hubs | No | `shell:external`, adb `am start` |
+| PlayStation / Xbox hubs | Yes since A1–A2: emulator detection and readiness; PS2 games found, identified and started in the emulator | `shell:external`, adb `am start` |
 | Retro | No | — |
 | Storage manager | No | `adb push`, device info |
 | Android connectivity | Yes | Whole adb layer |

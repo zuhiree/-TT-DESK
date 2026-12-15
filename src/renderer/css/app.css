@@ -599,3 +599,32 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-chk-none { color: #cbd5e1; }
 .g-legal { margin: 0; display: flex; gap: 6px; align-items: flex-start; color: var(--g-soft); font-size: 12px; line-height: 1.5; }
 .g-legal .ico, .g-con p .ico { flex: none; margin-top: 2px; }
+/* TT Desk Gaming A2: console games found on the device */
+.g-disc-tile { width: 100%; height: 100%; border-radius: 22%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: linear-gradient(150deg, #23336b, #182043); border: 1px solid rgba(120, 150, 255, 0.35); color: #b9c8ff; }
+.g-disc-tile em { font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; color: #dbe3ff; }
+.g-game .g-disc-tile .ico { width: 30px; height: 30px; }
+.g-games { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--g-line); }
+.g-games-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.g-games-head h4 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.g-games .g-row { background: var(--g-panel-2); }
+.g-games > .btn { align-self: flex-start; }
+.g-emu-pick { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--g-soft); }
+.g-emu-pick select { height: 30px; border-radius: 8px; background: var(--g-panel-2); color: var(--g-text); border: 1px solid var(--g-line); padding: 0 8px; }
+.g-bios { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--g-line); font-size: 12.5px; line-height: 1.45; }
+.g-bios .ico { flex: none; margin-top: 2px; }
+.g-bios b, .g-bios span { display: block; }
+.g-bios span { color: var(--g-soft); margin-top: 2px; }
+.g-bios-ok { border-color: rgba(74, 222, 128, 0.35); }
+.g-bios-ok > .ico { color: #4ade80; }
+.g-bios-none > .ico { color: #fbbf24; }
+.g-path { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; word-break: break-all; }
+.g-games p { margin: 0; display: flex; gap: 6px; align-items: flex-start; }
+.g-games p .ico { flex: none; margin-top: 2px; }
+.g-test { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--g-soft); }
+.g-test span { margin-inline-end: 2px; }
+.g-test .btn { margin: 0; }
+.g-test .g-t-works.active { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
+.g-test .g-t-fails.active { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.g-test .g-t-clear { background: none; color: var(--g-soft); }
+.g-inline-load + .g-grid { margin-top: 10px; }

@@ -102,3 +102,59 @@ test('execution methods all say where the game runs', () => {
   assert.deepStrictEqual(ids, ['native-pc', 'compat-layer', 'emulation', 'android-native', 'remote-play', 'pc-to-phone', 'cloud']);
   assert.ok(Object.isFrozen(L.METHOD) && Object.isFrozen(L.STATUS));
 });
+
+// ---------------------------------------------------------------- A2: console games on the device
+
+const GAMES = [
+  { path: '/sdcard/PS2/Zeta.iso', size: 700, title: 'Zeta', serial: 'SLUS-20946', identifiedBy: 'disc' },
+  { path: '/sdcard/ROMs/ps2/Alpha.chd', size: 900, title: 'Alpha', serial: null, identifiedBy: 'folder' },
+];
+const LAUNCHER = { id: 'armsx2', name: 'ARMSX2', pkg: 'come.nanodata.armsx2', spec: { components: ['come.nanodata.armsx2/com.armsx2.MainActivity'], action: 'android.intent.action.VIEW', mode: 'data', clearTask: false } };
+
+test('emulated PS2 games: not tested until the user says so, sorted, run on the device', () => {
+  const list = L.buildEmulatedLibrary(GAMES, { serial: 'S1', consoleId: 'ps2', platform: L.PLATFORM.PLAYSTATION, device: { model: 'Xiaomi 15T' }, launcher: LAUNCHER });
+  assert.deepStrictEqual(list.map((e) => e.title), ['Alpha', 'Zeta']);
+  const z = list[1];
+  assert.strictEqual(z.status, L.STATUS.NOT_TESTED);
+  assert.strictEqual(z.statusSource, L.STATUS_SOURCE.NONE);
+  assert.strictEqual(z.method, 'emulation');
+  assert.strictEqual(z.runsOn, 'device');
+  assert.strictEqual(z.encodedOn, 'device');
+  assert.strictEqual(z.discId, 'SLUS-20946');
+  assert.deepStrictEqual(z.launch, { kind: L.LAUNCH.EMULATOR, serial: 'S1', console: 'ps2', emulatorId: 'armsx2', pkg: 'come.nanodata.armsx2', path: '/sdcard/PS2/Zeta.iso', spec: LAUNCHER.spec });
+  assert.strictEqual(z.storage.deviceName, 'Xiaomi 15T');
+});
+
+test('emulated games: Try vs Play follows the user\'s own test result', () => {
+  const key = L.testKey('S1', 'ps2', '/sdcard/PS2/Zeta.iso');
+  const opts = { serial: 'S1', consoleId: 'ps2', platform: L.PLATFORM.PLAYSTATION, launcher: LAUNCHER };
+  const untested = L.buildEmulatedLibrary(GAMES, opts)[1];
+  assert.strictEqual(L.canPlay(untested, { connectedSerial: 'S1' }), false);
+  assert.strictEqual(L.canTry(untested, { connectedSerial: 'S1' }), true);
+  assert.strictEqual(L.canTry(untested, { connectedSerial: 'OTHER' }), false);
+  const works = L.buildEmulatedLibrary(GAMES, { ...opts, tests: { [key]: { result: 'works', emulator: 'armsx2', at: '2026-12-15T10:00:00Z' } } })[1];
+  assert.strictEqual(works.status, L.STATUS.SUPPORTED);
+  assert.strictEqual(works.statusSource, L.STATUS_SOURCE.TESTED_BY_YOU);
+  assert.strictEqual(L.canPlay(works, { connectedSerial: 'S1' }), true);
+  assert.strictEqual(L.canTry(works, { connectedSerial: 'S1' }), false);
+  const fails = L.buildEmulatedLibrary(GAMES, { ...opts, tests: { [key]: { result: 'fails' } } })[1];
+  assert.strictEqual(fails.status, L.STATUS.UNSUPPORTED);
+  assert.strictEqual(L.canPlay(fails, { connectedSerial: 'S1' }), false);
+  assert.strictEqual(L.canTry(fails, { connectedSerial: 'S1' }), true);
+});
+
+test('emulated games without an installed emulator get no Play or Try button', () => {
+  const e = L.buildEmulatedLibrary(GAMES, { serial: 'S1', consoleId: 'ps2', platform: L.PLATFORM.PLAYSTATION, launcher: null })[0];
+  assert.strictEqual(e.launch, null);
+  assert.strictEqual(e.emulator, null);
+  assert.strictEqual(L.canPlay(e, { connectedSerial: 'S1' }), false);
+  assert.strictEqual(L.canTry(e, { connectedSerial: 'S1' }), false);
+});
+
+test('library search finds console games by disc ID and file location; running state by entry id', () => {
+  const list = L.buildEmulatedLibrary(GAMES, { serial: 'S1', consoleId: 'ps2', platform: L.PLATFORM.PLAYSTATION, launcher: LAUNCHER, runningIds: [L.entryId('playstation', 'S1', 'ps2:/sdcard/PS2/Zeta.iso')] });
+  assert.deepStrictEqual(L.filterEntries(list, { query: 'slus-209' }).map((e) => e.title), ['Zeta']);
+  assert.deepStrictEqual(L.filterEntries(list, { query: 'roms/ps2' }).map((e) => e.title), ['Alpha']);
+  assert.deepStrictEqual(L.filterEntries(list, { platform: 'playstation' }).length, 2);
+  assert.deepStrictEqual(list.map((e) => e.running), [false, true]);
+});

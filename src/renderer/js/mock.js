@@ -39,6 +39,17 @@ export function createMock() {
     'device:caps': (serial) => (serial.includes('192.168')
       ? { manufacturer: 'Amlogic', model: 'HK1 X3', soc: { manufacturer: null, model: null, platform: 'sm1', hardware: 'amlogic' }, abis: ['armeabi-v7a', 'armeabi'], arm64: false, sdk: 28, release: '9', ramMB: 3794, gpu: { vendor: 'mali', renderer: 'ARM, Mali-G31', modelNumber: 31 }, vulkan: { supported: false, version: null, level: null }, armv81: null, storage: { totalMB: 25600, freeMB: 22323 }, packages: [] }
       : { manufacturer: 'samsung', model: 'Galaxy S24', soc: { manufacturer: 'QTI', model: 'SM8650', platform: 'pineapple', hardware: 'qcom' }, abis: ['arm64-v8a'], arm64: true, sdk: 35, release: '15', ramMB: 7476, gpu: { vendor: 'adreno', renderer: 'Qualcomm, Adreno (TM) 750', modelNumber: 750 }, vulkan: { supported: true, version: { major: 1, minor: 3, patch: 0 }, level: 1 }, armv81: true, storage: { totalMB: 230000, freeMB: 120000 }, packages: ['come.nanodata.armsx2', 'aenu.ax360e.free'] }),
+    // TT Desk Gaming demo PS2 scan: invented titles and file names (no real games), one demo BIOS file
+    'games:scan': (serial) => (serial.includes('192.168')
+      ? { console: 'ps2', games: [], bios: [], skipped: { ps1: 0, ps3: 0, other: 0, unreadable: 0, limit: 0 }, scannedAt: new Date().toISOString() }
+      : { console: 'ps2', scannedAt: new Date().toISOString(), skipped: { ps1: 1, ps3: 0, other: 2, unreadable: 0, limit: 0 },
+        bios: [{ path: '/sdcard/PS2/bios/demo-bios.bin', size: 4194304, name: 'demo-bios.bin' }],
+        games: [
+          { path: '/sdcard/PS2/Demo Racer (Demo).iso', size: 2147483648, title: 'Demo Racer (Demo)', serial: 'SLUS-99901', volumeId: 'DEMO_RACER', identifiedBy: 'disc' },
+          { path: '/sdcard/Download/Sky Quest.iso', size: 734003200, title: 'Sky Quest', serial: 'SLES-99902', volumeId: 'SKY_QUEST', identifiedBy: 'disc' },
+          { path: '/storage/1A2B-3C4D/ROMs/ps2/Castle Tale.chd', size: 1395864371, title: 'Castle Tale', serial: null, volumeId: null, identifiedBy: 'folder' },
+        ] }),
+    'emu:launch': (serial, spec) => ({ ok: true, component: spec.components[0], output: 'Starting: Intent' }),
     'device:notifications': () => [
       { key: 'n1', pkg: 'com.whatsapp', title: 'Ahmed', text: 'Salam! Are you coming tonight? 🙂', when: now - 60000 },
       { key: 'n2', pkg: 'com.google.android.gm', title: 'YouTube Studio', text: 'Your video passed 10K views', when: now - 900000 },

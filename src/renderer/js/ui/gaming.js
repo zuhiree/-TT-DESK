@@ -1,5 +1,6 @@
 // TT Desk Gaming — Gaming Center window.
-// Working sections: Gaming Home, Game Library, Android Gaming, Settings.
+// Working sections: Gaming Home, Game Library, Android Gaming, PlayStation / Xbox (emulators on the phone,
+// PS2 games found on the phone), Settings.
 // Sections that are not built yet show an honest "not available yet" page with no buttons.
 import { state, on, emit } from '../store.js';
 import { t } from '../i18n.js';
@@ -74,6 +75,8 @@ let offs = [];
 let runningSig = '';
 // Device capability scan (TT Desk Gaming A1), cached per device
 const caps = { serial: null, data: null, loading: false, error: null };
+// PS2 games and BIOS files found on the device (A2), cached per device
+const ps2 = { serial: null, data: null, loading: false, error: null };
 
 export function isGamingOpen() {
   return !!(win && !win.closed);
@@ -110,26 +113,28 @@ export function openGamingCenter(section = 'home') {
     root = null;
   };
   root.querySelectorAll('[data-sec]').forEach((b) => (b.onclick = () => show(b.dataset.sec)));
-  runningSig = runningPkgs().join(',');
+  runningSig = runningSignature();
   offs = [
     on('apps', () => refresh()),
     on('device-selected', () => {
       resetCaps();
+      resetGames();
       refresh();
     }),
     on('device-deselected', () => {
       selectedId = null;
       resetCaps();
+      resetGames();
       refresh();
     }),
-    on('settings', () => current === 'settings' && refresh()),
+    on('settings', () => ['settings', 'library', 'playstation'].includes(current) && refresh()),
     on('app-icon', ({ pkg, url }) => {
       if (!root) return;
       root.querySelectorAll(`[data-pkg="${CSS.escape(pkg)}"] .g-ico`).forEach((el) => (el.innerHTML = `<img class="app-img" src="${escapeHtml(url)}" alt="" draggable="false">`));
     }),
     // Re-render only when the set of running games changes (focus changes also emit this event)
     on('windows-changed', () => {
-      const sig = runningPkgs().join(',');
+      const sig = runningSignature();
       if (sig === runningSig) return;
       runningSig = sig;
       refresh();
@@ -168,14 +173,44 @@ function runningPkgs() {
   return [...new Set(wm.windows.filter((w) => w.kind === 'stream' && !w.closed && w.pkg).map((w) => w.pkg))].sort();
 }
 
+function runningGameIds() {
+  const wm = C.windowManager();
+  if (!wm) return [];
+  return [...new Set(wm.windows.filter((w) => w.kind === 'stream' && !w.closed && w.gameId).map((w) => w.gameId))].sort();
+}
+
+function runningSignature() {
+  return `${runningPkgs().join(',')}|${runningGameIds().join(',')}`;
+}
+
+function ps2Launchers() {
+  const pref = state.settings.gamingEmulators && state.settings.gamingEmulators.ps2;
+  return K.gameLaunchers('ps2', capsReady(), state.apps, pref || null);
+}
+
+function ps2Entries() {
+  const g = gamesReady();
+  if (!g) return [];
+  return L.buildEmulatedLibrary(g.games, {
+    serial: state.serial,
+    consoleId: 'ps2',
+    platform: L.PLATFORM.PLAYSTATION,
+    device: state.device,
+    launcher: ps2Launchers()[0] || null,
+    tests: state.settings.gamingTests || {},
+    runningIds: runningGameIds(),
+  });
+}
+
 function libraryEntries() {
-  return L.buildAndroidLibrary(state.apps, {
+  const android = L.buildAndroidLibrary(state.apps, {
     isGame: C.isGameApp,
     serial: state.serial,
     device: state.device,
     profiles: state.profiles,
     runningPkgs: runningPkgs(),
   });
+  return L.sortEntries([...android, ...ps2Entries()]);
 }
 
 function deviceName() {
@@ -184,8 +219,35 @@ function deviceName() {
 }
 
 function play(entry) {
-  if (!L.canPlay(entry, { connectedSerial: state.serial })) return;
+  if (!entry) return;
+  const opts = { connectedSerial: state.serial };
+  if (!L.canPlay(entry, opts) && !L.canTry(entry, opts)) return;
   if (entry.launch.kind === L.LAUNCH.ANDROID_APP) C.openApp(entry.launch.pkg);
+  else if (entry.launch.kind === L.LAUNCH.EMULATOR) C.openEmulatorGame({ gameId: entry.id, title: entry.title, emulatorName: entry.emulator.name, launch: entry.launch });
+}
+
+// Label of the start button: "Play" only for games that are known to work; "Try" otherwise
+function playLabel(g) {
+  if (g.running) return t('gShowWindow');
+  return L.canPlay(g, { connectedSerial: state.serial }) ? t('gPlay') : t('gTry');
+}
+
+function startable(g) {
+  const opts = { connectedSerial: state.serial };
+  return L.canPlay(g, opts) || L.canTry(g, opts);
+}
+
+// The user's own result after playing: 'works' | 'fails' | null (clear)
+async function recordTest(g, result) {
+  const tests = { ...(state.settings.gamingTests || {}) };
+  const key = L.testKey(g.launch ? g.launch.serial : g.storage.serial, g.console, g.storage.location);
+  if (result) tests[key] = { result, emulator: g.emulator ? g.emulator.id : null, at: new Date().toISOString() };
+  else delete tests[key];
+  // keep the 1000 most recent results
+  const keys = Object.keys(tests);
+  if (keys.length > 1000) keys.sort((a, b) => String(tests[a].at).localeCompare(String(tests[b].at))).slice(0, keys.length - 1000).forEach((k) => delete tests[k]);
+  state.settings = await dd.invoke('settings:set', { gamingTests: tests });
+  emit('settings', state.settings);
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -204,6 +266,7 @@ function platformBadge(p) {
 }
 
 function gameIcon(entry) {
+  if (entry.method === L.METHOD.EMULATION.id) return `<span class="g-disc-tile">${icon('disc', 24)}<em>${escapeHtml((entry.console || '').toUpperCase())}</em></span>`;
   return appIconHtml({ pkg: entry.pkg, name: entry.title, icon: entry.icon });
 }
 
@@ -267,8 +330,13 @@ function renderLibrary(body) {
     renderLibraryResults(body);
   };
   body.querySelector('.g-refresh').onclick = () => {
-    if (state.serial) C.loadApps(true);
+    if (!state.serial) return;
+    C.loadApps(true);
+    scanGames(true);
   };
+  // the capability scan also lists installed packages, which tells which emulator can start the PS2 games
+  if (state.serial && !capsReady() && !caps.loading && !caps.error) scanCaps();
+  if (state.serial && !gamesReady() && !ps2.loading && !ps2.error) scanGames();
   renderLibraryResults(body);
 }
 
@@ -277,7 +345,7 @@ function renderLibraryResults(body) {
   const details = body.querySelector('.g-details');
   const chips = body.querySelector('.g-chips');
   if (!results) return;
-  body.querySelector('.g-refresh').disabled = !state.serial || state.appsLoading;
+  body.querySelector('.g-refresh').disabled = !state.serial || state.appsLoading || ps2.loading;
   body.querySelector('.g-toolbar').classList.toggle('hidden', !state.serial);
   if (!state.serial) {
     chips.innerHTML = '';
@@ -305,10 +373,11 @@ function renderLibraryResults(body) {
   const list = L.filterEntries(all, { query, platform });
   if (!all.length) {
     results.innerHTML = `<div class="g-empty">${icon('gamepad', 30)}<b>${escapeHtml(t('gNoGames', deviceName()))}</b><span>${escapeHtml(t('gNoGamesHint'))}</span></div>`;
+    if (ps2.loading) results.insertAdjacentHTML('afterbegin', `<div class="g-inline-load"><div class="spinner spinner-small"></div><span>${escapeHtml(t('gFindingGames'))}</span></div>`);
   } else if (!list.length) {
     results.innerHTML = `<div class="g-empty">${icon('search', 28)}<span>${escapeHtml(t('gNoMatch'))}</span></div>`;
   } else {
-    results.innerHTML = `<div class="g-grid">${list.map((g) => `<button class="g-game${g.id === selectedId ? ' selected' : ''}" data-id="${escapeHtml(g.id)}" data-pkg="${escapeHtml(g.pkg)}">
+    results.innerHTML = `${ps2.loading ? `<div class="g-inline-load"><div class="spinner spinner-small"></div><span>${escapeHtml(t('gFindingGames'))}</span></div>` : ''}<div class="g-grid">${list.map((g) => `<button class="g-game${g.id === selectedId ? ' selected' : ''}" data-id="${escapeHtml(g.id)}" data-pkg="${escapeHtml(g.pkg)}">
         <div class="g-ico">${gameIcon(g)}</div>${g.running ? `<i class="g-live" title="${escapeHtml(t('gRunning'))}"></i>` : ''}
         <b>${escapeHtml(g.title)}</b><div class="g-badges">${platformBadge(g.platform)}${statusBadge(g.status)}</div></button>`).join('')}</div>`;
     results.querySelectorAll('.g-game').forEach((b) => {
@@ -331,6 +400,10 @@ function field(label, value) {
 function renderDetails(host, g) {
   if (!g) {
     host.innerHTML = `<div class="g-empty g-empty-small">${icon('info', 24)}<span>${escapeHtml(t('gSelectGame'))}</span></div>`;
+    return;
+  }
+  if (g.method === L.METHOD.EMULATION.id) {
+    renderEmulatedDetails(host, g);
     return;
   }
   const d = state.device || {};
@@ -356,6 +429,65 @@ function renderDetails(host, g) {
     </dl>`;
   const btn = host.querySelector('.g-play');
   if (btn) btn.onclick = () => play(g);
+}
+
+function fmtSize(bytes) {
+  if (!bytes) return '';
+  return bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(2)} GB` : `${Math.round(bytes / 1048576)} MB`;
+}
+
+function testSourceText(g) {
+  if (g.statusSource !== L.STATUS_SOURCE.TESTED_BY_YOU || !g.test) return t('gSrcNotTested');
+  const emu = (K.EMULATORS.find((e) => e.id === g.test.emulator) || {}).name || '?';
+  const when = g.test.at ? new Date(g.test.at).toLocaleDateString() : '';
+  return t(g.test.result === L.TEST.WORKS ? 'gSrcWorks' : 'gSrcFails', emu, when);
+}
+
+function renderEmulatedDetails(host, g) {
+  const d = state.device || {};
+  const [mLabel] = METHOD_KEYS[g.method];
+  const can = startable(g);
+  const emuName = g.emulator ? g.emulator.name : null;
+  let action;
+  if (can) {
+    action = `<button class="btn btn-primary g-play">${icon('play', 15)}${escapeHtml(playLabel(g))}</button>`;
+    if (!g.running && g.status === L.STATUS.NOT_TESTED) action += `<div class="g-muted g-small">${escapeHtml(t('gTryNote', emuName))}</div>`;
+  } else if (!g.emulator) {
+    action = `<div class="g-note">${escapeHtml(t('gNoEmulatorFor', 'PS2'))}</div><button class="btn btn-small g-go-ps">${icon('disc', 14)}${escapeHtml(t('gNavPlaystation'))}</button>`;
+  } else {
+    action = `<div class="g-note">${escapeHtml(t('gLaunchOffline'))}</div>`;
+  }
+  const testBtns = g.emulator ? `<div class="g-test"><span>${escapeHtml(t('gDidItWork'))}</span>
+      <button class="btn btn-small g-t-works${g.test && g.test.result === 'works' ? ' active' : ''}">${icon('check', 13)}${escapeHtml(t('gItWorks'))}</button>
+      <button class="btn btn-small g-t-fails${g.test && g.test.result === 'fails' ? ' active' : ''}">${icon('close', 13)}${escapeHtml(t('gItFails'))}</button>
+      ${g.test ? `<button class="btn btn-small g-t-clear">${escapeHtml(t('gClearResult'))}</button>` : ''}</div>` : '';
+  host.innerHTML = `<div class="g-d-head"><div class="g-ico g-ico-big">${gameIcon(g)}</div><div><h3>${escapeHtml(g.title)}</h3>
+      <div class="g-badges">${platformBadge(g.platform)}${statusBadge(g.status)}</div></div></div>
+    ${action}${testBtns}
+    <dl class="g-fields">
+      ${field(t('gFMethod'), `<b>${escapeHtml(t(mLabel))}</b><small>${escapeHtml(emuName ? t('gEmuRunsIn', emuName, g.storage.deviceName) : t('gEmuNone'))}</small>`)}
+      ${field(t('gFRunsOn'), escapeHtml(t('gOnDevice', g.storage.deviceName)))}
+      ${field(t('gFEncodedOn'), escapeHtml(t('gOnDevice', g.storage.deviceName)))}
+      ${field(t('gFStatus'), `${escapeHtml(t(STATUS_KEYS[g.status][0]))}<small>${escapeHtml(testSourceText(g))}</small>`)}
+      ${field(t('gFConsole'), escapeHtml('PlayStation 2'))}
+      ${field(t('gFDiscId'), escapeHtml(g.discId || t('gNotReported')))}
+      ${field(t('gFIdentified'), escapeHtml(g.identifiedBy === 'disc' ? t('gIdDisc') : t('gIdFolder')))}
+      ${field(t('gFDisplay'), escapeHtml(g.display === 'window' ? t('gDispWindow') : t('gDispPhone', d.android || '?')))}
+      ${field(t('gFStorage'), `${escapeHtml(g.storage.deviceName)}${g.storage.size ? ` · ${escapeHtml(fmtSize(g.storage.size))}` : ''}<small class="g-path">${escapeHtml(g.storage.location)}</small>`)}
+      ${field(t('gFKeyboard'), escapeHtml(t('gKbEmu')))}
+      ${field(t('gFGamepad'), escapeHtml(t('gPadNotYet')))}
+    </dl>`;
+  const btn = host.querySelector('.g-play');
+  if (btn) btn.onclick = () => play(g);
+  const go = host.querySelector('.g-go-ps');
+  if (go) go.onclick = () => show('playstation');
+  const wire = (sel, result) => {
+    const b = host.querySelector(sel);
+    if (b) b.onclick = () => recordTest(g, result);
+  };
+  wire('.g-t-works', L.TEST.WORKS);
+  wire('.g-t-fails', L.TEST.FAILS);
+  wire('.g-t-clear', null);
 }
 
 // ------------------------------------------------------------------ Android Gaming
@@ -418,11 +550,44 @@ async function scanCaps(force = false) {
   }
   if (caps.serial === serial) caps.loading = false;
   if (root && ['android', 'playstation', 'xbox'].includes(current)) show(current);
+  else if (root && current === 'library') refresh();
   return caps.data;
 }
 
 function capsReady() {
   return caps.serial === state.serial && caps.data ? caps.data : null;
+}
+
+// ------------------------------------------------------------------ PS2 games on the device (A2)
+
+function resetGames() {
+  ps2.serial = null;
+  ps2.data = null;
+  ps2.loading = false;
+  ps2.error = null;
+}
+
+function gamesReady() {
+  return ps2.serial === state.serial && ps2.data ? ps2.data : null;
+}
+
+async function scanGames(force = false) {
+  const serial = state.serial;
+  if (!serial) return null;
+  if (!force && ps2.serial === serial && (ps2.data || ps2.loading)) return ps2.data;
+  ps2.serial = serial;
+  ps2.loading = true;
+  ps2.error = null;
+  if (root && ['library', 'playstation'].includes(current)) refresh();
+  try {
+    const data = await dd.invoke('games:scan', serial, 'ps2');
+    if (ps2.serial === serial) ps2.data = data;
+  } catch (e) {
+    if (ps2.serial === serial) ps2.error = e.message || String(e);
+  }
+  if (ps2.serial === serial) ps2.loading = false;
+  if (root && ['library', 'playstation', 'home'].includes(current)) refresh();
+  return ps2.data;
 }
 
 function fmtGB(mb) {
@@ -524,7 +689,58 @@ function consoleCard(r) {
   const kinds = [...new Set(r.emulators.map((e) => e.emulator.files))];
   const files = kinds.length === 1 ? `<p class="g-muted g-small">${icon('info', 13)} ${escapeHtml(t(FILE_KEYS[kinds[0]]))}</p>` : '';
   return `<div class="g-con"><div class="g-con-head"><h3>${escapeHtml(con.name)}</h3>${badge(rk, rt)}</div>
-    <div class="g-emus">${r.emulators.map((e) => emulatorRow(e, kinds.length > 1)).join('')}</div>${files}</div>`;
+    <div class="g-emus">${r.emulators.map((e) => emulatorRow(e, kinds.length > 1)).join('')}</div>${files}
+    ${con.id === 'ps2' ? ps2GamesBlock() : ''}</div>`;
+}
+
+const PS2_SHOWN = 6;
+
+function ps2GamesBlock() {
+  const launchers = ps2Launchers();
+  const g = gamesReady();
+  const head = `<div class="g-games-head"><h4>${icon('library', 15)}${escapeHtml(t('gPs2Games', deviceName()))}</h4>
+    <button class="btn btn-small g-find-games"${ps2.loading ? ' disabled' : ''}>${icon('refresh', 13)}${escapeHtml(t('gFindAgain'))}</button></div>`;
+  if (ps2.loading) return `<div class="g-games">${head}<div class="g-inline-load"><div class="spinner spinner-small"></div><span>${escapeHtml(t('gFindingGames'))}</span></div></div>`;
+  if (ps2.error) return `<div class="g-games">${head}<div class="g-note">${escapeHtml(t('gFindFailed', ps2.error))}</div></div>`;
+  if (!g) return `<div class="g-games">${head}</div>`;
+  const entries = ps2Entries();
+  const chooser = launchers.length > 1
+    ? `<label class="g-emu-pick">${escapeHtml(t('gStartWith'))}<select class="g-emu-select">${launchers.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join('')}</select></label>`
+    : '';
+  const bios = g.bios.length
+    ? `<div class="g-bios g-bios-ok">${icon('check', 14)}<div><b>${escapeHtml(t('gBiosFound', g.bios.length))}</b><span class="g-path">${escapeHtml(g.bios.map((b) => b.path).join(' · '))}</span><span>${escapeHtml(t('gBiosPoint'))}</span></div></div>`
+    : `<div class="g-bios g-bios-none">${icon('info', 14)}<div><b>${escapeHtml(t('gBiosMissing'))}</b><span>${escapeHtml(t('gBiosHow'))}</span></div></div>`;
+  const list = entries.length
+    ? `<div class="g-rows">${entries.slice(0, PS2_SHOWN).map((e) => `<div class="g-row"><div class="g-ico">${gameIcon(e)}</div>
+        <div class="g-row-txt"><b>${escapeHtml(e.title)}</b><span>${escapeHtml([e.discId, fmtSize(e.storage.size)].filter(Boolean).join(' · '))}</span></div>
+        ${statusBadge(e.status)}${e.running ? `<i class="g-live" title="${escapeHtml(t('gRunning'))}"></i>` : ''}
+        ${startable(e) ? `<button class="btn btn-small btn-primary g-ps2-play" data-id="${escapeHtml(e.id)}">${icon('play', 13)}${escapeHtml(playLabel(e))}</button>` : ''}</div>`).join('')}</div>
+      ${entries.length > PS2_SHOWN ? `<button class="btn btn-small g-all-ps2">${escapeHtml(t('gShowAllGames', entries.length))}</button>` : ''}`
+    : `<div class="g-muted">${escapeHtml(t('gNoPs2Games', deviceName()))}</div>`;
+  const noEmu = entries.length && !launchers.length ? `<div class="g-note">${escapeHtml(t('gNoEmulatorFor', 'PS2'))}</div>` : '';
+  const skipped = g.skipped && g.skipped.limit ? `<div class="g-muted g-small">${escapeHtml(t('gScanLimit', g.skipped.limit))}</div>` : '';
+  return `<div class="g-games">${head}${chooser}${noEmu}${list}${skipped}${bios}
+    <p class="g-muted g-small">${icon('drive', 13)} ${escapeHtml(t('gAddGamesTip'))}</p></div>`;
+}
+
+function wirePs2Games(body) {
+  const find = body.querySelector('.g-find-games');
+  if (find) find.onclick = () => scanGames(true);
+  const sel = body.querySelector('.g-emu-select');
+  if (sel) {
+    sel.value = (ps2Launchers()[0] || {}).id || '';
+    sel.onchange = async () => {
+      state.settings = await dd.invoke('settings:set', { gamingEmulators: { ...(state.settings.gamingEmulators || {}), ps2: sel.value } });
+      emit('settings', state.settings);
+    };
+  }
+  const entries = ps2Entries();
+  body.querySelectorAll('.g-ps2-play').forEach((b) => (b.onclick = () => play(entries.find((e) => e.id === b.dataset.id))));
+  const all = body.querySelector('.g-all-ps2');
+  if (all) all.onclick = () => {
+    platform = L.PLATFORM.PLAYSTATION;
+    show('library');
+  };
 }
 
 function renderConsoles(body, family) {
@@ -552,6 +768,10 @@ function renderConsoles(body, family) {
   body.querySelectorAll('.g-emu-open').forEach((b) => (b.onclick = () => C.openApp(b.dataset.pkg, 'auto', { game: true, name: b.dataset.name })));
   body.querySelectorAll('.g-emu-play').forEach((b) => (b.onclick = () => C.openWebSearch(K.playStoreUrl(b.dataset.pkg))));
   body.querySelectorAll('.g-emu-web').forEach((b) => (b.onclick = () => dd.invoke('shell:external', b.dataset.url)));
+  if (family === 'playstation') {
+    if (!gamesReady() && !ps2.loading && !ps2.error) scanGames();
+    wirePs2Games(body);
+  }
 }
 
 // ------------------------------------------------------------------ Settings
