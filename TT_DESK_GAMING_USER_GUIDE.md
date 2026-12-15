@@ -61,7 +61,16 @@ The **Android Gaming** page also shows the phone's gaming capabilities.
 2. Click **Find games**. TT Desk lists the PS2, PS3, Xbox and Xbox 360 games on the drive (and any PS2 BIOS or PS3 system software files) with the same checks it uses on the phone.
 3. When you unplug the drive, it stays in the list as "Not connected" with what was on it. **Forget** removes it from the list.
 
-TT Desk only reads the drive. Copying a game from the drive to the phone comes in the next update.
+TT Desk only reads the drive.
+
+**Copying a game to the phone**
+
+1. Connect the phone and find the games on the drive (above). Each game has **Copy to phone**.
+2. Click it. TT Desk checks that the phone has enough free space, then copies the game (a PS3 game folder is copied whole). You see the progress, the speed and the time left. **Cancel** stops it.
+3. After the copy TT Desk checks it: a SHA-256 fingerprint of every file on the phone is compared with the file on the drive. Only when they are identical does the game get its real name on the phone (until then it is called `<name>.ttpart`, so the emulator never sees a half-copied game).
+4. The game goes to `/sdcard/Games/PS2`, `/sdcard/Games/PS3`, `/sdcard/Games/Xbox` or `/sdcard/Games/Xbox360`. **Show in the Game Library** lists it. If the emulator does not show the game, add that folder in the emulator's own settings.
+
+If the drive is unplugged, the phone fills up or the files differ, TT Desk tells you and asks whether to remove the unfinished copy from the phone (it names the exact file). **Keep it** leaves it. TT Desk never replaces a game already on the phone with the same name, and never writes anything to the drive. One copy runs at a time.
 
 ### Controller Center (controllers on your computer)
 
@@ -95,7 +104,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Xbox 360 and PS3 games, and an external-drive library with verified copying to the phone. See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Hardening of TT Desk's settings before any accounts or stream keys (T07), a Performance Center for the phone while playing (T06), then TT Live Studio. See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

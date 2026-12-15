@@ -2,6 +2,17 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A6b: Copy a game from a drive to the phone, verified
+
+- **Copy to phone** on every game found on a drive (single files and whole PS3 folders). Destination: `/sdcard/Games/PS2`, `PS3`, `Xbox` or `Xbox360` on the phone, keeping the game's file or folder name.
+- **Before copying**: the drive must still be connected and the game still inside it; the phone needs the game's size plus 64 MB free; a game with the same name already on the phone is **never overwritten**; an unfinished copy left on the phone stops the copy until it is dealt with.
+- **While copying**: progress bar, copied/total, speed and time left; **Cancel** stops adb at once.
+- **After copying**: SHA-256 of every file on the phone (`sha256sum`) and on the drive are compared. The copy is called `<name>.ttpart` until the check passes, then renamed, so an emulator never sees a broken game. If the phone has no `sha256sum`, the copy is kept and shown as "copied, not checked".
+- **When it fails** (drive unplugged, phone full, files differ, adb error) or is cancelled, TT Desk says why and asks before removing its unfinished copy — the question names the exact path, and only that `.ttpart` under `/sdcard/Games` can be removed. **Keep it** leaves it.
+- **When it works**: where the game is on the phone, the folder to choose in the emulator if it asks, and **Show in the Game Library** (searches the phone again).
+- Nothing is written to the drive. One copy at a time.
+- 10 new tests with a fake phone, plus a real copy through IPC in `main.test.js`. `npm test`: 113/113.
+
 ## 2026-12-15 — A6a: Storage Manager — drives on the computer and the games on them
 
 - **Storage Manager is live.** The Android device's storage (free and total space, number of console games) and the drives connected to this computer with their free space, refreshed every few seconds.

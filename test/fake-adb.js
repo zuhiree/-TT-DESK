@@ -8,7 +8,30 @@ if (args[0] === '-s') args = args.slice(2);
 const log = (s) => fs.appendFileSync(process.env.FAKE_LOG, s + '\n');
 log(args.join(' '));
 const cmd = args[0];
-if (cmd === 'push') {
+// TT Desk Gaming A6b: with FAKE_DEVICE_DIR, /sdcard is that folder: pushes copy into it and the copy/verify shell
+// commands (df, stat, du, sha256sum, mv, rm, mkdir, test -e) run for real on it
+const DEV = process.env.FAKE_DEVICE_DIR;
+const toHost = (s) => String(s).split('/sdcard').join(DEV);
+const toDevice = (s) => String(s).split(DEV).join('/sdcard');
+if (cmd === 'push' && DEV && String(args[2]).startsWith('/sdcard/')) {
+  try {
+    fs.cpSync(args[1], toHost(args[2]), { recursive: true });
+    process.stdout.write('1 file pushed\n');
+    process.exit(0);
+  } catch (e) {
+    process.stderr.write(`adb: error: ${e.message}\n`);
+    process.exit(1);
+  }
+} else if (cmd === 'shell' && DEV && (/\/sdcard\/Games|^df -k \/sdcard$|^command -v sha256sum/.test(args[1]))) {
+  try {
+    const out = require('child_process').execSync(toHost(args[1]), { shell: '/bin/sh', encoding: 'utf8' });
+    process.stdout.write(toDevice(out));
+    process.exit(0);
+  } catch (e) {
+    process.stdout.write(toDevice(e.stdout || ''));
+    process.exit(e.status || 1);
+  }
+} else if (cmd === 'push') {
   process.stdout.write('1 file pushed\n');
 } else if (cmd === 'forward') {
   if (args[1] === '--remove') process.exit(0);

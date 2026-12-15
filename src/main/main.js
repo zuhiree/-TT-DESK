@@ -10,6 +10,7 @@ const { Session } = require('./session');
 const { NativeScrcpy } = require('./native');
 const { GameScanner } = require('./games');
 const drives = require('./drives');
+const { TransferManager } = require('./transfer');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -221,6 +222,12 @@ function registerIpc() {
     drives.writeIndex(driveIndexFile, index);
     return { drive: { ...d, key: summary.key }, ...r, truncated };
   });
+  // TT Desk Gaming A6b: copy a game from a listed drive to the device, verified with SHA-256
+  const transfers = new TransferManager(adb, { drives: () => drives.listDrives(), emit: (job) => send('transfer:event', job) });
+  handle('transfer:start', (serial, req) => transfers.start(serial, req || {}));
+  handle('transfer:cancel', (id) => transfers.cancel(id));
+  handle('transfer:cleanup', (id) => transfers.cleanup(id));
+  handle('transfer:list', () => transfers.list());
   handle('drives:forget', (key) => {
     const index = drives.readIndex(driveIndexFile);
     if (typeof key !== 'string' || !index[key]) return false;

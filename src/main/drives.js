@@ -32,6 +32,8 @@ function isDir(p) {
 
 // Candidate mount points for this platform. The startup disk / system drive is never listed.
 function mountPoints(platform = process.platform, env = process.env) {
+  // test hook: the main-process tests point TT Desk at temporary folders instead of real drives
+  if (env.TTDESK_TEST_DRIVES) return env.TTDESK_TEST_DRIVES.split(path.delimiter).filter(Boolean).map(slash);
   if (platform === 'darwin') {
     let names = [];
     try {

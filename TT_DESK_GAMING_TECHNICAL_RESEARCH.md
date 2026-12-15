@@ -277,3 +277,13 @@ Sources: ES-DE `es_systems.xml` / `es_find_rules.xml` · RPCS3 `PSF.cpp`, `PUP.c
 - **Free space** comes from Node's `fs.statfs` (blocks × block size; available blocks for free space), available in the Node versions used by Electron 43 and by the tests (Node 22).
 - **Identification** reuses the phone's code: the same probes read sectors through a local reader (`fs` read at an offset) instead of `adb exec-out dd`.
 - Telling removable from fixed drives on Windows needs a system query (for example WMI / `Get-Volume`), not used yet; on macOS `diskutil info` could tell internal from external. Both are candidates for later.
+
+## 18. Copying games to the phone, verified (A6b)
+
+- **Transfer**: `adb push <local> <remote>` copies files and folders over USB or Wi-Fi ADB. It shows no machine-readable progress when not on a terminal, so TT Desk polls the size on the phone every second (`stat -c %s` for a file, `du -sk` for a folder) and derives speed and time left.
+- **Free space**: `df -k /sdcard` (1K blocks, "Available" column) before starting; a 64 MB margin is kept.
+- **Checking**: Android's toybox has `sha256sum` (Android 6+). TT Desk runs it on the phone over every file of the copy (`find … -type f -exec sha256sum {} +`) and hashes the drive's files with Node's `crypto`; the lists must match exactly (same files, same hashes, nothing extra or missing).
+- **Atomic finish**: the copy is written as `<name>.ttpart` and renamed with `mv` (same folder, same file system) only after the check, so a game never appears half-copied under its real name.
+- **Cancel**: the adb process is killed (AbortSignal); the `.ttpart` is left until the user chooses to remove it.
+- **Unplugged drive**: detected when the drive is no longer in the current list after a failed push.
+- **Why `/sdcard/Games/<console>`**: shared storage readable by the emulators (they ask for a folder through Android's file picker) and already searched by TT Desk's game scan. Android/data folders of the emulators are not reliably writable over adb on Android 11+.

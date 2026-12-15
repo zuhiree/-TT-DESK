@@ -181,6 +181,11 @@ function show(section) {
         return { name: deviceName(), storage: c && c.storage, counts: g && g.consoles ? Object.fromEntries(GAME_CONSOLES.map((id) => [id, (g.consoles[id] || []).length])) : null };
       },
       openLibrary: () => show('library'),
+      // after a copy: look for games on the phone again, and optionally show them in the Library
+      findOnPhone: (open) => {
+        scanGames(true);
+        if (open) show('library');
+      },
     });
   }
   else renderPlanned(body, current);

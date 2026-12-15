@@ -701,3 +701,23 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-drv-group h4 { margin: 4px 0 6px; font-size: 12.5px; color: var(--g-soft); font-weight: 600; }
 .g-drv .g-row-txt .g-path { color: var(--g-soft); }
 .g-drv p { margin: 0; display: flex; gap: 6px; align-items: flex-start; }
+
+/* TT Desk Gaming A6b: copying to the phone */
+.g-st-jobs { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.g-st-jobs:empty { display: none; }
+.g-job { align-items: stretch; gap: 6px; border-inline-start: 3px solid #7b3fe4; }
+.g-job-ok { border-inline-start-color: #4ade80; }
+.g-job-warn { border-inline-start-color: #fbbf24; }
+.g-job-bad { border-inline-start-color: #f87171; }
+.g-job-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.g-job-head b { font-size: 14px; }
+.g-job-bar { max-width: none; height: 8px; }
+.g-job-status { font-size: 13px; }
+.g-job-ok .g-job-status { color: #4ade80; }
+.g-job-bad .g-job-status { color: #f87171; }
+.g-job-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.g-job-actions:empty { display: none; }
+.g-job-actions .btn, .g-job-confirm .btn { margin: 0; }
+.g-job-confirm .btn-danger { background: #dc2626; color: #fff; }
+.g-job-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: #fbbf24; }
+.g-drv .g-row .btn { margin: 0; flex: none; }

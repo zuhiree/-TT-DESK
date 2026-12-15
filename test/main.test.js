@@ -114,6 +114,42 @@ test('main process boots and answers IPC', async () => {
   assert.ok(fs.readFileSync(process.env.FAKE_LOG, 'utf8').includes("--display 7 -n 'come.nanodata.armsx2/com.armsx2.MainActivity' -a android.intent.action.VIEW -d 'file:///sdcard/PS2/Test%20Game.iso'"));
   assert.strictEqual((await call('emu:launch', 'FAKE1', { components: ['bad; reboot'], action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/a.iso' })).ok, false);
 
+  // TT Desk Gaming A6b: copy from a (test) drive to the (fake) device through IPC and real shell commands, verified
+  if (process.platform !== 'win32') {
+    const testDrive = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-drive-'));
+    const testDevice = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-sdcard-'));
+    fs.mkdirSync(path.join(testDrive, 'PS2'));
+    const game = Buffer.alloc(3 * 1024 * 1024, 7);
+    fs.writeFileSync(path.join(testDrive, 'PS2', 'Copy Test.iso'), game);
+    process.env.TTDESK_TEST_DRIVES = testDrive;
+    process.env.FAKE_DEVICE_DIR = testDevice;
+    const driveId = testDrive.replace(/\\/g, '/');
+    const started = await call('transfer:start', 'FAKE1', { driveId, path: `${driveId}/PS2/Copy Test.iso`, console: 'ps2' });
+    assert.strictEqual(started.ok, true, started.error);
+    let job;
+    for (let i = 0; i < 300; i++) {
+      job = (await call('transfer:list')).value.find((j) => j.id === started.value.id);
+      if (job.status !== 'running') break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.strictEqual(job.status, 'done', JSON.stringify(job));
+    assert.deepStrictEqual([job.verify.method, job.verify.ok], ['sha256', true]);
+    assert.deepStrictEqual(fs.readFileSync(path.join(testDevice, 'Games', 'PS2', 'Copy Test.iso')), game);
+    assert.ok(!fs.existsSync(path.join(testDevice, 'Games', 'PS2', 'Copy Test.iso.ttpart')));
+    assert.ok(sent.some(([ch, p]) => ch === 'transfer:event' && p.id === job.id && p.status === 'done'));
+    // a second copy of the same game is refused: never overwrite
+    const again = await call('transfer:start', 'FAKE1', { driveId, path: `${driveId}/PS2/Copy Test.iso`, console: 'ps2' });
+    for (let i = 0; i < 300; i++) {
+      job = (await call('transfer:list')).value.find((j) => j.id === again.value.id);
+      if (job.status !== 'running') break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.deepStrictEqual([job.status, job.error], ['failed', 'exists']);
+    assert.strictEqual((await call('transfer:start', 'FAKE1', { driveId, path: '/etc/passwd', console: 'ps2' })).ok, false);
+    delete process.env.TTDESK_TEST_DRIVES;
+    delete process.env.FAKE_DEVICE_DIR;
+  }
+
   // TT Desk Gaming A6a: drives are listed with what is remembered; a scan only accepts a listed drive
   const dl = await call('drives:list');
   assert.strictEqual(dl.ok, true);

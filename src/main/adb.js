@@ -12,7 +12,8 @@ class Adb {
   }
 
   // Runs adb and resolves with { code, stdout, stderr }. Never rejects for a non-zero exit code.
-  run(args, { serial, timeout = 20000, binary = false } = {}) {
+  // signal (AbortSignal, optional) stops adb; the result then has aborted: true.
+  run(args, { serial, timeout = 20000, binary = false, signal = null } = {}) {
     const adb = this.path;
     if (!adb) return Promise.reject(new Error('adb not found'));
     const full = serial ? ['-s', serial, ...args] : args;
@@ -34,6 +35,17 @@ class Adb {
           resolve({ code: -1, stdout: binary ? Buffer.concat(out) : Buffer.concat(out).toString('utf8'), stderr: 'timeout', timedOut: true });
         }
       }, timeout);
+      if (signal) {
+        const onAbort = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          child.kill();
+          resolve({ code: -2, stdout: binary ? Buffer.concat(out) : Buffer.concat(out).toString('utf8'), stderr: 'aborted', aborted: true });
+        };
+        if (signal.aborted) onAbort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      }
       child.stdout.on('data', (d) => out.push(d));
       child.stderr.on('data', (d) => err.push(d));
       child.on('error', (e) => {

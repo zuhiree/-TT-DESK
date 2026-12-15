@@ -33,7 +33,17 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 - On Windows, every drive letter except the system drive is listed, including internal second disks.
 - A drive is recognised again by its name and size.
 - Drives that the computer cannot read (for example some Mac or Linux file systems on Windows) do not appear or show no games.
-- Copying to the phone is not available yet (A6b).
+
+## Copying games to the phone (A6b)
+
+- **Not yet tested with a real phone and drive** — tested with a fake phone (a temporary folder answering the same shell commands) and simulated copies in the window.
+- The check needs `sha256sum` on the phone (part of Android's toybox since Android 6). Without it the copy is kept and shown as "copied, not checked".
+- One copy at a time. Checking a large PS3 folder reads every file again on both sides, which takes extra minutes.
+- Speed depends on the USB cable and port; Wi-Fi connections are much slower for multi-gigabyte games.
+- Games go to `/sdcard/Games/<console>`. Emulators do not look there by themselves; add the folder in the emulator if the game is not listed.
+- Folders containing symbolic links: links are not copied from the computer side, so the check fails if `adb push` copies them.
+- If TT Desk closes during a copy, the `.ttpart` stays on the phone; the next copy of that game stops until it is removed. The phone's file manager can delete it (TT Desk only removes it from the copy card).
+- A game whose name already exists on the phone is never overwritten; rename or remove the one on the phone first.
 
 ## PS3 games (A5)
 

@@ -80,6 +80,48 @@ export function createMock() {
         x360: [{ path: `${id}/X360/Cloud Rally.iso`, size: 7838695424, title: 'Cloud Rally', fileTitle: 'Cloud Rally', serial: '5A5A0011', identifiedBy: 'disc' }],
       },
     })), 400)),
+    // TT Desk Gaming A6b demo copy: progress, check, done; "Cloud Rally" fails as if the drive was unplugged
+    'transfer:start': (serial, req) => {
+      const name = req.path.split('/').pop();
+      const dir = { ps2: 'PS2', ps3: 'PS3', xbox: 'Xbox', x360: 'Xbox360' }[req.console];
+      const dest = `/sdcard/Games/${dir}/${name}`;
+      const job = { id: `copy-${Date.now()}`, serial, console: req.console, title: req.title || name, source: req.path, isFolder: !!req.isFolder, dest, part: `${dest}.ttpart`,
+        totalBytes: req.isFolder ? 12884901888 : 1503238553, copiedBytes: 0, bytesPerSec: 0, phase: 'checking', status: 'running', error: null, verify: null, partLeft: false, fileCount: req.isFolder ? 1834 : 1, startedAt: Date.now() };
+      const fails = /Cloud Rally/.test(req.path);
+      const step = (patch, ms) => new Promise((res) => setTimeout(() => {
+        if (job.status !== 'running' && !patch.force) return res(false);
+        Object.assign(job, patch);
+        delete job.force;
+        emit('transfer:event', { ...job });
+        res(true);
+      }, ms));
+      (async () => {
+        await step({}, 50);
+        for (let i = 1; i <= 5; i++) {
+          if (!(await step({ phase: 'copying', partLeft: true, copiedBytes: Math.round((job.totalBytes * i) / 5), bytesPerSec: 41943040 }, 120))) return;
+          if (fails && i === 3) return step({ status: 'failed', error: 'drive-unplugged' }, 50);
+        }
+        if (!(await step({ phase: 'verifying' }, 150))) return;
+        step({ phase: 'done', status: 'done', partLeft: false, verify: { method: 'sha256', ok: true, files: job.fileCount } }, 200);
+      })();
+      window.__ttJob = job;
+      return { ...job };
+    },
+    'transfer:cancel': () => {
+      const job = window.__ttJob;
+      if (!job || job.status !== 'running') return false;
+      job.status = 'cancelled';
+      emit('transfer:event', { ...job });
+      return true;
+    },
+    'transfer:cleanup': () => {
+      const job = window.__ttJob;
+      if (!job || !job.partLeft) return false;
+      job.partLeft = false;
+      emit('transfer:event', { ...job });
+      return true;
+    },
+    'transfer:list': () => (window.__ttJob ? [{ ...window.__ttJob }] : []),
     'drives:forget': (key) => {
       (window.__ttForgot ||= []).push(key);
       return true;
