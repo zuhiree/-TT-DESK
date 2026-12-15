@@ -158,3 +158,16 @@ test('library search finds console games by disc ID and file location; running s
   assert.deepStrictEqual(L.filterEntries(list, { platform: 'playstation' }).length, 2);
   assert.deepStrictEqual(list.map((e) => e.running), [false, true]);
 });
+
+test('PS3 game folders use the emulator\'s folder recipe; no folder recipe = no start button', () => {
+  const folderGame = { path: '/sdcard/PS3/Moon Walker', isFolder: true, title: 'Moon Walker', serial: 'BLES99902', identifiedBy: 'ps3-folder' };
+  const both = { id: 'aps3e', name: 'aPS3e', pkg: 'aenu.aps3e', spec: { mode: 'extrauri:iso_uri' }, folderSpec: { mode: 'extra:game_dir' } };
+  const e = L.emulatedGameEntry(folderGame, { serial: 'S1', consoleId: 'ps3', platform: L.PLATFORM.PLAYSTATION, launcher: both });
+  assert.strictEqual(e.launch.spec.mode, 'extra:game_dir');
+  assert.strictEqual(e.isFolder, true);
+  const fileOnly = { ...both, folderSpec: null };
+  const e2 = L.emulatedGameEntry(folderGame, { serial: 'S1', consoleId: 'ps3', platform: L.PLATFORM.PLAYSTATION, launcher: fileOnly });
+  assert.strictEqual(e2.launch, null);
+  assert.strictEqual(e2.emulator, null);
+  assert.strictEqual(L.canTry(e2, { connectedSerial: 'S1' }), false);
+});

@@ -2,6 +2,14 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A5: PS3 games on the phone
+
+- The game search now also finds **PS3 games**: disc images (ISO with PS3_DISC.SFB) and game folders (disc layout with PS3_GAME, or hard-disk layout). Their **name and title ID** come from PARAM.SFO; PARAM.SFO files of other consoles are ignored.
+- **PS3 system software**: TT Desk finds PS3UPDAT.PUP files, checks the header and shows the version (for example 4.93). It only reports; the file is installed inside the emulator. If none is found, the card explains where to get it and has a button to PlayStation's official PS3 system software page. TT Desk never provides it.
+- **PlayStation page**: a PS3 games block like PS2's; **Game Library**: PS3 games under PlayStation with their own details.
+- **Starting a game** with ES-DE's rules: ARMSX3 gets the plain path in a `path` extra (folders and ISOs); aPS3e gets its own action with a plain `game_dir` path for folders or an `iso_uri` link for ISOs. Same validation as the other consoles.
+- 5 new tests (PARAM.SFO, system software file, launch commands, scan of a PS3 ISO + two folder layouts + system software file, folder recipe). `npm test`: 98/98.
+
 ## 2026-12-15 — A4: Xbox 360 and original Xbox games on the phone
 
 - **One game search** now finds PS2, Xbox and Xbox 360 games on the phone and SD card (`games:scan` returns all consoles).

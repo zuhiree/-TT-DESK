@@ -1,6 +1,6 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15 (A4). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+Last updated: 2026-12-15 (A5). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
 
 ## Gaming Center today (T01)
 
@@ -26,6 +26,14 @@ Last updated: 2026-12-15 (A4). Limits of the platforms and technologies found du
 - Sending games from the computer uses the existing drop-to-window copy (to the phone's Download folder) without a progress bar or checksum; verified copying comes with the external-drive library (A6).
 - One emulator window at a time: starting another game in the same emulator closes the previous game window.
 - "Supported" for a PS2 game only ever comes from your own "It works" on that phone.
+
+## PS3 games (A5)
+
+- Starting a game directly is untested on a real phone. Game folders are passed as plain paths (as ES-DE does), which TT Desk can do; aPS3e receives ISOs as a `file://` link.
+- ARMSX3's Google Play build is assumed to use the same start screen as its GitHub build; if not, the emulator opens without the game.
+- PSN packages (.pkg) and games installed inside an emulator are not listed. Some emulators need decrypted dumps or key files; TT Desk does not check this.
+- The PS3 system software must be installed inside each emulator; TT Desk only reports whether the file is on the phone.
+- PS3 emulation on Android is experimental and needs a powerful phone (see the emulators' minimums on the PlayStation page).
 
 ## Xbox and Xbox 360 games (A4)
 

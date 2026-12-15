@@ -62,11 +62,21 @@ export const EMULATORS = Object.freeze([
     get: { play: 'com.armsx3.play' }, files: FILES.PS3_FIRMWARE,
     req: { minSdk: 30, arm64: true, armv81: true, vulkan: [1, 1], ramGB: 8, gpu: { adreno: 650, mali: 'valhall' } },
     recommended: { minSdk: 33, ramGB: 12, gpu: { adreno: 740 } },
+    // ES-DE: no action, plain path of the game folder or ISO in a "path" extra. ES-DE lists only com.armsx3; the
+    // Google Play build (com.armsx3.play) is assumed to keep the same activity class (unverified; if it does not
+    // exist TT Desk opens the emulator instead).
+    launch: { action: null, mode: 'extra:path', activities: { 'com.armsx3': ['com.armsx2.Main'], 'com.armsx3.play': ['com.armsx2.Main'] } },
   },
   {
     id: 'aps3e', console: 'ps3', name: 'aPS3e', packages: ['aenu.aps3e', 'aenu.aps3e.premium'], license: null, maturity: 'experimental',
     get: { play: 'aenu.aps3e' }, files: FILES.PS3_FIRMWARE,
     req: null,
+    // ES-DE: own action; ISO as a "iso_uri" link, a game folder as a plain "game_dir" path
+    launch: {
+      action: 'aenu.intent.action.APS3E', mode: 'extrauri:iso_uri',
+      folder: { action: 'aenu.intent.action.APS3E', mode: 'extra:game_dir' },
+      activities: { 'aenu.aps3e': ['aenu.aps3e.EmulatorActivity'], 'aenu.aps3e.premium': ['aenu.aps3e.EmulatorActivity'] },
+    },
   },
   {
     id: 'hakux', console: 'xbox', name: 'hakuX', packages: ['com.rfandango.haku_x'], namePattern: /\bhaku\s?x\b/i, license: null, maturity: 'experimental',
@@ -226,11 +236,15 @@ export function playStoreUrl(pkg) {
 // ------------------------------------------------------------------ starting a game (A2)
 
 // The am-start recipe for an installed emulator package, or null when TT Desk knows no way to hand it a game.
-export function launchSpec(em, pkg) {
+// kind: 'file' (a disc image or game file) or 'folder' (a game folder, PS3); launch.folder overrides how a
+// folder is passed (null = the emulator cannot take folders).
+export function launchSpec(em, pkg, kind = 'file') {
   if (!em || !em.launch || !pkg) return null;
   const acts = em.launch.activities[pkg];
   if (!acts || !acts.length) return null;
-  return { components: acts.map((a) => `${pkg}/${a}`), action: em.launch.action, mode: em.launch.mode, clearTask: !!em.launch.clearTask };
+  const how = kind === 'folder' && em.launch.folder !== undefined ? em.launch.folder : em.launch;
+  if (!how) return null;
+  return { components: acts.map((a) => `${pkg}/${a}`), action: how.action, mode: how.mode, clearTask: !!em.launch.clearTask };
 }
 
 // Installed emulators for a console that TT Desk can start a game in, best first (installed + meets, then the rest).
@@ -240,7 +254,10 @@ export function gameLaunchers(consoleId, caps, appList = [], preferredId = null)
   if (!r || !r.emulators) return [];
   const out = r.emulators
     .filter((e) => e.installed && launchSpec(e.emulator, e.installed.pkg))
-    .map((e) => ({ id: e.emulator.id, name: e.emulator.name, pkg: e.installed.pkg, verdict: e.verdict, spec: launchSpec(e.emulator, e.installed.pkg) }));
+    .map((e) => ({
+      id: e.emulator.id, name: e.emulator.name, pkg: e.installed.pkg, verdict: e.verdict,
+      spec: launchSpec(e.emulator, e.installed.pkg), folderSpec: launchSpec(e.emulator, e.installed.pkg, 'folder'),
+    }));
   if (preferredId) out.sort((a, b) => (b.id === preferredId) - (a.id === preferredId));
   return out;
 }

@@ -138,8 +138,13 @@ test('launch recipes: ARMSX2 opens the file (VIEW + data), NetherSX2 takes bootP
   assert.strictEqual(K.launchSpec(armsx2, 'unknown.pkg'), null);
   // every package an emulator is detected by has a launch recipe, when the emulator has any
   for (const em of K.EMULATORS.filter((e) => e.launch)) for (const p of em.packages) assert.ok(K.launchSpec(em, p), `${em.id} ${p}`);
-  // PS3 is not done yet (A5): no recipe, so no PS3 game gets a start button
-  assert.ok(K.EMULATORS.filter((e) => e.console === 'ps3').every((e) => !e.launch));
+  // PS3 recipes (A5): ARMSX3 takes folders and ISOs the same way; aPS3e differs
+  const aps3e = K.EMULATORS.find((e) => e.id === 'aps3e');
+  assert.deepStrictEqual(K.launchSpec(aps3e, 'aenu.aps3e'), { components: ['aenu.aps3e/aenu.aps3e.EmulatorActivity'], action: 'aenu.intent.action.APS3E', mode: 'extrauri:iso_uri', clearTask: false });
+  assert.deepStrictEqual(K.launchSpec(aps3e, 'aenu.aps3e', 'folder').mode, 'extra:game_dir');
+  const armsx3 = K.EMULATORS.find((e) => e.id === 'armsx3');
+  assert.deepStrictEqual(K.launchSpec(armsx3, 'com.armsx3', 'folder'), K.launchSpec(armsx3, 'com.armsx3'));
+  assert.strictEqual(K.launchSpec(K.EMULATORS.find((e) => e.id === 'armsx2'), 'come.nanodata.armsx2', 'folder').mode, 'data'); // no override
   // Xbox 360 / Xbox recipes from ES-DE (A4)
   assert.deepStrictEqual(K.launchSpec(K.EMULATORS.find((e) => e.id === 'ax360e'), 'aenu.ax360e.free'),
     { components: ['aenu.ax360e.free/aenu.ax360e.EmulatorActivity'], action: 'aenu.intent.action.AX360E', mode: 'extrauri:game_uri', clearTask: false });
@@ -155,5 +160,5 @@ test('gameLaunchers: only installed emulators with a recipe; the user\'s choice 
   // without a capability scan the installed-apps list is enough to find the emulator
   assert.deepStrictEqual(K.gameLaunchers('ps2', null, [{ pkg: 'xyz.aethersx2.android', name: 'NetherSX2' }]).map((l) => l.pkg), ['xyz.aethersx2.android']);
   assert.deepStrictEqual(K.gameLaunchers('x360', { ...caps, packages: ['aenu.ax360e'] }).map((l) => l.id), ['ax360e']);
-  assert.deepStrictEqual(K.gameLaunchers('ps3', { ...caps, packages: ['aenu.aps3e'] }), []);
+  assert.deepStrictEqual(K.gameLaunchers('ps3', { ...caps, packages: ['aenu.aps3e'] }).map((l) => [l.id, l.spec.mode, l.folderSpec.mode]), [['aps3e', 'extrauri:iso_uri', 'extra:game_dir']]);
 });

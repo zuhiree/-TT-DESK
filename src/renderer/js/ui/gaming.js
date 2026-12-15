@@ -1,6 +1,6 @@
 // TT Desk Gaming — Gaming Center window.
 // Working sections: Gaming Home, Game Library, Android Gaming, PlayStation / Xbox (emulators on the phone,
-// PS2, Xbox and Xbox 360 games found on the phone), Controller Center (controllers on the computer), Settings.
+// PS2, PS3, Xbox and Xbox 360 games found on the phone), Controller Center (controllers on the computer), Settings.
 // Sections that are not built yet show an honest "not available yet" page with no buttons.
 import { state, on, emit } from '../store.js';
 import { t } from '../i18n.js';
@@ -75,13 +75,16 @@ let offs = [];
 let runningSig = '';
 // Device capability scan (TT Desk Gaming A1), cached per device
 const caps = { serial: null, data: null, loading: false, error: null };
-// Console games (PS2, Xbox, Xbox 360) and PS2 BIOS files found on the device (A2, A4), cached per device
+// Console games (PS2, PS3, Xbox, Xbox 360), PS2 BIOS and PS3 system software files found on the device
+// (A2, A4, A5), cached per device
 const games = { serial: null, data: null, loading: false, error: null };
 // Consoles whose games TT Desk finds and starts
-const GAME_CONSOLES = ['ps2', 'xbox', 'x360'];
-const CONSOLE_PLATFORM = { ps2: L.PLATFORM.PLAYSTATION, xbox: L.PLATFORM.XBOX, x360: L.PLATFORM.XBOX };
-const CONSOLE_PAGE = { ps2: 'playstation', xbox: 'xbox', x360: 'xbox' };
-const CONSOLE_SHORT = { ps2: 'PS2', xbox: 'Xbox', x360: 'Xbox 360' };
+const GAME_CONSOLES = ['ps2', 'ps3', 'xbox', 'x360'];
+const CONSOLE_PLATFORM = { ps2: L.PLATFORM.PLAYSTATION, ps3: L.PLATFORM.PLAYSTATION, xbox: L.PLATFORM.XBOX, x360: L.PLATFORM.XBOX };
+const CONSOLE_PAGE = { ps2: 'playstation', ps3: 'playstation', xbox: 'xbox', x360: 'xbox' };
+const CONSOLE_SHORT = { ps2: 'PS2', ps3: 'PS3', xbox: 'Xbox', x360: 'Xbox 360' };
+// Sony's official PS3 system software page (TT Desk never provides the file)
+const PS3_SYSTEM_SOFTWARE_URL = 'https://www.playstation.com/support/hardware/ps3/system-software/';
 
 export function isGamingOpen() {
   return !!(win && !win.closed);
@@ -454,7 +457,8 @@ function testSourceText(g) {
 function identifiedKey(g) {
   if (g.identifiedBy === 'folder') return 'gIdFolder';
   if (g.identifiedBy === 'xex-folder') return 'gIdXexFolder';
-  return { ps2: 'gIdDisc', xbox: 'gIdDiscXbox', x360: 'gIdDiscX360' }[g.console] || 'gIdDisc';
+  if (g.identifiedBy === 'ps3-folder') return 'gIdPs3Folder';
+  return { ps2: 'gIdDisc', ps3: 'gIdDiscPs3', xbox: 'gIdDiscXbox', x360: 'gIdDiscX360' }[g.console] || 'gIdDisc';
 }
 
 function renderEmulatedDetails(host, g) {
@@ -710,7 +714,7 @@ function consoleCard(r) {
 }
 
 const GAMES_SHOWN = 6;
-const NO_GAMES_KEY = { ps2: 'gNoPs2Games', xbox: 'gNoXboxGames', x360: 'gNoX360Games' };
+const NO_GAMES_KEY = { ps2: 'gNoPs2Games', ps3: 'gNoPs3Games', xbox: 'gNoXboxGames', x360: 'gNoX360Games' };
 
 // Games of one console found on the device, on its console card
 function gamesBlock(consoleId) {
@@ -732,6 +736,14 @@ function gamesBlock(consoleId) {
     bios = found.length
       ? `<div class="g-bios g-bios-ok">${icon('check', 14)}<div><b>${escapeHtml(t('gBiosFound', found.length))}</b><span class="g-path">${escapeHtml(found.map((b) => b.path).join(' · '))}</span><span>${escapeHtml(t('gBiosPoint'))}</span></div></div>`
       : `<div class="g-bios g-bios-none">${icon('info', 14)}<div><b>${escapeHtml(t('gBiosMissing'))}</b><span>${escapeHtml(t('gBiosHow'))}</span></div></div>`;
+  } else if (consoleId === 'ps3') {
+    // PS3 system software (PS3UPDAT.PUP): only reported, installed inside the emulator
+    const found = (g.firmware && g.firmware.ps3) || [];
+    const versions = [...new Set(found.map((f) => f.version).filter(Boolean))].join(', ');
+    bios = found.length
+      ? `<div class="g-bios g-bios-ok">${icon('check', 14)}<div><b>${escapeHtml(versions ? t('gPupFound', versions) : t('gPupFoundNoVer'))}</b><span class="g-path">${escapeHtml(found.map((f) => f.path).join(' · '))}</span><span>${escapeHtml(t('gPupInstall'))}</span></div></div>`
+      : `<div class="g-bios g-bios-none">${icon('info', 14)}<div><b>${escapeHtml(t('gPupMissing'))}</b><span>${escapeHtml(t('gPupHow'))}</span>
+          <button class="btn btn-small g-pup-page">${icon('external', 13)}${escapeHtml(t('gPupPage'))}</button></div></div>`;
   }
   const list = entries.length
     ? `<div class="g-rows">${entries.slice(0, GAMES_SHOWN).map((e) => `<div class="g-row"><div class="g-ico">${gameIcon(e)}</div>
@@ -748,6 +760,7 @@ function gamesBlock(consoleId) {
 
 function wireGames(body) {
   body.querySelectorAll('.g-find-games').forEach((b) => (b.onclick = () => scanGames(true)));
+  body.querySelectorAll('.g-pup-page').forEach((b) => (b.onclick = () => dd.invoke('shell:external', PS3_SYSTEM_SOFTWARE_URL)));
   body.querySelectorAll('.g-emu-select').forEach((sel) => {
     const consoleId = sel.dataset.console;
     sel.value = (launchersFor(consoleId)[0] || {}).id || '';

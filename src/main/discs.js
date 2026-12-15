@@ -5,6 +5,8 @@
 //  - XDVDFS reading (A4): Xbox and Xbox 360 discs. The game partition starts at 0 (XISO), 0xFD90000 (XGD2),
 //    0x2080000 (XGD3) or 0x18300000 (XGD1), checked in that order like XboxDev's extract-xiso; its sector 32 holds
 //    "MICROSOFT*XBOX*MEDIA". default.xbe in the root = Xbox, default.xex = Xbox 360.
+//  - PS3 (A5): PARAM.SFO (title, title ID, category) from a disc's PS3_GAME folder or a game folder on the
+//    device, and the official system software file PS3UPDAT.PUP ("SCEUF" header, version text in entry 0x100).
 //  - PS2 BIOS check: a real BIOS image starts with a ROMDIR table whose first entries are RESET and ROMDIR.
 //  - Safe "am start" command for launching a game in an emulator (validated, single-quoted arguments).
 
@@ -49,6 +51,8 @@ function classifyFile({ size, path }) {
   const ext = extOf(path);
   if (ext === 'bin' && BIOS_SIZES.has(size)) return 'bios';
   if (/(^|\/)default\.xex$/i.test(path)) return 'xex'; // Xbox 360 game extracted to a folder
+  if (/(^|\/)param\.sfo$/i.test(path)) return 'sfo'; // PS3 game folder (or another Sony console's)
+  if (ext === 'pup') return size >= 50 * 1024 * 1024 ? 'pup' : null; // PS3 system software
   if (DISC_EXT.has(ext)) return size >= 30 * 1024 * 1024 ? 'disc' : null;
   if (COMPRESSED_EXT.has(ext)) return PS2_FOLDER_HINT.test(dirOf(path)) ? 'folder' : null;
   return null;
@@ -152,8 +156,8 @@ function fileUri(p) {
 // The device-side scan: game discs (and compressed images) on shared storage and SD cards, plus BIOS candidates,
 // including the two PS2 emulators' own folders. One line per file: "size|/path".
 function scanCommand() {
-  const exts = ['iso', 'xiso', 'bin', 'img', 'mdf', 'nrg', 'chd', 'cso', 'zso', 'ciso', 'gz', 'isz'].map((e) => `-iname '*.${e}'`).join(' -o ');
-  const shared = `for d in /sdcard/ /storage/????-????/; do [ -d "$d" ] && find "$d" -maxdepth 5 -type f \\( \\( \\( ${exts} \\) -size +4000 \\) -o -iname default.xex \\) -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
+  const exts = ['iso', 'xiso', 'pup', 'bin', 'img', 'mdf', 'nrg', 'chd', 'cso', 'zso', 'ciso', 'gz', 'isz'].map((e) => `-iname '*.${e}'`).join(' -o ');
+  const shared = `for d in /sdcard/ /storage/????-????/; do [ -d "$d" ] && find "$d" -maxdepth 5 -type f \\( \\( \\( ${exts} \\) -size +4000 \\) -o -iname default.xex -o -iname PARAM.SFO \\) -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
   const appDirs = `for d in /sdcard/Android/data/xyz.aethersx2.android/files /sdcard/Android/data/come.nanodata.armsx2/files; do [ -d "$d" ] && find "$d" -maxdepth 3 -type f -iname '*.bin' -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
   return `${shared}; ${appDirs}; true`;
 }
@@ -240,13 +244,73 @@ function parseXex(buf) {
   return { titleId: null };
 }
 
-const ALLOWED_ACTIONS = new Set(['android.intent.action.VIEW', 'android.intent.action.MAIN', 'aenu.intent.action.AX360E']);
+// ------------------------------------------------------------------ PS3: PARAM.SFO and PS3UPDAT.PUP
+
+// PARAM.SFO -> { TITLE, TITLE_ID, CATEGORY, ... } (strings and integers), or null
+function parseSfo(buf) {
+  if (!buf || buf.length < 20 || buf.readUInt32LE(0) !== 0x46535000) return null; // "\0PSF"
+  const keyTable = buf.readUInt32LE(8);
+  const dataTable = buf.readUInt32LE(12);
+  const count = Math.min(buf.readUInt32LE(16), 256);
+  if (keyTable < 20 || keyTable > dataTable || dataTable > buf.length) return null;
+  const out = {};
+  for (let i = 0; i < count; i++) {
+    const at = 20 + i * 16;
+    if (at + 16 > keyTable) break;
+    const keyOff = keyTable + buf.readUInt16LE(at);
+    const fmt = buf.readUInt16LE(at + 2);
+    const len = buf.readUInt32LE(at + 4);
+    const dataOff = dataTable + buf.readUInt32LE(at + 12);
+    const keyEnd = buf.indexOf(0, keyOff);
+    if (keyOff >= dataTable || keyEnd < 0 || dataOff + len > buf.length) continue;
+    const key = buf.toString('latin1', keyOff, keyEnd);
+    if (fmt === 0x0404 && len >= 4) out[key] = buf.readUInt32LE(dataOff);
+    else out[key] = buf.toString('utf8', dataOff, dataOff + len).replace(/\u0000[\s\S]*$/, '').trim();
+  }
+  return out;
+}
+
+// PS3 games: disc game (DG) or hard-disk game (HG); PS3_SYSTEM_VER is only in PS3 PARAM.SFO files
+function isPs3Sfo(sfo) {
+  return !!sfo && (sfo.CATEGORY === 'DG' || sfo.CATEGORY === 'HG') && typeof sfo.PS3_SYSTEM_VER === 'string' && !!sfo.TITLE_ID;
+}
+
+// Folder to hand to the emulator: the one that holds PS3_GAME (disc layout), or the SFO's own folder (HDD layout)
+function ps3GameFolder(sfoPath) {
+  const parts = String(sfoPath).split('/');
+  parts.pop();
+  if (parts.length && parts[parts.length - 1].toUpperCase() === 'PS3_GAME') parts.pop();
+  return parts.join('/');
+}
+
+// PS3UPDAT.PUP header -> { entries: [{ id, offset, length }] } or null. Header: "SCEUF\0\0\0", then big-endian
+// package version, image version, file count, header length, data length; 32-byte file entries from 0x30.
+function parsePupHeader(buf) {
+  if (!buf || buf.length < 0x30 || buf.toString('latin1', 0, 8) !== 'SCEUF\u0000\u0000\u0000') return null;
+  const count = Math.min(Number(buf.readBigUInt64BE(0x18)), 64);
+  const entries = [];
+  for (let i = 0; i < count; i++) {
+    const at = 0x30 + i * 0x20;
+    if (at + 0x18 > buf.length) break;
+    entries.push({ id: Number(buf.readBigUInt64BE(at)), offset: Number(buf.readBigUInt64BE(at + 8)), length: Number(buf.readBigUInt64BE(at + 16)) });
+  }
+  return { entries };
+}
+
+// Entry 0x100 is the version text ("4.93\n")
+function pupVersionText(text) {
+  const v = String(text || '').split('\n')[0].trim();
+  return /^\d+\.\d+/.test(v) ? v : null;
+}
+
+const ALLOWED_ACTIONS = new Set(['android.intent.action.VIEW', 'android.intent.action.MAIN', 'aenu.intent.action.AX360E', 'aenu.intent.action.APS3E']);
 // Only emulator apps TT Desk knows how to hand a game to can be started this way (kept in step with the launch
 // recipes in src/renderer/js/gaming/consoles.js; a test checks that).
 const EMULATOR_PACKAGES = new Set([
   'come.nanodata.armsx2', 'com.armsx2', 'com.armsx2.nightly', 'come.nanodata.armsx2.debug',
   'xyz.aethersx2.android', 'xyz.aethersx2.tturnip', 'xyz.aethersx2.cturnip',
   'aenu.ax360e', 'aenu.ax360e.free', 'xendroid.compose', 'com.rfandango.haku_x', 'com.izzy2lost.x1box',
+  'com.armsx3', 'com.armsx3.play', 'aenu.aps3e', 'aenu.aps3e.premium',
 ]);
 
 // "am start" for launching a game in an emulator. Throws on anything that does not validate.
@@ -277,6 +341,7 @@ function launchFailed(output) {
 module.exports = {
   SECTOR, RAW_SECTOR, LAYOUTS, BIOS_SIZES, EMULATOR_PACKAGES, XDVDFS_OFFSETS, ALLOWED_ACTIONS,
   parseXdvdfsVolume, parseXdvdfsDirectory, classifyXdvdfsRoot, parseXbe, parseXex, xboxTitleId,
+  parseSfo, isPs3Sfo, ps3GameFolder, parsePupHeader, pupVersionText,
   extOf, parseFindStat, classifyFile, detectLayout, userData, parsePvd, parseDirectory, parseSystemCnf, classifyRoot,
   titleFromPath, looksLikePs2Bios, shQuote, isSafeDevicePath, fileUri, scanCommand, ddCommand, buildLaunchCommand, launchFailed,
 };

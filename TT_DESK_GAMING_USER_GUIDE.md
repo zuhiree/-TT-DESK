@@ -42,6 +42,12 @@ The game runs on the phone; the phone also encodes the picture that TT Desk show
 
 The **Android Gaming** page also shows the phone's gaming capabilities.
 
+### PS3 games on your phone
+
+1. Put your own PS3 games on the phone or SD card: a disc image (ISO) or a game folder (the folder that contains PS3_GAME, or a hard-disk game folder with PARAM.SFO).
+2. Install ARMSX3 or aPS3e from the PlayStation page, and install the official PS3 system software inside the emulator. TT Desk shows whether a PS3UPDAT.PUP file is on the phone and its version; if not, **Official PS3 system software page** opens PlayStation's download page. TT Desk never provides it.
+3. Open **PlayStation** in the Gaming Center: the PS3 card lists your games with their names and title IDs. Click **Try**, then mark the result in the Game Library.
+
 ### Xbox and Xbox 360 games on your phone
 
 1. Put your own Xbox or Xbox 360 game images (ISO or XISO, from discs you own) on the phone or its SD card, for example by dropping them onto a TT Desk window. Extracted Xbox 360 games (a folder with **default.xex**) are found too.

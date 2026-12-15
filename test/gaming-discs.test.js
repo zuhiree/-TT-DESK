@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const D = require('../src/main/discs');
 const { GameScanner } = require('../src/main/games');
 
-const { buildIso, toRaw, biosImage, xbeImage, xexImage, buildXdvdfs } = require('./iso-helper');
+const { buildIso, toRaw, biosImage, xbeImage, xexImage, buildXdvdfs, sfoImage, pupImage } = require('./iso-helper');
 
 const PS2_CNF = 'BOOT2 = cdrom0:\\SLUS_209.46;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n';
 const PS1_CNF = 'BOOT = cdrom:\\SCUS_944.26;1\r\nTCB = 4\r\n';
@@ -212,4 +212,59 @@ test('scanAll finds Xbox ISOs (XISO and XGD1 offset), Xbox 360 ISOs (XGD3 offset
 test('Xbox launch goes through the same validated path', async () => {
   const r = await new GameScanner(fakeDevice({})).launch('S1', { components: ['xendroid.compose/.EmulatorHostActivity'], action: null, mode: 'data', path: '/sdcard/X360/g.iso', displayId: 2 });
   assert.strictEqual(r.component, 'xendroid.compose/.EmulatorHostActivity');
+});
+
+// ---------------------------------------------------------------- A5: PS3
+
+const PS3_SFO = { CATEGORY: 'DG', PS3_SYSTEM_VER: '04.1100', TITLE: 'Space Racer', TITLE_ID: 'BLUS99901' };
+
+test('PARAM.SFO: strings read, PS3 told apart from other consoles', () => {
+  const sfo = D.parseSfo(sfoImage(PS3_SFO));
+  assert.deepStrictEqual(sfo, PS3_SFO);
+  assert.strictEqual(D.isPs3Sfo(sfo), true);
+  assert.strictEqual(D.isPs3Sfo(D.parseSfo(sfoImage({ CATEGORY: 'gd', TITLE: 'Vita game', TITLE_ID: 'PCSE00001' }))), false);
+  assert.strictEqual(D.isPs3Sfo(D.parseSfo(sfoImage({ CATEGORY: 'HG', PS3_SYSTEM_VER: '03.5500', TITLE: 'Game', TITLE_ID: 'NPUB30001' }))), true);
+  assert.strictEqual(D.parseSfo(Buffer.from('not an sfo file')), null);
+  assert.strictEqual(D.ps3GameFolder('/sdcard/PS3/Space Racer/PS3_GAME/PARAM.SFO'), '/sdcard/PS3/Space Racer');
+  assert.strictEqual(D.ps3GameFolder('/sdcard/PS3/NPUB30001/PARAM.SFO'), '/sdcard/PS3/NPUB30001');
+});
+
+test('PS3UPDAT.PUP: header and version entry', () => {
+  const head = D.parsePupHeader(pupImage('4.93', 0x2000));
+  assert.deepStrictEqual(head, { entries: [{ id: 0x100, offset: 0x1000, length: 5 }] });
+  assert.strictEqual(D.pupVersionText('4.93\n'), '4.93');
+  assert.strictEqual(D.pupVersionText('hello'), null);
+  assert.strictEqual(D.parsePupHeader(Buffer.alloc(0x40)), null);
+  assert.strictEqual(D.classifyFile({ size: 200 * 1024 * 1024, path: '/sdcard/PS3/UPDATE/PS3UPDAT.PUP' }), 'pup');
+  assert.strictEqual(D.classifyFile({ size: 1024, path: '/sdcard/x.pup' }), null);
+  assert.strictEqual(D.classifyFile({ size: 1024, path: '/sdcard/PS3/G/PS3_GAME/PARAM.SFO' }), 'sfo');
+});
+
+test('launch command: PS3 (ARMSX3 path extra, aPS3e game_dir / iso_uri)', () => {
+  assert.strictEqual(D.buildLaunchCommand({ component: 'com.armsx3/com.armsx2.Main', action: null, mode: 'extra:path', path: '/sdcard/PS3/Space Racer' }),
+    "am start -n 'com.armsx3/com.armsx2.Main' --es path '/sdcard/PS3/Space Racer'");
+  assert.strictEqual(D.buildLaunchCommand({ component: 'aenu.aps3e/aenu.aps3e.EmulatorActivity', action: 'aenu.intent.action.APS3E', mode: 'extra:game_dir', path: '/sdcard/PS3/Space Racer' }),
+    "am start -n 'aenu.aps3e/aenu.aps3e.EmulatorActivity' -a aenu.intent.action.APS3E --es game_dir '/sdcard/PS3/Space Racer'");
+  assert.strictEqual(D.buildLaunchCommand({ component: 'aenu.aps3e/aenu.aps3e.EmulatorActivity', action: 'aenu.intent.action.APS3E', mode: 'extrauri:iso_uri', path: '/sdcard/PS3/r.iso' }),
+    "am start -n 'aenu.aps3e/aenu.aps3e.EmulatorActivity' -a aenu.intent.action.APS3E --es iso_uri 'file:///sdcard/PS3/r.iso'");
+});
+
+test('scanAll finds PS3 disc images, PS3 game folders and the system software file; skips other SFO files', async () => {
+  const pad = 40 * 1024 * 1024 / 2048;
+  const files = {
+    '/sdcard/PS3/Space Racer.iso': buildIso([{ name: 'PS3_DISC.SFB', data: 'sfb' }, { name: 'PS3_GAME/PARAM.SFO', data: sfoImage(PS3_SFO) }], { minSectors: pad }),
+    '/sdcard/PS3/Moon Walker/PS3_GAME/PARAM.SFO': sfoImage({ CATEGORY: 'DG', PS3_SYSTEM_VER: '04.2000', TITLE: 'Moon Walker', TITLE_ID: 'BLES99902' }),
+    '/sdcard/PS3/NPUB30001/PARAM.SFO': sfoImage({ CATEGORY: 'HG', PS3_SYSTEM_VER: '03.5500', TITLE: 'Tiny Game', TITLE_ID: 'NPUB30001' }),
+    '/sdcard/Vita/sce_sys/PARAM.SFO': sfoImage({ CATEGORY: 'gd', TITLE: 'Vita game', TITLE_ID: 'PCSE00001' }),
+    '/sdcard/PS3/UPDATE/PS3UPDAT.PUP': pupImage('4.93'),
+    '/sdcard/Download/fake.pup': Buffer.alloc(60 * 1024 * 1024),
+  };
+  const r = await new GameScanner(fakeDevice(files)).scanAll('S1');
+  assert.deepStrictEqual(r.consoles.ps3.map((g) => [g.title, g.serial, g.identifiedBy, g.path, !!g.isFolder]), [
+    ['Moon Walker', 'BLES99902', 'ps3-folder', '/sdcard/PS3/Moon Walker', true],
+    ['Space Racer', 'BLUS99901', 'disc', '/sdcard/PS3/Space Racer.iso', false],
+    ['Tiny Game', 'NPUB30001', 'ps3-folder', '/sdcard/PS3/NPUB30001', true],
+  ]);
+  assert.deepStrictEqual(r.firmware.ps3.map((f) => [f.name, f.version]), [['PS3UPDAT.PUP', '4.93']]);
+  assert.strictEqual(r.consoles.ps2.length, 0);
 });

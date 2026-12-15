@@ -251,3 +251,22 @@ ES-DE extensions: Xbox 360 `.iso .xex .zar` and folders; Xbox `.iso .xiso`.
 **Xenra / Xanite.** Reviewers found its first release (August 2025) had no working emulation; Xbox 360 support was added in v0.3.0 and v0.5.0 moved to a new package name. Left out until it has an established track record.
 
 Sources: multimedia.cx "Xbox DVD Filesystem Details" (XDVDFS v0.2) · xboxdevwiki.net XISO · free60.org GDFX · github.com/XboxDev/extract-xiso · Android Authority (aX360e on Google Play, XenDroid, Xanite) · Notebookcheck (Xanite) · newreleases.io (Xenra v0.3.0, v0.5.0).
+
+## 16. PS3 games (A5)
+
+**Launch rules** (ES-DE Android, mirror commit `15e1b23`). System `ps3`, extensions `.iso .ps3` (a `.ps3` folder is a game folder):
+
+| Command (ES-DE label) | Intent |
+|---|---|
+| aPS3e Directory | `aenu.aps3e(.premium)/aenu.aps3e.EmulatorActivity`, action `aenu.intent.action.APS3E`, extra `game_dir` = plain path |
+| aPS3e ISO | same component and action, extra `iso_uri` = storage-access link |
+| ARMSX3 Directory or ISO | `com.armsx3/com.armsx2.Main`, no action, extra `path` = plain path |
+| aPS3e / ARMSX3 Game Serial | game already installed inside the emulator (not used by TT Desk) |
+
+Plain paths (`%ROM%`) are what TT Desk can pass over adb, so for PS3 the hand-over matches ES-DE except for aPS3e ISOs.
+
+**PARAM.SFO** (RPCS3 `rpcs3/Loader/PSF.cpp`, commit `33afa21`): little-endian header "\0PSF", version, key-table offset, data-table offset, entry count; 16-byte entries (key offset u16, format u16 — 0x0204 string, 0x0004 raw, 0x0404 integer — length, max length, data offset). PS3 games have CATEGORY DG (disc) or HG (hard disk), a TITLE, a TITLE_ID and PS3_SYSTEM_VER. On a disc it is `PS3_GAME/PARAM.SFO`.
+
+**PS3UPDAT.PUP** (RPCS3 `rpcs3/Loader/PUP.h/.cpp`): magic "SCEUF\0\0\0", then big-endian package version, image version, file count, header length, data length; 32-byte file entries (id, offset, length) from 0x30. Entry 0x100 is the version text; RPCS3 reads it the same way. Sony publishes the file on its PS3 system software page (latest 4.93 when checked) and asks that it be saved as PS3UPDAT.PUP.
+
+Sources: ES-DE `es_systems.xml` / `es_find_rules.xml` · RPCS3 `PSF.cpp`, `PUP.cpp`, `main_window.cpp` · playstation.com PS3 system software update page.

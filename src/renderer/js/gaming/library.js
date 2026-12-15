@@ -147,8 +147,11 @@ export function testKey(serial, consoleId, path) {
 // One game file found on the device (src/main/games.js scanPs2) -> one library entry.
 // launcher: { id, name, pkg, spec } of the emulator that will run it, or null when none is installed.
 // test: { result: 'works' | 'fails', emulator, at } recorded by the user, or null.
-export function emulatedGameEntry(game, { serial, consoleId, platform, device = null, launcher = null, test = null, running = false } = {}) {
+export function emulatedGameEntry(game, { serial, consoleId, platform, device = null, launcher: emu = null, test = null, running = false } = {}) {
   if (!game || !game.path || !serial || !consoleId) return null;
+  // a game folder (PS3) needs an emulator that takes folders
+  const spec = emu ? (game.isFolder ? emu.folderSpec : emu.spec) : null;
+  const launcher = spec ? emu : null;
   const d = device || {};
   let status = STATUS.NOT_TESTED;
   if (test && test.result === TEST.WORKS) status = STATUS.SUPPORTED;
@@ -173,7 +176,8 @@ export function emulatedGameEntry(game, { serial, consoleId, platform, device = 
     storage: { kind: 'android-device', serial, deviceName: d.model || serial, location: game.path, size: game.size || null },
     controls: { keyboardMouse: 'available', gamepad: 'send-from-window' },
     emulator: launcher ? { id: launcher.id, name: launcher.name, pkg: launcher.pkg } : null,
-    launch: launcher ? { kind: LAUNCH.EMULATOR, serial, console: consoleId, emulatorId: launcher.id, pkg: launcher.pkg, path: game.path, spec: launcher.spec } : null,
+    launch: launcher ? { kind: LAUNCH.EMULATOR, serial, console: consoleId, emulatorId: launcher.id, pkg: launcher.pkg, path: game.path, spec } : null,
+    isFolder: !!game.isFolder,
     running: !!running,
     system: false,
     icon: null,

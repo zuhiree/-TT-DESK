@@ -1,7 +1,7 @@
 'use strict';
 // TT Desk Gaming — finds console games and BIOS files on the Android device and launches games in emulators.
 // Reads only the few sectors needed to identify a disc (adb exec-out dd), never the whole file.
-// PS2 (A2), Xbox and Xbox 360 (A4) in one search.
+// PS2 (A2), Xbox and Xbox 360 (A4), PS3 (A5) in one search.
 const D = require('./discs');
 
 const MAX_DISC_PROBES = 150;
@@ -41,12 +41,49 @@ class GameScanner {
     const count = Math.max(1, Math.min(MAX_ROOT_SECTORS, Math.ceil(pvd.rootSize / D.SECTOR)));
     const root = D.parseDirectory(D.userData(await this.read(serial, path, layout.sectorSize, pvd.rootLba, count), layout));
     const rootKind = D.classifyRoot(root);
-    if (rootKind === 'ps3') return { kind: 'ps3', serial: null, volumeId: pvd.volumeId };
+    if (rootKind === 'ps3') return this.probePs3Disc(serial, path, layout, root, pvd);
     if (rootKind !== 'system-cnf') return { kind: 'other', serial: null, volumeId: pvd.volumeId };
     const cnf = root.find((e) => e.name === 'SYSTEM.CNF');
     const data = D.userData(await this.read(serial, path, layout.sectorSize, cnf.lba, 1), layout);
     const parsed = D.parseSystemCnf(data.toString('latin1', 0, Math.min(cnf.size, data.length)));
     return { kind: parsed.kind === 'unknown' ? 'other' : parsed.kind, serial: parsed.serial, volumeId: pvd.volumeId };
+  }
+
+  // PS3 disc image: PS3_GAME/PARAM.SFO gives the title and title ID
+  async probePs3Disc(serial, path, layout, root, pvd) {
+    const out = { kind: 'ps3', serial: null, volumeId: pvd.volumeId, discTitle: null };
+    const dir = root.find((e) => e.dir && e.name === 'PS3_GAME');
+    if (!dir) return out;
+    const count = Math.max(1, Math.min(MAX_ROOT_SECTORS, Math.ceil(dir.size / D.SECTOR)));
+    const entries = D.parseDirectory(D.userData(await this.read(serial, path, layout.sectorSize, dir.lba, count), layout));
+    const sfoEntry = entries.find((e) => e.name === 'PARAM.SFO');
+    if (!sfoEntry) return out;
+    const sectors = Math.max(1, Math.min(8, Math.ceil(sfoEntry.size / D.SECTOR)));
+    const sfo = D.parseSfo(D.userData(await this.read(serial, path, layout.sectorSize, sfoEntry.lba, sectors), layout).subarray(0, sfoEntry.size));
+    if (sfo) {
+      out.serial = sfo.TITLE_ID || null;
+      out.discTitle = sfo.TITLE || null;
+    }
+    return out;
+  }
+
+  // PARAM.SFO file in a game folder on the device
+  async probeSfoFile(serial, path, size) {
+    const buf = await this.read(serial, path, D.SECTOR, 0, Math.max(1, Math.min(8, Math.ceil((size || 2048) / D.SECTOR))));
+    return D.parseSfo(buf.subarray(0, size || buf.length));
+  }
+
+  // PS3UPDAT.PUP: header, then the version text (entry 0x100)
+  async probePup(serial, path) {
+    const head = D.parsePupHeader(await this.read(serial, path, D.SECTOR, 0, 2));
+    if (!head) return null;
+    const v = head.entries.find((e) => e.id === 0x100);
+    if (!v || v.length <= 0 || v.length > 256) return { version: null };
+    const first = Math.floor(v.offset / D.SECTOR);
+    const last = Math.floor((v.offset + v.length - 1) / D.SECTOR);
+    const data = await this.read(serial, path, D.SECTOR, first, last - first + 1);
+    const start = v.offset - first * D.SECTOR;
+    return { version: D.pupVersionText(data.toString('latin1', start, start + v.length)) };
   }
 
   // Xbox / Xbox 360: find the game partition, read its root directory, then the game's executable header
@@ -80,12 +117,14 @@ class GameScanner {
   }
 
   // Console games and PS2 BIOS files on the device, in one search.
-  // → { consoles: { ps2: [game], xbox: [game], x360: [game] }, bios: { ps2: [file] }, skipped, scannedAt }
+  // → { consoles: { ps2, xbox, x360, ps3: [game] }, bios: { ps2: [file] }, firmware: { ps3: [file] }, skipped, scannedAt }
   async scanAll(serial) {
     const out = await this.adb.shell(serial, D.scanCommand(), { timeout: 180000 });
     const files = D.parseFindStat(out);
-    const consoles = { ps2: [], xbox: [], x360: [] };
+    const consoles = { ps2: [], xbox: [], x360: [], ps3: [] };
     const bios = { ps2: [] };
+    const firmware = { ps3: [] };
+    const ps3Folders = new Set();
     const skipped = { ps1: 0, ps3: 0, other: 0, unreadable: 0, limit: 0 };
     let discProbes = 0;
     let biosProbes = 0;
@@ -118,12 +157,23 @@ class GameScanner {
         }
         const folder = f.path.split('/').slice(-2, -1)[0] || 'default';
         consoles.x360.push({ path: f.path, size: f.size, title: D.titleFromPath(`${folder}.x`), fileTitle: folder, serial: r.titleId, volumeId: null, identifiedBy: 'xex-folder' });
+      } else if (cls === 'sfo') {
+        const folder = D.ps3GameFolder(f.path);
+        if (ps3Folders.has(folder) || ps3Folders.size >= MAX_DISC_PROBES) continue;
+        const sfo = await this.probeSfoFile(serial, f.path, f.size).catch(() => null);
+        if (!D.isPs3Sfo(sfo)) continue; // another console's PARAM.SFO, or unreadable
+        ps3Folders.add(folder);
+        const name = folder.split('/').pop() || folder;
+        consoles.ps3.push({ path: folder, isFolder: true, size: null, title: sfo.TITLE || name, fileTitle: name, serial: sfo.TITLE_ID, volumeId: null, identifiedBy: 'ps3-folder' });
+      } else if (cls === 'pup') {
+        const r = await this.probePup(serial, f.path).catch(() => null);
+        if (r) firmware.ps3.push({ path: f.path, size: f.size, name: f.path.split('/').pop(), version: r.version });
       } else if (cls === 'folder') {
         consoles.ps2.push({ path: f.path, size: f.size, title: D.titleFromPath(f.path), fileTitle: D.titleFromPath(f.path), serial: null, volumeId: null, identifiedBy: 'folder' });
       }
     }
     for (const list of Object.values(consoles)) list.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-    return { consoles, bios, skipped, scannedAt: new Date().toISOString() };
+    return { consoles, bios, firmware, skipped, scannedAt: new Date().toISOString() };
   }
 
   // Starts a game in an emulator. spec: { components: [...], action, mode, path, displayId, clearTask }

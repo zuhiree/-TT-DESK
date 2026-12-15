@@ -17,12 +17,15 @@ function dirRecord(name, lba, size, isDir) {
   return r;
 }
 
+// files: [{ name, data }]; a name like 'PS3_GAME/PARAM.SFO' puts the file in a sub-directory (one level)
 function buildIso(files, { volumeId = 'TEST_DISC', minSectors = 0 } = {}) {
   const S = 2048;
   const rootLba = 20;
   let next = 21;
+  const subdirs = [...new Set(files.filter((f) => f.name.includes('/')).map((f) => f.name.split('/')[0]))];
+  const dirLba = new Map(subdirs.map((d) => [d, next++]));
   const placed = files.map((f) => {
-    const data = Buffer.from(f.data, 'latin1');
+    const data = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data, 'latin1');
     const e = { name: f.name, lba: next, data };
     next += Math.max(1, Math.ceil(data.length / S));
     return e;
@@ -40,8 +43,15 @@ function buildIso(files, { volumeId = 'TEST_DISC', minSectors = 0 } = {}) {
   const term = img.subarray(17 * S, 18 * S);
   term[0] = 255;
   term.write('CD001', 1, 'latin1');
-  const recs = [dirRecord('\u0000', rootLba, S, true), dirRecord('\u0001', rootLba, S, true), ...placed.map((p) => dirRecord(`${p.name};1`, p.lba, p.data.length, false))];
+  const top = placed.filter((p) => !p.name.includes('/'));
+  const recs = [dirRecord('\u0000', rootLba, S, true), dirRecord('\u0001', rootLba, S, true),
+    ...subdirs.map((d) => dirRecord(d, dirLba.get(d), S, true)), ...top.map((p) => dirRecord(`${p.name};1`, p.lba, p.data.length, false))];
   Buffer.concat(recs).copy(img, rootLba * S);
+  for (const d of subdirs) {
+    const inner = placed.filter((p) => p.name.startsWith(`${d}/`));
+    Buffer.concat([dirRecord('\u0000', dirLba.get(d), S, true), dirRecord('\u0001', rootLba, S, true),
+      ...inner.map((p) => dirRecord(`${p.name.split('/')[1]};1`, p.lba, p.data.length, false))]).copy(img, dirLba.get(d) * S);
+  }
   for (const p of placed) p.data.copy(img, p.lba * S);
   return img;
 }
@@ -126,4 +136,53 @@ function buildXdvdfs(files, { partitionOffset = 0 } = {}) {
   return img;
 }
 
-module.exports = { buildIso, toRaw, biosImage, dirRecord, xbeImage, xexImage, buildXdvdfs };
+// ---------------------------------------------------------------- PS3, synthetic
+
+// PARAM.SFO with string entries (and PS3_SYSTEM_VER, which PS3 files have)
+function sfoImage(fields) {
+  const entries = Object.entries(fields);
+  const keys = Buffer.concat(entries.map(([k]) => Buffer.from(`${k}\u0000`, 'latin1')));
+  const keyTablePadded = Buffer.concat([keys, Buffer.alloc((4 - (keys.length % 4)) % 4)]);
+  const datas = entries.map(([, v]) => {
+    const b = Buffer.from(`${v}\u0000`, 'utf8');
+    const max = Math.ceil(b.length / 4) * 4;
+    return Buffer.concat([b, Buffer.alloc(max - b.length)]);
+  });
+  const indexSize = entries.length * 16;
+  const keyTable = 20 + indexSize;
+  const dataTable = keyTable + keyTablePadded.length;
+  const head = Buffer.alloc(20);
+  head.writeUInt32LE(0x46535000, 0);
+  head.writeUInt32LE(0x101, 4);
+  head.writeUInt32LE(keyTable, 8);
+  head.writeUInt32LE(dataTable, 12);
+  head.writeUInt32LE(entries.length, 16);
+  const index = Buffer.alloc(indexSize);
+  let keyOff = 0;
+  let dataOff = 0;
+  entries.forEach(([k, v], i) => {
+    index.writeUInt16LE(keyOff, i * 16);
+    index.writeUInt16LE(0x0204, i * 16 + 2);
+    index.writeUInt32LE(Buffer.byteLength(`${v}\u0000`, 'utf8'), i * 16 + 4);
+    index.writeUInt32LE(datas[i].length, i * 16 + 8);
+    index.writeUInt32LE(dataOff, i * 16 + 12);
+    keyOff += k.length + 1;
+    dataOff += datas[i].length;
+  });
+  return Buffer.concat([head, index, keyTablePadded, ...datas]);
+}
+
+// PS3UPDAT.PUP-like file: SCEUF header, one entry 0x100 holding the version text
+function pupImage(version = '4.93', size = 60 * 1024 * 1024) {
+  const b = Buffer.alloc(size);
+  b.write('SCEUF\u0000\u0000\u0000', 0, 'latin1');
+  b.writeBigUInt64BE(1n, 0x08);
+  b.writeBigUInt64BE(1n, 0x18); // file count
+  b.writeBigUInt64BE(0x100n, 0x30); // entry id
+  b.writeBigUInt64BE(0x1000n, 0x38); // data offset
+  b.writeBigUInt64BE(BigInt(version.length + 1), 0x40);
+  b.write(`${version}\n`, 0x1000, 'latin1');
+  return b;
+}
+
+module.exports = { buildIso, toRaw, biosImage, dirRecord, xbeImage, xexImage, buildXdvdfs, sfoImage, pupImage };
