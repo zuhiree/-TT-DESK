@@ -104,7 +104,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-A Performance Center for the phone while playing and streaming (T06). See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Keeping a stream going through short network drops (T08c). See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 
@@ -132,3 +132,14 @@ If TT Desk says it cannot save keys securely (Linux without a keyring), start GN
 5. Press **Stop** to end. Closing the game window also ends the stream.
 
 The stream carries the phone's sound (Android 11+) in sync with the picture; the live card shows a level meter. Everything the phone plays goes into the stream, so silence notifications first. If the sound stops on the phone while you stream, turn on "Keep playing audio on the device too" in Settings (Android 13+) or the phone sound on this computer. Start with a private or unlisted stream to check how it looks. Don't resize the game window while live — the picture keeps its size.
+
+## Performance Center
+
+Open **Gaming Center → Performance Center** while you play or stream. Every 2 seconds TT Desk shows what your phone reports:
+
+- **Heat** — Android's own thermal status ("None" means the phone is not slowing down; "Severe" or worse means games and streams will stutter) and the phone's temperature sensors.
+- **Battery** — level, charging, temperature. Above 40 °C it is warm, above 45 °C hot: if you can, stop charging while you play.
+- **Processor** — how busy it is, each core's speed, and whether the phone is holding cores below their top speed.
+- **Memory**, **Graphics** (Snapdragon phones), and the **frames per second** TT Desk receives for each game window.
+
+Warnings appear at the top. If something shows "not readable", your phone does not share it with computers.

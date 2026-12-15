@@ -143,6 +143,15 @@ test('main process boots and answers IPC', async () => {
   assert.strictEqual((await call('keys:save', 'not an object')).error, 'bad-platform');
   assert.strictEqual((await call('keys:remove', savedKey.value.id)).value, true);
   assert.deepStrictEqual((await call('keys:list')).value, []);
+  // T06: Performance Center readings through IPC (fake phone); CPU load appears from the second reading
+  const p1 = await call('perf:read', 'FAKE1');
+  assert.strictEqual(p1.ok, true, p1.error);
+  assert.deepStrictEqual([p1.value.thermal.statusName, p1.value.battery.tempC, p1.value.cpu.loadPct, p1.value.memory.totalMB], ['moderate', 36.8, null, 11523]);
+  assert.ok(!('raw' in p1.value));
+  assert.deepStrictEqual(p1.value.warnings.map((w) => w.id), ['thermal-throttling', 'cpu-capped']);
+  const p2 = await call('perf:read', 'FAKE1');
+  assert.strictEqual(p2.value.cpu.loadPct, 75);
+  assert.strictEqual((await call('perf:read', '')).error, 'no-device');
   // T08a: going live — every check fails for its own reason without a window or key; LIVE needs a passing check
   const lc = await call('live:check', 'no-window', 'no-key');
   assert.strictEqual(lc.ok, true, lc.error);

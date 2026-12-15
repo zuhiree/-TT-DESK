@@ -1,0 +1,52 @@
+@@TTPERF@@bat
+Current Battery Service state:
+  AC powered: false
+  USB powered: true
+  Wireless powered: false
+  Max charging current: 500000
+  status: 2
+  health: 2
+  present: true
+  level: 78
+  scale: 100
+  voltage: 4231
+  temperature: 368
+  technology: Li-poly
+@@TTPERF@@thermal
+IsStatusOverride: false
+ThermalEventListeners:
+	callbacks: 1
+Thermal Status: 2
+Cached temperatures:
+	Temperature{mValue=40.1, mType=3, mName=skin, mStatus=1}
+HAL Ready: true
+HAL connection:
+	ThermalHAL AIDL 1  connected: yes
+Current temperatures from HAL:
+	Temperature{mValue=52.3, mType=0, mName=cpu-big, mStatus=2}
+	Temperature{mValue=47.9, mType=0, mName=cpu-little, mStatus=0}
+	Temperature{mValue=48.0, mType=1, mName=gpu, mStatus=0}
+	Temperature{mValue=36.8, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=41.2, mType=3, mName=skin, mStatus=1}
+	Temperature{mValue=3.9, mType=6, mName=vbat, mStatus=0}
+	Temperature{mValue=NaN, mType=11, mName=display, mStatus=0}
+Current cooling devices from HAL:
+@@TTPERF@@stat
+cpu  1000 10 500 8000 100 20 30 0 0 0
+cpu0 250 2 125 2000 25 5 7 0 0 0
+cpu1 250 3 125 2000 25 5 8 0 0 0
+cpu2 250 2 125 2000 25 5 7 0 0 0
+cpu3 250 3 125 2000 25 5 8 0 0 0
+intr 123456
+@@TTPERF@@mem
+MemTotal:       11800000 kB
+MemFree:          500000 kB
+MemAvailable:    4000000 kB
+Buffers:           20000 kB
+@@TTPERF@@freq
+cpu0  1800000 2000000 2000000
+cpu1 1 1800000 2000000 2000000
+cpu2 1 2400000 2400000 3250000
+cpu3 0
+@@TTPERF@@gpu
+@@TTPERF@@end

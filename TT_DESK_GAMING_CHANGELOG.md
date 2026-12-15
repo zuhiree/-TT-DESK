@@ -2,6 +2,17 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — T06: Performance Center
+
+- **Performance Center is live** in the Gaming Center: readings from the phone every 2 seconds while the page is open, in one read-only adb command.
+- **Heat**: Android's own thermal status in plain words (none, light, moderate, severe, critical, emergency, shutdown — Android's scale) and the temperature sensors the phone lists with their type (processor, graphics, battery, surface…). A sensor is marked warm/hot only when the phone reports it as throttling.
+- **Battery**: level, charging, temperature, voltage. **Processor**: load (between two readings), each core's speed against its maximum, resting cores, cores held below their maximum. **Memory**: in use and available. **Graphics**: load on Adreno (Snapdragon) phones; elsewhere it says it cannot be read.
+- **Game windows**: frames per second TT Desk receives for each window.
+- **Warnings first**: Android's status (light/moderate → warning, severe and above → alert), battery warm/hot (40/45 °C, TT Desk's guidance), processor held back, memory almost full, battery low.
+- **3-minute charts** for processor load, hottest sensor and battery temperature.
+- Nothing is estimated: what the phone does not report is shown as "not reported" / "not readable".
+- 6 new tests (one runs the real command in a Linux shell). `npm test`: 158/158.
+
 ## 2026-12-15 — T08b: the phone's sound in the stream
 
 - **The stream carries the phone's sound** (Android 11+): Opus from the phone, converted to AAC 160 kbps 48 kHz stereo by ffmpeg.

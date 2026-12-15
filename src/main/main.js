@@ -15,6 +15,7 @@ const { checkSettingsPatch, checkProfile, isOwnWallpaper } = require('./settings
 const { StreamKeys } = require('./secrets');
 const { LiveManager } = require('./live');
 const { findFfmpeg } = require('./ffmpeg');
+const perf = require('./perf');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ddicon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -214,6 +215,16 @@ function registerIpc() {
   handle('device:battery', (serial) => adb.battery(serial));
   handle('device:caps', (serial) => adb.caps(serial));
   handle('device:uhid', (serial) => adb.uhidCheck(serial));
+  // TT Desk Gaming T06: Performance Center readings (CPU load is measured between two readings of the same device)
+  const perfPrev = new Map();
+  handle('perf:read', async (serial) => {
+    const key = String(serial || '');
+    if (!key) throw new Error('no-device');
+    const p = perf.parsePerf(await adb.perfRaw(key), perfPrev.get(key));
+    perfPrev.set(key, p);
+    const { raw, ...pub } = p;
+    return { ...pub, warnings: perf.warnings(p) };
+  });
   // TT Desk Gaming: console games on the device (PS2, Xbox, Xbox 360) and launching them in an emulator
   handle('games:scan', (serial) => games.scanAll(serial));
   // TT Desk Gaming A6a: drives on this computer (read-only). A scan only accepts a drive from the current list.

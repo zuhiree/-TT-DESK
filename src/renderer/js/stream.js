@@ -162,7 +162,20 @@ export class StreamView {
     }
   }
 
+  // frames per second shown in this window (Performance Center, T06): counted once a second
+  countFrame() {
+    const now = performance.now();
+    if (!this.fpsAt) this.fpsAt = now;
+    this.fpsCount = (this.fpsCount || 0) + 1;
+    if (now - this.fpsAt >= 1000) {
+      this.fpsNow = Math.round((this.fpsCount * 1000) / (now - this.fpsAt));
+      this.fpsCount = 0;
+      this.fpsAt = now;
+    }
+  }
+
   drawFrame(frame) {
+    this.countFrame(); // frames received from the phone
     try {
       const w = frame.displayWidth;
       const h = frame.displayHeight;
@@ -428,6 +441,7 @@ export class StreamView {
     const draw = () => {
       if (this.closed) return;
       drawDemoScreen(this.ctx, this.videoW, this.videoH, this.name, this.mode, this.ripples);
+      this.countFrame();
       this.demoRaf = requestAnimationFrame(draw);
     };
     draw();

@@ -14,6 +14,7 @@ import * as K from '../gaming/consoles.js';
 import { mountControllers, stopControllers } from './controllers.js';
 import { mountStorage, stopStorage } from './storage.js';
 import { mountLive, stopLive } from './live.js';
+import { mountPerf, stopPerf } from './perf.js';
 
 // [id, icon, label key]
 const SECTIONS = [
@@ -37,7 +38,6 @@ const PLANNED = {
   pc: { text: 'gPlanPc', methods: ['native-pc'], tasks: 'T04 · T16' },
   steam: { text: 'gPlanSteam', methods: ['native-pc', 'pc-to-phone'], tasks: 'T04' },
   retro: { text: 'gPlanRetro', methods: ['emulation'], tasks: 'T12' },
-  performance: { text: 'gPlanPerformance', methods: [], tasks: 'T06' },
 };
 
 const METHOD_KEYS = {
@@ -164,12 +164,14 @@ function show(section) {
   if (current !== 'controllers') stopControllers();
   if (current !== 'storage') stopStorage();
   if (current !== 'live') stopLive();
+  if (current !== 'performance') stopPerf();
   if (current === 'home') renderHome(body);
   else if (current === 'library') renderLibrary(body);
   else if (current === 'android') renderAndroid(body);
   else if (current === 'playstation' || current === 'xbox') renderConsoles(body, current);
   else if (current === 'settings') renderSettings(body);
   else if (current === 'live') mountLive(body, { header });
+  else if (current === 'performance') mountPerf(body, { header, isActive: () => !!root && current === 'performance' });
   else if (current === 'controllers') mountControllers(body, { header, isActive: () => !!root && current === 'controllers' });
   else if (current === 'storage') {
     if (state.serial && !capsReady() && !caps.loading && !caps.error) scanCaps();

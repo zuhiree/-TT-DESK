@@ -103,6 +103,14 @@ Last updated: 2026-12-15 (A6a). Limits of the platforms and technologies found d
 - Stream keys are tied to this computer and this user account: they cannot be moved to another computer (add them again there), and if the system's key store is reset they can no longer be read (TT Desk says so; delete them and add them again).
 - A saved key cannot be shown again, even to you; replace it if you are unsure which one is saved.
 
+## Performance Center (T06)
+
+- Shows only what the phone reports over adb. Sensor names and how many there are depend on the manufacturer; some phones hide processor counters or frequency files from adb (then "not readable"); phones without Android's thermal service (Android 9 and older) show no thermal status.
+- Graphics load is read only on Adreno (Snapdragon) phones, where its format is known; MediaTek (Mali) phones like the Xiaomi 15T show "not readable".
+- Frames per second is what TT Desk receives from the phone, at most your Max FPS setting; a still picture sends fewer frames, so it is not the game's own frame rate.
+- Readings are taken every 2 seconds only while the page is open (adb work on the phone is tiny but not zero).
+- Not yet checked on a real phone.
+
 ## Going live (T08a)
 
 - **Not yet tested with a real platform or a real phone**: tested with a local RTMP server, a fake phone and real H.264. RTMPS publishing was not tried here (only the secure connection check).

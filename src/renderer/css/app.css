@@ -778,3 +778,40 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-live-meter { display: inline-block; width: 160px; height: 6px; border-radius: 3px; background: var(--g-panel-2); overflow: hidden; }
 .g-live-meter > i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #84cc16 70%, #f59e0b 90%, #ef4444); transition: width 0.2s; }
 .g-live-sound.silent .g-live-meter { opacity: 0.4; }
+
+/* TT Desk Gaming T06: Performance Center */
+.g-perf-warn { display: flex; flex-direction: column; gap: 8px; }
+.g-perf-warn:empty { display: none; }
+.g-perf-w { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; border-radius: 10px; padding: 8px 10px; line-height: 1.45; }
+.g-perf-w .ico { flex: none; margin-top: 2px; }
+.g-perf-w-warn { color: #fbbf24; background: rgba(245, 158, 11, 0.1); }
+.g-perf-w-bad { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
+.g-perf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.g-perf-card { gap: 8px; min-width: 0; }
+.g-perf-card .g-perf-bar { max-width: none; width: 100%; }
+.g-perf-bar.low i { background: #ef4444; }
+.g-perf-bar.thin { height: 4px; flex: 1; }
+.g-perf-big { font-size: 26px; font-weight: 700; display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.g-perf-big small { font-size: 12.5px; font-weight: 500; color: var(--g-soft); }
+.g-perf-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-size: 13px; }
+.g-perf-row > span { color: var(--g-soft); }
+.g-perf-chip { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; text-align: end; }
+.g-perf-chip-ok { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+.g-perf-chip-warn { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+.g-perf-chip-bad { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+.g-perf-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.g-perf-list li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.g-perf-list li span small { margin-inline-start: 6px; color: var(--g-soft); font-size: 11.5px; }
+.g-perf-list b { font-variant-numeric: tabular-nums; }
+.g-perf-list b.warm, .g-perf-row b.warm { color: #fbbf24; }
+.g-perf-list b.hot, .g-perf-row b.hot { color: #f87171; }
+.g-perf-cores { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.g-perf-cores li { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.g-perf-cores li small { color: var(--g-soft); font-variant-numeric: tabular-nums; }
+.g-perf-cores li em { color: #fbbf24; font-style: normal; }
+.g-perf-cores li.off { opacity: 0.55; grid-template-columns: 52px 1fr; }
+.g-spark { width: 100%; height: 36px; }
+.g-spark path { fill: none; stroke: #8b5cf6; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.g-perf-live { font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: #dc2626; color: #fff; margin-inline-start: 4px; }
+.g-perf-chip { white-space: nowrap; }
+.g-perf-meaning { margin: -4px 0 0; }

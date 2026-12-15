@@ -12,6 +12,7 @@ export function createMock() {
   let profiles = {};
   const demoKeys = []; // T07b demo stream keys (memory only)
   const demoSessions = new Set(); // T08a: open demo windows (for the live check)
+  const demoPerf = { n: 0 };
   const demoLive = { check: null, state: null, timer: 0 };
   const now = Date.now();
   const apps = [
@@ -148,6 +149,35 @@ export function createMock() {
       (window.__ttKeySaves = window.__ttKeySaves || []).push(e.id ? 'replace' : 'add');
       const { secret, ...pub } = entry;
       return pub;
+    },
+    // T06: Performance Center readings in the demo (?perf=hot: a hot phone; ?perf=bare: a phone that reports little)
+    'perf:read': () => {
+      const mode = new URLSearchParams(location.search).get('perf');
+      demoPerf.n++;
+      const hot = mode === 'hot';
+      const wave = Math.sin(demoPerf.n / 3);
+      const cores = [0, 1, 2, 3, 4, 5, 6, 7].map((id) => {
+        const max = id < 4 ? 2000 : id < 7 ? 3000 : 3250;
+        const cap = hot && id >= 4 ? Math.round(max * 0.7) : max;
+        return { id, online: !(id === 7 && !hot), curMHz: Math.round(cap * (0.55 + 0.3 * Math.abs(wave))), capMHz: cap, maxMHz: max, loadPct: demoPerf.n > 1 ? Math.round(30 + 25 * Math.abs(wave) + id * 3) : null };
+      });
+      const temps = mode === 'bare' ? [] : [
+        { name: 'cpu-big', type: 'cpu', valueC: (hot ? 58 : 46) + Math.round(wave * 20) / 10, status: hot ? 3 : 0 },
+        { name: 'gpu', type: 'gpu', valueC: (hot ? 55 : 44) + Math.round(wave * 15) / 10, status: 0 },
+        { name: 'skin', type: 'skin', valueC: hot ? 44.5 : 37.2, status: hot ? 2 : 0 },
+        { name: 'battery', type: 'battery', valueC: hot ? 46.1 : 35.4, status: 0 },
+      ];
+      const thermal = mode === 'bare' ? { status: null, statusName: null, temps } : { status: hot ? 3 : 0, statusName: hot ? 'severe' : 'none', temps };
+      const p = {
+        at: Date.now(),
+        battery: { level: 72, charging: true, full: false, plugged: true, present: true, tempC: hot ? 46.1 : 35.4, voltageMV: 4210 },
+        thermal,
+        cpu: { loadPct: mode === 'bare' ? null : demoPerf.n > 1 ? Math.round(35 + 25 * Math.abs(wave)) : null, cores: mode === 'bare' ? [] : cores, capped: hot ? cores.filter((c) => c.id >= 4 && c.online).map((c) => ({ id: c.id, capMHz: c.capMHz, maxMHz: c.maxMHz })) : [], readable: mode !== 'bare' },
+        memory: { totalMB: 11523, availableMB: hot ? 700 : 4200 },
+        gpu: null,
+      };
+      p.warnings = hot ? [{ level: 'bad', id: 'thermal-severe', value: 'severe' }, { level: 'bad', id: 'battery-hot', value: 46.1 }, { level: 'warn', id: 'cpu-capped', value: 70 }, { level: 'warn', id: 'memory-low', value: 700 }] : [];
+      return p;
     },
     // T08a: going live in the demo is simulated (nothing is sent anywhere)
     'live:tool': () => (new URLSearchParams(location.search).get('ffmpeg') === 'none' ? null : { path: '/usr/local/bin/ffmpeg', version: '7.1', rtmp: true, rtmps: true, flv: true, aac: true, ok: true }),

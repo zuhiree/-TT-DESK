@@ -36,6 +36,17 @@ if (cmd === 'push' && DEV && String(args[2]).startsWith('/sdcard/')) {
 } else if (cmd === 'forward') {
   if (args[1] === '--remove') process.exit(0);
   process.stdout.write(process.env.FAKE_PORT + '\n');
+} else if (cmd === 'shell' && /@@TTPERF@@/.test(args[1] || '')) {
+  // TT Desk Gaming T06: Performance Center readings; the second reading has more CPU time (for the load)
+  const fsx = require('fs');
+  const pathx = require('path');
+  const counter = `${process.env.FAKE_LOG || pathx.join(require('os').tmpdir(), 'fake-adb')}.perf-count`; // per test run
+  const n = fsx.existsSync(counter) ? parseInt(fsx.readFileSync(counter, 'utf8'), 10) || 0 : 0;
+  fsx.writeFileSync(counter, String(n + 1));
+  let out = fsx.readFileSync(pathx.join(__dirname, 'fixtures', 'perf-sample.txt'), 'utf8');
+  if (n > 0) out = out.replace('cpu  1000 10 500 8000', 'cpu  1600 10 800 8300');
+  process.stdout.write(out);
+  process.exit(0);
 } else if (cmd === 'shell') {
   if (/list_apps=true/.test(args[1])) {
     process.stdout.write('[server] INFO: List of apps:\n * Settings                       com.android.settings\n - Kodi                           org.xbmc.kodi\n');

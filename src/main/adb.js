@@ -98,6 +98,11 @@ class Adb {
     return P.parseDeviceCaps(out);
   }
 
+  // TT Desk Gaming T06: heat, battery, CPU, memory and GPU readings in one command (src/main/perf.js parses them)
+  async perfRaw(serial) {
+    return this.shell(serial, require('./perf').perfCommand(), { timeout: 12000 });
+  }
+
   // TT Desk Gaming: may a virtual game controller (UHID) be created on this device?
   async uhidCheck(serial) {
     const out = await this.shell(serial, P.uhidCheckCommand(), { timeout: 10000 });
