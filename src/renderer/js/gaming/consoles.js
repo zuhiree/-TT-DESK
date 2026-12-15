@@ -72,22 +72,32 @@ export const EMULATORS = Object.freeze([
     id: 'hakux', console: 'xbox', name: 'hakuX', packages: ['com.rfandango.haku_x'], namePattern: /\bhaku\s?x\b/i, license: null, maturity: 'experimental',
     get: { url: 'https://github.com/rfandango/hakuX' }, files: FILES.NONE,
     req: { arm64: true, vulkan: [1, 0] },
+    // ES-DE: "open file" (VIEW) with the game as data
+    launch: { action: VIEW, mode: 'data', activities: { 'com.rfandango.haku_x': ['.LauncherActivity'] } },
   },
   {
     id: 'x1box', console: 'xbox', name: 'X1 BOX', packages: ['com.izzy2lost.x1box'], license: null, maturity: 'experimental',
     get: null, files: FILES.XBOX_SYSTEM,
     req: { minSdk: 26 },
+    launch: { action: VIEW, mode: 'data', activities: { 'com.izzy2lost.x1box': ['.LauncherActivity'] } },
   },
   {
     id: 'ax360e', console: 'x360', name: 'aX360e', packages: ['aenu.ax360e', 'aenu.ax360e.free'], license: null, maturity: 'experimental',
     get: { play: 'aenu.ax360e', url: 'https://github.com/aenu1/ax360e' }, files: FILES.NONE,
     req: { minSdk: 28, arm64: true, vulkan: [1, 0] },
+    // ES-DE: its own action with the game in a "game_uri" extra
+    launch: {
+      action: 'aenu.intent.action.AX360E', mode: 'extrauri:game_uri',
+      activities: { 'aenu.ax360e': ['aenu.ax360e.EmulatorActivity'], 'aenu.ax360e.free': ['aenu.ax360e.EmulatorActivity'] },
+    },
   },
   {
     id: 'xendroid', console: 'x360', name: 'XenDroid', packages: ['xendroid.compose'], license: null, maturity: 'experimental',
     get: null, files: FILES.NONE,
     // README: Snapdragon Gen 2 or newer with Adreno 740+, lower 7xx not tested. Other GPUs are outside its stated support.
     req: { minSdk: 29, gpu: { adreno: 740, adrenoUntested: 700, only: 'adreno' } },
+    // ES-DE: the game as data, no action
+    launch: { action: null, mode: 'data', activities: { 'xendroid.compose': ['.EmulatorHostActivity'] } },
   },
 ]);
 

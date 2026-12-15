@@ -229,3 +229,25 @@ ES-DE's PS2 extensions: .bin .chd .ciso .cso .dump .elf .gz .m3u .mdf .img .iso 
 - scrcpy's gamepad descriptor has no output report, so games cannot send vibration back.
 
 Sources: web.dev "Play the Chrome dino game with your gamepad" (Gamepad API, mapping, haptics) · MDN GamepadHapticActuator.effects · caniuse (trigger-rumble from Chrome 126) · scrcpy v2.7 release notes and doc/gamepad.md.
+
+## 15. Xbox and Xbox 360 games (A4)
+
+**Launch rules** (ES-DE Android `es_systems.xml` / `es_find_rules.xml`, mirror commit `15e1b23`):
+
+| Emulator | Component | How the game is passed |
+|---|---|---|
+| aX360e | `aenu.ax360e(.free)/aenu.ax360e.EmulatorActivity` | action `aenu.intent.action.AX360E`, string extra `game_uri` |
+| XenDroid | `xendroid.compose/.EmulatorHostActivity` | data, no action |
+| hakuX | `com.rfandango.haku_x/.LauncherActivity` | action VIEW, data |
+| X1 BOX | `com.izzy2lost.x1box/.LauncherActivity` | action VIEW, data |
+| Xenra (not added) | `Ali.Xanite(.green)/Ali.Xanite.LauncherActivity`, now `Mohammed.Xanite.android` | data |
+
+ES-DE extensions: Xbox 360 `.iso .xex .zar` and folders; Xbox `.iso .xiso`.
+
+**Disc format (XDVDFS).** 2048-byte sectors. Sector 32 of the game partition holds "MICROSOFT*XBOX*MEDIA" at 0x0 and 0x7EC, the root directory sector at 0x14 and its size at 0x18. Directory entries form a binary tree: left and right offsets (u16, in 4-byte units), start sector (u32), size (u32), attributes (u8, 0x10 = directory), name length (u8), name; empty space is 0xFF. The game partition is at 0 (rebuilt XISO), 0x0FD90000 (XGD2), 0x02080000 (XGD3) or 0x18300000 (XGD1), the order XboxDev's extract-xiso checks them (commit `3f5b62c`). Full Xbox 360 images also contain a small video partition with ISO 9660, so TT Desk checks XDVDFS after ISO 9660.
+
+**Game executables.** default.xbe: "XBEH", base address at 0x104, certificate address at 0x118; certificate +8 title ID (shown as two letters and a number, e.g. MS-004), +12 title name (UTF-16, 40 characters). default.xex: "XEX2", optional header count at 0x14 (big-endian), headers at 0x18; key 0x00040006 (execution info) points to a structure whose title ID is at +12.
+
+**Xenra / Xanite.** Reviewers found its first release (August 2025) had no working emulation; Xbox 360 support was added in v0.3.0 and v0.5.0 moved to a new package name. Left out until it has an established track record.
+
+Sources: multimedia.cx "Xbox DVD Filesystem Details" (XDVDFS v0.2) · xboxdevwiki.net XISO · free60.org GDFX · github.com/XboxDev/extract-xiso · Android Authority (aX360e on Google Play, XenDroid, Xanite) · Notebookcheck (Xanite) · newreleases.io (Xenra v0.3.0, v0.5.0).

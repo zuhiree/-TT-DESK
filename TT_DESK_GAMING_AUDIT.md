@@ -112,7 +112,7 @@ Points to address before adding gaming/streaming features (none is an active bug
 Added by TT Desk Gaming so far (A1–A2), with how each is kept safe:
 - `device:caps` runs one fixed read-only shell command (no renderer input in the command).
 - `games:scan` runs a fixed `find`/`stat` command and `dd` reads of the files it found; file paths are single-quoted and only read.
-- `emu:launch` builds `am start` in the main process from validated parts only: an allow-listed emulator package, the actions VIEW or MAIN, a path under `/sdcard/` or `/storage/` without `..` or control characters, and single-quoted arguments. Anything else is refused before adb runs.
+- `emu:launch` builds `am start` in the main process from validated parts only: an allow-listed emulator package (PS2 and, since A4, Xbox/Xbox 360 emulators), one of three known actions (VIEW, MAIN, aX360e's own) or none, string extras with checked names, a path under `/sdcard/` or `/storage/` without `..` or control characters, and single-quoted arguments. Anything else is refused before adb runs.
 - `device:uhid` runs one fixed command that opens and closes `/dev/uhid` (creates nothing). Controller messages go over the existing scrcpy control socket of the window the user chose.
 - Gaming settings (`gamingTests`, `gamingEmulators`) are plain data and are never executed; they will be on the T07 allow-list.
 
@@ -136,7 +136,7 @@ Connect screen and components panel; USB/Wi-Fi/pairing; desktop, wallpapers, wid
 | Detection & routing engine | No | Device info (ABI, SDK, TV flag) |
 | Steam / PC games | No | — |
 | Android games | Yes (launch, window, key mapping) | Everything in §2.3–2.4 |
-| PlayStation / Xbox hubs | Yes since A1–A2: emulator detection and readiness; PS2 games found, identified and started in the emulator | `shell:external`, adb `am start` |
+| PlayStation / Xbox hubs | Yes since A1–A4: emulator detection and readiness; PS2, Xbox and Xbox 360 games found, identified and started in the emulator | `shell:external`, adb `am start` |
 | Retro | No | — |
 | Storage manager | No | `adb push`, device info |
 | Android connectivity | Yes | Whole adb layer |

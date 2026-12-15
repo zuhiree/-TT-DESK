@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const D = require('../src/main/discs');
 const { GameScanner } = require('../src/main/games');
 
-const { buildIso, toRaw, biosImage } = require('./iso-helper');
+const { buildIso, toRaw, biosImage, xbeImage, xexImage, buildXdvdfs } = require('./iso-helper');
 
 const PS2_CNF = 'BOOT2 = cdrom0:\\SLUS_209.46;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n';
 const PS1_CNF = 'BOOT = cdrom:\\SCUS_944.26;1\r\nTCB = 4\r\n';
@@ -99,6 +99,7 @@ function fakeDevice(files) {
     async shell(serial, cmd) {
       calls.push(cmd);
       if (cmd.startsWith('for d in')) return Object.entries(files).map(([p, b]) => `${b.length}|${p}`).join('\n') + '\n';
+      if (cmd.includes('xendroid.compose/.EmulatorHostActivity')) return 'Starting: Intent { cmp=xendroid.compose/.EmulatorHostActivity }';
       if (cmd.startsWith('am start')) {
         if (cmd.includes('com.armsx2.MainActivity')) return 'Error: Activity class {come.nanodata.armsx2/com.armsx2.MainActivity} does not exist.';
         return 'Starting: Intent { act=android.intent.action.VIEW }';
@@ -115,7 +116,7 @@ function fakeDevice(files) {
   };
 }
 
-test('scanPs2 finds PS2 discs and valid BIOS files, and skips the rest', async () => {
+test('scanAll finds PS2 discs and valid BIOS files, and skips the rest', async () => {
   const pad = 40 * 1024 * 1024 / 2048; // discs must be at least 30 MB to be probed
   const files = {
     "/sdcard/PS2/God of War II (USA).iso": buildIso([{ name: 'SYSTEM.CNF', data: PS2_CNF }], { minSectors: pad }),
@@ -126,16 +127,16 @@ test('scanPs2 finds PS2 discs and valid BIOS files, and skips the rest', async (
     '/sdcard/BIOS/SCPH-70012.bin': biosImage(true),
     '/sdcard/Music/notabios.bin': biosImage(false),
   };
-  const r = await new GameScanner(fakeDevice(files)).scanPs2('S1');
-  assert.deepStrictEqual(r.games.map((g) => [g.title, g.serial, g.identifiedBy]), [
+  const r = await new GameScanner(fakeDevice(files)).scanAll('S1');
+  assert.deepStrictEqual(r.consoles.ps2.map((g) => [g.title, g.serial, g.identifiedBy]), [
     ['God of War II (USA)', 'SLUS-20946', 'disc'],
     ['Okami', null, 'folder'],
     ['Ridge Racer', 'SCES-50000', 'disc'],
   ]);
-  assert.deepStrictEqual(r.bios.map((b) => b.path), ['/sdcard/BIOS/SCPH-70012.bin']);
+  assert.deepStrictEqual(r.bios.ps2.map((b) => b.path), ['/sdcard/BIOS/SCPH-70012.bin']);
   assert.strictEqual(r.skipped.ps1, 1);
   assert.strictEqual(r.skipped.other, 1);
-  assert.strictEqual(r.console, 'ps2');
+  assert.deepStrictEqual([r.consoles.xbox.length, r.consoles.x360.length], [0, 0]);
 });
 
 test('launch falls back to the next known activity when one does not exist', async () => {
@@ -153,4 +154,62 @@ test('main-process emulator allow-list matches the renderer\'s launch recipes', 
   const K = await import('../src/renderer/js/gaming/consoles.js');
   const recipePkgs = K.EMULATORS.filter((e) => e.launch).flatMap((e) => Object.keys(e.launch.activities)).sort();
   assert.deepStrictEqual([...D.EMULATOR_PACKAGES].sort(), recipePkgs);
+});
+
+// ---------------------------------------------------------------- A4: Xbox and Xbox 360
+
+test('XDVDFS: volume, directory tree, Xbox vs Xbox 360', () => {
+  const img = buildXdvdfs([{ name: 'media', data: Buffer.alloc(10) }, { name: 'default.xbe', data: xbeImage(0x4d530004, 'Halo') }]);
+  const vol = D.parseXdvdfsVolume(img.subarray(32 * 2048, 33 * 2048));
+  assert.deepStrictEqual(vol, { rootSector: 0x108, rootSize: 2048 });
+  const root = D.parseXdvdfsDirectory(img.subarray(0x108 * 2048, 0x109 * 2048));
+  assert.deepStrictEqual(root.map((e) => e.name).sort(), ['default.xbe', 'media']);
+  assert.strictEqual(D.classifyXdvdfsRoot(root).kind, 'xbox');
+  assert.strictEqual(D.classifyXdvdfsRoot([{ name: 'DEFAULT.XEX' }]).kind, 'x360');
+  assert.strictEqual(D.classifyXdvdfsRoot([{ name: 'readme.txt' }]).kind, 'other');
+  assert.strictEqual(D.parseXdvdfsVolume(Buffer.alloc(2048)), null);
+  assert.deepStrictEqual(D.parseXdvdfsDirectory(Buffer.alloc(64, 0xff)), []); // empty directory
+});
+
+test('XBE and XEX headers give the title ID (and the Xbox title name)', () => {
+  assert.deepStrictEqual(D.parseXbe(xbeImage(0x4d530004, 'Halo: Combat Evolved')), { titleId: 'MS-004', title: 'Halo: Combat Evolved', certOffset: 0x200 });
+  assert.deepStrictEqual(D.parseXex(xexImage(0x4d5307e6)), { titleId: '4D5307E6' });
+  assert.strictEqual(D.parseXbe(Buffer.alloc(0x200)), null);
+  assert.strictEqual(D.parseXex(Buffer.from('XEX1')), null);
+  assert.strictEqual(D.xboxTitleId(0x00000001), '00000001');
+});
+
+test('launch command: Xbox 360 (custom action + game_uri extra), XenDroid (no action), hakuX (VIEW)', () => {
+  assert.strictEqual(D.buildLaunchCommand({ component: 'aenu.ax360e.free/aenu.ax360e.EmulatorActivity', action: 'aenu.intent.action.AX360E', mode: 'extrauri:game_uri', path: '/sdcard/X360/Game One.iso' }),
+    "am start -n 'aenu.ax360e.free/aenu.ax360e.EmulatorActivity' -a aenu.intent.action.AX360E --es game_uri 'file:///sdcard/X360/Game%20One.iso'");
+  assert.strictEqual(D.buildLaunchCommand({ component: 'xendroid.compose/.EmulatorHostActivity', action: null, mode: 'data', path: '/sdcard/X360/g.iso', displayId: 4 }),
+    "am start --display 4 -n 'xendroid.compose/.EmulatorHostActivity' -d 'file:///sdcard/X360/g.iso'");
+  assert.strictEqual(D.buildLaunchCommand({ component: 'com.rfandango.haku_x/.LauncherActivity', action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/Xbox/h.iso' }),
+    "am start -n 'com.rfandango.haku_x/.LauncherActivity' -a android.intent.action.VIEW -d 'file:///sdcard/Xbox/h.iso'");
+  const ok = { component: 'xendroid.compose/.EmulatorHostActivity', action: null, path: '/sdcard/a.iso' };
+  assert.throws(() => D.buildLaunchCommand({ ...ok, mode: 'extra' }), /invalid mode/);
+  assert.throws(() => D.buildLaunchCommand({ ...ok, mode: 'data:x' }), /invalid mode/);
+  assert.throws(() => D.buildLaunchCommand({ ...ok, mode: 'extra:bad name' }), /invalid mode/);
+  assert.throws(() => D.buildLaunchCommand({ ...ok, mode: 'data', action: 'com.evil.ACTION' }), /invalid action/);
+});
+
+test('scanAll finds Xbox ISOs (XISO and XGD1 offset), Xbox 360 ISOs (XGD3 offset) and extracted Xbox 360 folders', async () => {
+  const big = (img) => Buffer.concat([img, Buffer.alloc(Math.max(0, 31 * 1024 * 1024 - img.length))]);
+  const files = {
+    '/sdcard/Xbox/Halo.xiso': big(buildXdvdfs([{ name: 'default.xbe', data: xbeImage(0x4d530004, 'Halo') }])),
+    '/sdcard/Xbox/Fable (Redump).iso': buildXdvdfs([{ name: 'default.xbe', data: xbeImage(0x4d53006e, 'Fable') }], { partitionOffset: 0x18300000 }),
+    '/sdcard/X360/Forza Motorsport 2.iso': buildXdvdfs([{ name: 'default.xex', data: xexImage(0x4d530802) }], { partitionOffset: 0x02080000 }),
+    '/sdcard/X360/Project_Gotham_3/default.xex': xexImage(0x4d5307d5),
+    '/sdcard/Movies/Holiday.iso': big(buildIso([{ name: 'VIDEO_TS.IFO', data: 'dvd' }])),
+  };
+  const r = await new GameScanner(fakeDevice(files)).scanAll('S1');
+  assert.deepStrictEqual(r.consoles.xbox.map((g) => [g.title, g.serial, g.fileTitle]), [['Fable', 'MS-110', 'Fable (Redump)'], ['Halo', 'MS-004', 'Halo']]);
+  assert.deepStrictEqual(r.consoles.x360.map((g) => [g.title, g.serial, g.identifiedBy]), [['Forza Motorsport 2', '4D530802', 'disc'], ['Project Gotham 3', '4D5307D5', 'xex-folder']]);
+  assert.strictEqual(r.consoles.ps2.length, 0);
+  assert.strictEqual(r.skipped.other, 1);
+});
+
+test('Xbox launch goes through the same validated path', async () => {
+  const r = await new GameScanner(fakeDevice({})).launch('S1', { components: ['xendroid.compose/.EmulatorHostActivity'], action: null, mode: 'data', path: '/sdcard/X360/g.iso', displayId: 2 });
+  assert.strictEqual(r.component, 'xendroid.compose/.EmulatorHostActivity');
 });

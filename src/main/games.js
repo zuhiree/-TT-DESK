@@ -1,6 +1,7 @@
 'use strict';
 // TT Desk Gaming — finds console games and BIOS files on the Android device and launches games in emulators.
 // Reads only the few sectors needed to identify a disc (adb exec-out dd), never the whole file.
+// PS2 (A2), Xbox and Xbox 360 (A4) in one search.
 const D = require('./discs');
 
 const MAX_DISC_PROBES = 150;
@@ -17,8 +18,17 @@ class GameScanner {
     return Buffer.isBuffer(r.stdout) ? r.stdout : Buffer.from(r.stdout || '');
   }
 
-  // → { kind: 'ps2' | 'ps1' | 'ps3' | 'other' | 'unreadable', serial, volumeId }
-  async probeDisc(serial, path) {
+  // → { kind: 'ps2' | 'ps1' | 'ps3' | 'xbox' | 'x360' | 'other' | 'unreadable', serial, volumeId, discTitle }
+  async probeDisc(serial, path, size = 0) {
+    const iso = await this.probeIso9660(serial, path);
+    if (iso.kind === 'ps2' || iso.kind === 'ps1' || iso.kind === 'ps3') return iso;
+    // Not a PlayStation disc: an Xbox / Xbox 360 disc has its own file system (a full Xbox 360 ISO also starts
+    // with a small ISO 9660 video partition, so this is checked after ISO 9660 too)
+    const x = await this.probeXdvdfs(serial, path, size).catch(() => null);
+    return x || iso;
+  }
+
+  async probeIso9660(serial, path) {
     let raw = await this.read(serial, path, D.SECTOR, 16, 1);
     let layout = D.detectLayout(raw, D.SECTOR);
     if (!layout) {
@@ -39,17 +49,43 @@ class GameScanner {
     return { kind: parsed.kind === 'unknown' ? 'other' : parsed.kind, serial: parsed.serial, volumeId: pvd.volumeId };
   }
 
+  // Xbox / Xbox 360: find the game partition, read its root directory, then the game's executable header
+  async probeXdvdfs(serial, path, size) {
+    for (const base of D.XDVDFS_OFFSETS) {
+      if (size && base + 0x10800 > size) continue;
+      const baseSector = base / D.SECTOR;
+      const vol = D.parseXdvdfsVolume(await this.read(serial, path, D.SECTOR, baseSector + 32, 1));
+      if (!vol) continue;
+      const count = Math.max(1, Math.min(16, Math.ceil(vol.rootSize / D.SECTOR)));
+      const root = D.parseXdvdfsDirectory(await this.read(serial, path, D.SECTOR, baseSector + vol.rootSector, count));
+      const { kind, exe } = D.classifyXdvdfsRoot(root);
+      if (kind === 'other') return { kind: 'other', serial: null, volumeId: null };
+      const exeSectors = Math.max(1, Math.min(16, Math.ceil(exe.size / D.SECTOR)));
+      const head = await this.read(serial, path, D.SECTOR, baseSector + exe.sector, exeSectors);
+      const info = kind === 'xbox' ? D.parseXbe(head) : D.parseXex(head);
+      return { kind, serial: info ? info.titleId : null, volumeId: null, discTitle: info && info.title ? info.title : null, partition: base };
+    }
+    return null;
+  }
+
+  // Xbox 360 game extracted to a folder: read default.xex itself
+  async probeXex(serial, path) {
+    const info = D.parseXex(await this.read(serial, path, D.SECTOR, 0, 16));
+    return info ? { titleId: info.titleId } : null;
+  }
+
   async probeBios(serial, path) {
     const head = await this.read(serial, path, 16384, 0, 1);
     return D.looksLikePs2Bios(head);
   }
 
-  // PS2 games and BIOS files on the device.
-  async scanPs2(serial) {
+  // Console games and PS2 BIOS files on the device, in one search.
+  // → { consoles: { ps2: [game], xbox: [game], x360: [game] }, bios: { ps2: [file] }, skipped, scannedAt }
+  async scanAll(serial) {
     const out = await this.adb.shell(serial, D.scanCommand(), { timeout: 180000 });
     const files = D.parseFindStat(out);
-    const games = [];
-    const bios = [];
+    const consoles = { ps2: [], xbox: [], x360: [] };
+    const bios = { ps2: [] };
     const skipped = { ps1: 0, ps3: 0, other: 0, unreadable: 0, limit: 0 };
     let discProbes = 0;
     let biosProbes = 0;
@@ -58,21 +94,36 @@ class GameScanner {
       if (cls === 'bios') {
         if (biosProbes++ >= MAX_BIOS_PROBES) continue;
         const ok = await this.probeBios(serial, f.path).catch(() => false);
-        if (ok) bios.push({ path: f.path, size: f.size, name: f.path.split('/').pop() });
+        if (ok) bios.ps2.push({ path: f.path, size: f.size, name: f.path.split('/').pop() });
       } else if (cls === 'disc') {
         if (discProbes++ >= MAX_DISC_PROBES) {
           skipped.limit++;
           continue;
         }
-        const r = await this.probeDisc(serial, f.path).catch(() => ({ kind: 'unreadable' }));
-        if (r.kind === 'ps2') games.push({ path: f.path, size: f.size, title: D.titleFromPath(f.path), serial: r.serial, volumeId: r.volumeId || null, identifiedBy: 'disc' });
-        else skipped[r.kind in skipped ? r.kind : 'other']++;
+        const r = await this.probeDisc(serial, f.path, f.size).catch(() => ({ kind: 'unreadable' }));
+        if (consoles[r.kind]) {
+          consoles[r.kind].push({ path: f.path, size: f.size, title: r.discTitle || D.titleFromPath(f.path), fileTitle: D.titleFromPath(f.path), serial: r.serial || null, volumeId: r.volumeId || null, identifiedBy: 'disc' });
+        } else {
+          skipped[r.kind in skipped ? r.kind : 'other']++;
+        }
+      } else if (cls === 'xex') {
+        if (discProbes++ >= MAX_DISC_PROBES) {
+          skipped.limit++;
+          continue;
+        }
+        const r = await this.probeXex(serial, f.path).catch(() => null);
+        if (!r) {
+          skipped.unreadable++;
+          continue;
+        }
+        const folder = f.path.split('/').slice(-2, -1)[0] || 'default';
+        consoles.x360.push({ path: f.path, size: f.size, title: D.titleFromPath(`${folder}.x`), fileTitle: folder, serial: r.titleId, volumeId: null, identifiedBy: 'xex-folder' });
       } else if (cls === 'folder') {
-        games.push({ path: f.path, size: f.size, title: D.titleFromPath(f.path), serial: null, volumeId: null, identifiedBy: 'folder' });
+        consoles.ps2.push({ path: f.path, size: f.size, title: D.titleFromPath(f.path), fileTitle: D.titleFromPath(f.path), serial: null, volumeId: null, identifiedBy: 'folder' });
       }
     }
-    games.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-    return { console: 'ps2', games, bios, skipped, scannedAt: new Date().toISOString() };
+    for (const list of Object.values(consoles)) list.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    return { consoles, bios, skipped, scannedAt: new Date().toISOString() };
   }
 
   // Starts a game in an emulator. spec: { components: [...], action, mode, path, displayId, clearTask }

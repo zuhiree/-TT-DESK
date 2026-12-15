@@ -63,4 +63,67 @@ function biosImage(valid = true) {
   return b;
 }
 
-module.exports = { buildIso, toRaw, biosImage, dirRecord };
+// ---------------------------------------------------------------- Xbox / Xbox 360 (XDVDFS), synthetic
+
+// default.xbe with a certificate (title ID + UTF-16 name)
+function xbeImage(titleId = 0x4d530004, title = 'Test Game') {
+  const b = Buffer.alloc(0x1000);
+  b.write('XBEH', 0, 'latin1');
+  b.writeUInt32LE(0x10000, 0x104); // base address
+  b.writeUInt32LE(0x1000, 0x108); // size of headers
+  b.writeUInt32LE(0x10000 + 0x200, 0x118); // certificate address
+  b.writeUInt32LE(0x1d0, 0x200); // certificate size
+  b.writeUInt32LE(titleId, 0x208);
+  b.write(title, 0x20c, 'utf16le');
+  return b;
+}
+
+// default.xex with an execution info header holding the title ID (big-endian)
+function xexImage(titleId = 0x4d5307e6) {
+  const b = Buffer.alloc(0x1000);
+  b.write('XEX2', 0, 'latin1');
+  b.writeUInt32BE(1, 0x14); // optional header count
+  b.writeUInt32BE(0x00040006, 0x18); // execution info
+  b.writeUInt32BE(0x100, 0x1c);
+  b.writeUInt32BE(titleId, 0x100 + 12);
+  return b;
+}
+
+// XDVDFS image: files in the root (a chain through the "right" pointers), game partition at partitionOffset
+function buildXdvdfs(files, { partitionOffset = 0 } = {}) {
+  const S = 2048;
+  const rootSector = 0x108 >> 0; // where extract-xiso puts it
+  let next = rootSector + 1;
+  const placed = files.map((f) => {
+    const data = Buffer.from(f.data);
+    const e = { name: f.name, sector: next, data };
+    next += Math.max(1, Math.ceil(data.length / S));
+    return e;
+  });
+  const dir = Buffer.alloc(S, 0xff);
+  let off = 0;
+  placed.forEach((p, i) => {
+    const len = 14 + p.name.length;
+    const nextOff = off + Math.ceil(len / 4) * 4;
+    dir.writeUInt16LE(0, off);
+    dir.writeUInt16LE(i < placed.length - 1 ? nextOff / 4 : 0, off + 2);
+    dir.writeUInt32LE(p.sector, off + 4);
+    dir.writeUInt32LE(p.data.length, off + 8);
+    dir[off + 12] = 0x20;
+    dir[off + 13] = p.name.length;
+    dir.write(p.name, off + 14, 'latin1');
+    off = nextOff;
+  });
+  const img = Buffer.alloc(partitionOffset + next * S);
+  const part = img.subarray(partitionOffset);
+  const vol = part.subarray(32 * S, 33 * S);
+  vol.write('MICROSOFT*XBOX*MEDIA', 0, 'latin1');
+  vol.writeUInt32LE(rootSector, 0x14);
+  vol.writeUInt32LE(S, 0x18);
+  vol.write('MICROSOFT*XBOX*MEDIA', 0x7ec, 'latin1');
+  dir.copy(part, rootSector * S);
+  for (const p of placed) p.data.copy(part, p.sector * S);
+  return img;
+}
+
+module.exports = { buildIso, toRaw, biosImage, dirRecord, xbeImage, xexImage, buildXdvdfs };

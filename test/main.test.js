@@ -106,10 +106,9 @@ test('main process boots and answers IPC', async () => {
   const disc = path.join(userData, 'disc.iso');
   fs.writeFileSync(disc, buildIso([{ name: 'SYSTEM.CNF', data: 'BOOT2 = cdrom0:\\SLUS_209.46;1\r\n' }], { minSectors: 20000 }));
   process.env.FAKE_DISC = disc;
-  const scan = await call('games:scan', 'FAKE1', 'ps2');
+  const scan = await call('games:scan', 'FAKE1');
   assert.strictEqual(scan.ok, true);
-  assert.deepStrictEqual(scan.value.games.map((g) => [g.title, g.serial]), [['Test Game', 'SLUS-20946']]);
-  assert.strictEqual((await call('games:scan', 'FAKE1', 'ps9')).ok, false);
+  assert.deepStrictEqual(scan.value.consoles.ps2.map((g) => [g.title, g.serial]), [['Test Game', 'SLUS-20946']]);
   const launched = await call('emu:launch', 'FAKE1', { components: ['come.nanodata.armsx2/com.armsx2.MainActivity'], action: 'android.intent.action.VIEW', mode: 'data', path: '/sdcard/PS2/Test Game.iso', displayId: 7 });
   assert.strictEqual(launched.ok, true);
   assert.ok(fs.readFileSync(process.env.FAKE_LOG, 'utf8').includes("--display 7 -n 'come.nanodata.armsx2/com.armsx2.MainActivity' -a android.intent.action.VIEW -d 'file:///sdcard/PS2/Test%20Game.iso'"));

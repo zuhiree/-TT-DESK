@@ -138,8 +138,13 @@ test('launch recipes: ARMSX2 opens the file (VIEW + data), NetherSX2 takes bootP
   assert.strictEqual(K.launchSpec(armsx2, 'unknown.pkg'), null);
   // every package an emulator is detected by has a launch recipe, when the emulator has any
   for (const em of K.EMULATORS.filter((e) => e.launch)) for (const p of em.packages) assert.ok(K.launchSpec(em, p), `${em.id} ${p}`);
-  // consoles not done yet have no recipe, so no game gets a start button for them
-  assert.ok(K.EMULATORS.filter((e) => e.console !== 'ps2').every((e) => !e.launch));
+  // PS3 is not done yet (A5): no recipe, so no PS3 game gets a start button
+  assert.ok(K.EMULATORS.filter((e) => e.console === 'ps3').every((e) => !e.launch));
+  // Xbox 360 / Xbox recipes from ES-DE (A4)
+  assert.deepStrictEqual(K.launchSpec(K.EMULATORS.find((e) => e.id === 'ax360e'), 'aenu.ax360e.free'),
+    { components: ['aenu.ax360e.free/aenu.ax360e.EmulatorActivity'], action: 'aenu.intent.action.AX360E', mode: 'extrauri:game_uri', clearTask: false });
+  assert.deepStrictEqual(K.launchSpec(K.EMULATORS.find((e) => e.id === 'xendroid'), 'xendroid.compose'),
+    { components: ['xendroid.compose/.EmulatorHostActivity'], action: null, mode: 'data', clearTask: false });
 });
 
 test('gameLaunchers: only installed emulators with a recipe; the user\'s choice first', () => {
@@ -149,5 +154,6 @@ test('gameLaunchers: only installed emulators with a recipe; the user\'s choice 
   assert.deepStrictEqual(K.gameLaunchers('ps2', { ...caps, packages: [] }), []);
   // without a capability scan the installed-apps list is enough to find the emulator
   assert.deepStrictEqual(K.gameLaunchers('ps2', null, [{ pkg: 'xyz.aethersx2.android', name: 'NetherSX2' }]).map((l) => l.pkg), ['xyz.aethersx2.android']);
-  assert.deepStrictEqual(K.gameLaunchers('x360', { ...caps, packages: ['aenu.ax360e'] }), []);
+  assert.deepStrictEqual(K.gameLaunchers('x360', { ...caps, packages: ['aenu.ax360e'] }).map((l) => l.id), ['ax360e']);
+  assert.deepStrictEqual(K.gameLaunchers('ps3', { ...caps, packages: ['aenu.aps3e'] }), []);
 });

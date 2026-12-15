@@ -203,11 +203,8 @@ function registerIpc() {
   handle('device:battery', (serial) => adb.battery(serial));
   handle('device:caps', (serial) => adb.caps(serial));
   handle('device:uhid', (serial) => adb.uhidCheck(serial));
-  // TT Desk Gaming: console games on the device (PS2 for now) and launching them in an emulator
-  handle('games:scan', (serial, consoleId) => {
-    if (consoleId !== 'ps2') throw new Error('unsupported-console');
-    return games.scanPs2(serial);
-  });
+  // TT Desk Gaming: console games on the device (PS2, Xbox, Xbox 360) and launching them in an emulator
+  handle('games:scan', (serial) => games.scanAll(serial));
   handle('emu:launch', (serial, spec) => games.launch(serial, spec || {}));
   handle('device:notifications', (serial) => adb.notifications(serial));
   handle('device:media', (serial) => adb.media(serial));

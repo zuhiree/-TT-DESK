@@ -1,6 +1,6 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15 (A3b). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+Last updated: 2026-12-15 (A4). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
 
 ## Gaming Center today (T01)
 
@@ -26,6 +26,13 @@ Last updated: 2026-12-15 (A3b). Limits of the platforms and technologies found d
 - Sending games from the computer uses the existing drop-to-window copy (to the phone's Download folder) without a progress bar or checksum; verified copying comes with the external-drive library (A6).
 - One emulator window at a time: starting another game in the same emulator closes the previous game window.
 - "Supported" for a PS2 game only ever comes from your own "It works" on that phone.
+
+## Xbox and Xbox 360 games (A4)
+
+- Starting a game directly is untested on a real phone. aX360e receives the game as a `file://` link in its `game_uri` extra; if it or another emulator refuses, it opens without the game and you pick it there.
+- Only ISO/XISO images and extracted Xbox 360 folders with default.xex are found. Games on Demand / Xbox Live Arcade packages, .zar archives, compressed images and extracted original Xbox folders are not.
+- Xbox 360 titles show their title ID; the game's name is read only from original Xbox discs.
+- Xbox 360 emulation on Android is experimental: many games will not start or will run slowly.
 
 ## Controllers on the computer (A3a)
 

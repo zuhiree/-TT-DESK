@@ -42,6 +42,13 @@ The game runs on the phone; the phone also encodes the picture that TT Desk show
 
 The **Android Gaming** page also shows the phone's gaming capabilities.
 
+### Xbox and Xbox 360 games on your phone
+
+1. Put your own Xbox or Xbox 360 game images (ISO or XISO, from discs you own) on the phone or its SD card, for example by dropping them onto a TT Desk window. Extracted Xbox 360 games (a folder with **default.xex**) are found too.
+2. Install an emulator from the Xbox page: aX360e or XenDroid for Xbox 360, hakuX or X1 BOX for original Xbox (X1 BOX also needs system files from your own Xbox).
+3. Open **Xbox** in the Gaming Center. Each console's card lists the games found, with the title ID and, for Xbox games, the name stored on the disc. **Find games again** searches again.
+4. Click **Try**; after playing, mark the game **It works** or **It doesn't work** in the Game Library, as for PS2.
+
 ### Controller Center (controllers on your computer)
 
 1. Connect a controller to the computer by USB, or pair it in the computer's Bluetooth settings.

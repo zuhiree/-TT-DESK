@@ -166,6 +166,7 @@ export function emulatedGameEntry(game, { serial, consoleId, platform, device = 
     statusSource: test && (test.result === TEST.WORKS || test.result === TEST.FAILS) ? STATUS_SOURCE.TESTED_BY_YOU : STATUS_SOURCE.NONE,
     test: test || null,
     discId: game.serial || null,
+    fileTitle: game.fileTitle || null,
     identifiedBy: game.identifiedBy || null,
     display: d.canWindows === false ? 'phone-screen' : 'window',
     cpuArch: d.abi || null,

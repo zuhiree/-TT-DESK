@@ -2,6 +2,9 @@
 // TT Desk Gaming — game discs on the Android device. Pure functions only (no I/O), so they can be unit-tested.
 //  - ISO 9660 reading: a PS2 disc has SYSTEM.CNF with a "BOOT2" line naming its serial (e.g. SLUS_209.46).
 //    PS1 discs say "BOOT", PS3 discs have PS3_DISC.SFB. 2048-byte images and raw 2352-byte CD images are supported.
+//  - XDVDFS reading (A4): Xbox and Xbox 360 discs. The game partition starts at 0 (XISO), 0xFD90000 (XGD2),
+//    0x2080000 (XGD3) or 0x18300000 (XGD1), checked in that order like XboxDev's extract-xiso; its sector 32 holds
+//    "MICROSOFT*XBOX*MEDIA". default.xbe in the root = Xbox, default.xex = Xbox 360.
 //  - PS2 BIOS check: a real BIOS image starts with a ROMDIR table whose first entries are RESET and ROMDIR.
 //  - Safe "am start" command for launching a game in an emulator (validated, single-quoted arguments).
 
@@ -10,7 +13,7 @@ const RAW_SECTOR = 2352;
 // [sector size, offset of the 2048 user-data bytes inside a sector]
 const LAYOUTS = [[SECTOR, 0], [RAW_SECTOR, 24], [RAW_SECTOR, 16]];
 
-const DISC_EXT = new Set(['iso', 'bin', 'img', 'mdf', 'nrg']);
+const DISC_EXT = new Set(['iso', 'bin', 'img', 'mdf', 'nrg', 'xiso']);
 const COMPRESSED_EXT = new Set(['chd', 'cso', 'zso', 'ciso', 'gz', 'isz']);
 const PS2_FOLDER_HINT = /(^|\/)(ps2|playstation ?2|pcsx2|aethersx2|nethersx2|armsx2)(\/|$)/i;
 const BIOS_SIZES = new Set([4194304, 8388608]);
@@ -45,6 +48,7 @@ function parseFindStat(text) {
 function classifyFile({ size, path }) {
   const ext = extOf(path);
   if (ext === 'bin' && BIOS_SIZES.has(size)) return 'bios';
+  if (/(^|\/)default\.xex$/i.test(path)) return 'xex'; // Xbox 360 game extracted to a folder
   if (DISC_EXT.has(ext)) return size >= 30 * 1024 * 1024 ? 'disc' : null;
   if (COMPRESSED_EXT.has(ext)) return PS2_FOLDER_HINT.test(dirOf(path)) ? 'folder' : null;
   return null;
@@ -148,8 +152,8 @@ function fileUri(p) {
 // The device-side scan: game discs (and compressed images) on shared storage and SD cards, plus BIOS candidates,
 // including the two PS2 emulators' own folders. One line per file: "size|/path".
 function scanCommand() {
-  const exts = ['iso', 'bin', 'img', 'mdf', 'nrg', 'chd', 'cso', 'zso', 'ciso', 'gz', 'isz'].map((e) => `-iname '*.${e}'`).join(' -o ');
-  const shared = `for d in /sdcard/ /storage/????-????/; do [ -d "$d" ] && find "$d" -maxdepth 5 -type f \\( ${exts} \\) -size +4000 -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
+  const exts = ['iso', 'xiso', 'bin', 'img', 'mdf', 'nrg', 'chd', 'cso', 'zso', 'ciso', 'gz', 'isz'].map((e) => `-iname '*.${e}'`).join(' -o ');
+  const shared = `for d in /sdcard/ /storage/????-????/; do [ -d "$d" ] && find "$d" -maxdepth 5 -type f \\( \\( \\( ${exts} \\) -size +4000 \\) -o -iname default.xex \\) -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
   const appDirs = `for d in /sdcard/Android/data/xyz.aethersx2.android/files /sdcard/Android/data/come.nanodata.armsx2/files; do [ -d "$d" ] && find "$d" -maxdepth 3 -type f -iname '*.bin' -exec stat -c '%s|%n' {} + 2>/dev/null; done`;
   return `${shared}; ${appDirs}; true`;
 }
@@ -159,27 +163,110 @@ function ddCommand(path, sectorSize, skip, count) {
   return `dd if=${shQuote(path)} bs=${sectorSize} skip=${skip} count=${count} 2>/dev/null`;
 }
 
-const ALLOWED_ACTIONS = new Set(['android.intent.action.VIEW', 'android.intent.action.MAIN']);
+// ------------------------------------------------------------------ XDVDFS (Xbox / Xbox 360)
+
+const XDVDFS_MAGIC = 'MICROSOFT*XBOX*MEDIA';
+// extract-xiso's order: XISO, XGD2, XGD3, XGD1
+const XDVDFS_OFFSETS = [0, 0x0fd90000, 0x02080000, 0x18300000];
+
+// Sector 32 of a game partition -> { rootSector, rootSize } or null
+function parseXdvdfsVolume(sector) {
+  if (!sector || sector.length < 0x800) return null;
+  if (sector.toString('latin1', 0, 20) !== XDVDFS_MAGIC || sector.toString('latin1', 0x7ec, 0x800) !== XDVDFS_MAGIC) return null;
+  return { rootSector: sector.readUInt32LE(0x14), rootSize: sector.readUInt32LE(0x18) };
+}
+
+// Directory table (a binary tree; offsets in 4-byte units) -> [{ name, sector, size, dir }]
+function parseXdvdfsDirectory(data) {
+  const out = [];
+  const seen = new Set();
+  const stack = [0];
+  while (stack.length && out.length < 4096) {
+    const off = stack.pop();
+    if (seen.has(off) || off + 14 > data.length) continue;
+    seen.add(off);
+    const left = data.readUInt16LE(off);
+    if (left === 0xffff) continue; // padding / empty directory
+    const right = data.readUInt16LE(off + 2);
+    const nameLen = data[off + 13];
+    if (off + 14 + nameLen > data.length) continue;
+    out.push({ name: data.toString('latin1', off + 14, off + 14 + nameLen), sector: data.readUInt32LE(off + 4), size: data.readUInt32LE(off + 8), dir: (data[off + 12] & 0x10) !== 0 });
+    if (left) stack.push(left * 4);
+    if (right) stack.push(right * 4);
+  }
+  return out;
+}
+
+function classifyXdvdfsRoot(entries) {
+  const names = new Map(entries.map((e) => [e.name.toLowerCase(), e]));
+  if (names.has('default.xex')) return { kind: 'x360', exe: names.get('default.xex') };
+  if (names.has('default.xbe')) return { kind: 'xbox', exe: names.get('default.xbe') };
+  return { kind: 'other', exe: null };
+}
+
+// Xbox title ID 0x4D530004 -> "MS-004"
+function xboxTitleId(id) {
+  const a = (id >>> 24) & 0xff;
+  const b = (id >>> 16) & 0xff;
+  if (a < 0x20 || a > 0x7e || b < 0x20 || b > 0x7e) return id.toString(16).toUpperCase().padStart(8, '0');
+  return `${String.fromCharCode(a, b)}-${String(id & 0xffff).padStart(3, '0')}`;
+}
+
+// default.xbe header -> { titleId, title } (certificate: title ID at +8, UTF-16LE name at +12)
+function parseXbe(buf) {
+  if (!buf || buf.length < 0x120 || buf.toString('latin1', 0, 4) !== 'XBEH') return null;
+  const base = buf.readUInt32LE(0x104);
+  const certAddr = buf.readUInt32LE(0x118);
+  const off = certAddr - base;
+  if (off < 0 || off + 0x5c > buf.length) return { titleId: null, title: null, certOffset: off };
+  const id = buf.readUInt32LE(off + 8);
+  const title = buf.toString('utf16le', off + 12, off + 12 + 80).replace(/\u0000[\s\S]*$/, '').trim();
+  return { titleId: xboxTitleId(id), title: title || null, certOffset: off };
+}
+
+// default.xex header (big-endian) -> { titleId } from the execution info optional header (key 0x00040006)
+function parseXex(buf) {
+  if (!buf || buf.length < 0x18 || buf.toString('latin1', 0, 4) !== 'XEX2') return null;
+  const count = Math.min(buf.readUInt32BE(0x14), 64);
+  for (let i = 0; i < count; i++) {
+    const at = 0x18 + i * 8;
+    if (at + 8 > buf.length) break;
+    if (buf.readUInt32BE(at) === 0x00040006) {
+      const off = buf.readUInt32BE(at + 4);
+      if (off + 24 > buf.length) return { titleId: null, execOffset: off };
+      return { titleId: buf.readUInt32BE(off + 12).toString(16).toUpperCase().padStart(8, '0') };
+    }
+  }
+  return { titleId: null };
+}
+
+const ALLOWED_ACTIONS = new Set(['android.intent.action.VIEW', 'android.intent.action.MAIN', 'aenu.intent.action.AX360E']);
 // Only emulator apps TT Desk knows how to hand a game to can be started this way (kept in step with the launch
 // recipes in src/renderer/js/gaming/consoles.js; a test checks that).
 const EMULATOR_PACKAGES = new Set([
   'come.nanodata.armsx2', 'com.armsx2', 'com.armsx2.nightly', 'come.nanodata.armsx2.debug',
   'xyz.aethersx2.android', 'xyz.aethersx2.tturnip', 'xyz.aethersx2.cturnip',
+  'aenu.ax360e', 'aenu.ax360e.free', 'xendroid.compose', 'com.rfandango.haku_x', 'com.izzy2lost.x1box',
 ]);
 
 // "am start" for launching a game in an emulator. Throws on anything that does not validate.
+// action: one of ALLOWED_ACTIONS, or null for none (XenDroid). mode: 'data' (file:// URI as the intent data),
+// 'extra:<name>' (plain path in a string extra) or 'extrauri:<name>' (file:// URI in a string extra).
 function buildLaunchCommand({ component, action, mode, path, displayId, clearTask }) {
   if (!/^[A-Za-z][\w]*(\.[\w]+)+\/[\w.$]+$/.test(String(component))) throw new Error('invalid component');
   if (!EMULATOR_PACKAGES.has(String(component).split('/')[0])) throw new Error('unknown emulator');
-  if (!ALLOWED_ACTIONS.has(action)) throw new Error('invalid action');
+  if (action != null && !ALLOWED_ACTIONS.has(action)) throw new Error('invalid action');
   if (!isSafeDevicePath(path)) throw new Error('invalid path');
   const parts = ['am start'];
   if (clearTask) parts.push('--activity-clear-task --activity-clear-top');
   if (Number.isInteger(displayId) && displayId >= 0) parts.push(`--display ${displayId}`);
-  parts.push(`-n ${shQuote(component)}`, `-a ${action}`);
-  if (mode === 'data') parts.push(`-d ${shQuote(fileUri(path))}`);
-  else if (mode === 'extra:bootPath') parts.push(`--es bootPath ${shQuote(path)}`);
-  else throw new Error('invalid mode');
+  parts.push(`-n ${shQuote(component)}`);
+  if (action != null) parts.push(`-a ${action}`);
+  const m = String(mode || '').match(/^(data|extra|extrauri)(?::([A-Za-z_]\w{0,40}))?$/);
+  if (!m || (m[1] === 'data') !== !m[2]) throw new Error('invalid mode');
+  if (m[1] === 'data') parts.push(`-d ${shQuote(fileUri(path))}`);
+  else if (m[1] === 'extra') parts.push(`--es ${m[2]} ${shQuote(path)}`);
+  else parts.push(`--es ${m[2]} ${shQuote(fileUri(path))}`);
   return parts.join(' ');
 }
 
@@ -188,7 +275,8 @@ function launchFailed(output) {
 }
 
 module.exports = {
-  SECTOR, RAW_SECTOR, LAYOUTS, BIOS_SIZES, EMULATOR_PACKAGES,
+  SECTOR, RAW_SECTOR, LAYOUTS, BIOS_SIZES, EMULATOR_PACKAGES, XDVDFS_OFFSETS, ALLOWED_ACTIONS,
+  parseXdvdfsVolume, parseXdvdfsDirectory, classifyXdvdfsRoot, parseXbe, parseXex, xboxTitleId,
   extOf, parseFindStat, classifyFile, detectLayout, userData, parsePvd, parseDirectory, parseSystemCnf, classifyRoot,
   titleFromPath, looksLikePs2Bios, shQuote, isSafeDevicePath, fileUri, scanCommand, ddCommand, buildLaunchCommand, launchFailed,
 };

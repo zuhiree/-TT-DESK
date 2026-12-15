@@ -2,6 +2,17 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A4: Xbox 360 and original Xbox games on the phone
+
+- **One game search** now finds PS2, Xbox and Xbox 360 games on the phone and SD card (`games:scan` returns all consoles).
+- **Xbox and Xbox 360 discs** are recognised from the disc's own file system (XDVDFS) in all four known layouts (rebuilt XISO and full XGD1/XGD2/XGD3 images). The game file on the disc tells them apart: default.xbe = Xbox, default.xex = Xbox 360. TT Desk reads the **title ID** (for example MS-004, 4D5307E6) and, for Xbox games, the **game's name** stored on the disc.
+- **Extracted Xbox 360 games** (a folder with default.xex) are found and named after their folder.
+- **Xbox page**: the Xbox 360 and Xbox cards list their games (title ID, size, status), with **Try**/**Play**, an emulator choice when several are installed, **Find games again**, and a note when no emulator that can start games is installed.
+- **Game Library**: Xbox filter; details show the console, title ID, file name and how the game was recognised.
+- **Starting a game** uses ES-DE's launch rules: aX360e (its own action + `game_uri`), XenDroid (game as data), hakuX and X1 BOX (open-file request). Same safety checks as PS2: only these emulator packages, known actions, shared-storage paths, quoted arguments.
+- Not added: Xenra (formerly Xanite), whose first release reviewers found to have no working emulation and which has since changed package name.
+- 5 new tests with synthetic Xbox and Xbox 360 images. `npm test`: 93/93.
+
 ## 2026-12-15 — A3b: Controllers sent to the phone
 
 - **Controller button** on every device window (visible while a controller is connected to the computer). Click it to send your controllers to that window; click again to stop. Only one window holds the controllers at a time; sending to another window moves them.

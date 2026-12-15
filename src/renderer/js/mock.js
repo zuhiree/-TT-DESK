@@ -39,16 +39,25 @@ export function createMock() {
     'device:caps': (serial) => (serial.includes('192.168')
       ? { manufacturer: 'Amlogic', model: 'HK1 X3', soc: { manufacturer: null, model: null, platform: 'sm1', hardware: 'amlogic' }, abis: ['armeabi-v7a', 'armeabi'], arm64: false, sdk: 28, release: '9', ramMB: 3794, gpu: { vendor: 'mali', renderer: 'ARM, Mali-G31', modelNumber: 31 }, vulkan: { supported: false, version: null, level: null }, armv81: null, storage: { totalMB: 25600, freeMB: 22323 }, packages: [] }
       : { manufacturer: 'samsung', model: 'Galaxy S24', soc: { manufacturer: 'QTI', model: 'SM8650', platform: 'pineapple', hardware: 'qcom' }, abis: ['arm64-v8a'], arm64: true, sdk: 35, release: '15', ramMB: 7476, gpu: { vendor: 'adreno', renderer: 'Qualcomm, Adreno (TM) 750', modelNumber: 750 }, vulkan: { supported: true, version: { major: 1, minor: 3, patch: 0 }, level: 1 }, armv81: true, storage: { totalMB: 230000, freeMB: 120000 }, packages: ['come.nanodata.armsx2', 'aenu.ax360e.free'] }),
-    // TT Desk Gaming demo PS2 scan: invented titles and file names (no real games), one demo BIOS file
+    // TT Desk Gaming demo game scan: invented titles and file names (no real games), one demo BIOS file
     'games:scan': (serial) => (serial.includes('192.168')
-      ? { console: 'ps2', games: [], bios: [], skipped: { ps1: 0, ps3: 0, other: 0, unreadable: 0, limit: 0 }, scannedAt: new Date().toISOString() }
-      : { console: 'ps2', scannedAt: new Date().toISOString(), skipped: { ps1: 1, ps3: 0, other: 2, unreadable: 0, limit: 0 },
-        bios: [{ path: '/sdcard/PS2/bios/demo-bios.bin', size: 4194304, name: 'demo-bios.bin' }],
-        games: [
-          { path: '/sdcard/PS2/Demo Racer (Demo).iso', size: 2147483648, title: 'Demo Racer (Demo)', serial: 'SLUS-99901', volumeId: 'DEMO_RACER', identifiedBy: 'disc' },
-          { path: '/sdcard/Download/Sky Quest.iso', size: 734003200, title: 'Sky Quest', serial: 'SLES-99902', volumeId: 'SKY_QUEST', identifiedBy: 'disc' },
-          { path: '/storage/1A2B-3C4D/ROMs/ps2/Castle Tale.chd', size: 1395864371, title: 'Castle Tale', serial: null, volumeId: null, identifiedBy: 'folder' },
-        ] }),
+      ? { consoles: { ps2: [], xbox: [], x360: [] }, bios: { ps2: [] }, skipped: { ps1: 0, ps3: 0, other: 0, unreadable: 0, limit: 0 }, scannedAt: new Date().toISOString() }
+      : { scannedAt: new Date().toISOString(), skipped: { ps1: 1, ps3: 0, other: 2, unreadable: 0, limit: 0 },
+        bios: { ps2: [{ path: '/sdcard/PS2/bios/demo-bios.bin', size: 4194304, name: 'demo-bios.bin' }] },
+        consoles: {
+          ps2: [
+            { path: '/sdcard/PS2/Demo Racer (Demo).iso', size: 2147483648, title: 'Demo Racer (Demo)', fileTitle: 'Demo Racer (Demo)', serial: 'SLUS-99901', volumeId: 'DEMO_RACER', identifiedBy: 'disc' },
+            { path: '/sdcard/Download/Sky Quest.iso', size: 734003200, title: 'Sky Quest', fileTitle: 'Sky Quest', serial: 'SLES-99902', volumeId: 'SKY_QUEST', identifiedBy: 'disc' },
+            { path: '/storage/1A2B-3C4D/ROMs/ps2/Castle Tale.chd', size: 1395864371, title: 'Castle Tale', fileTitle: 'Castle Tale', serial: null, volumeId: null, identifiedBy: 'folder' },
+          ],
+          xbox: [
+            { path: '/sdcard/Xbox/demo_halo_like.xiso', size: 3221225472, title: 'Star Patrol', fileTitle: 'demo halo like', serial: 'ZZ-001', volumeId: null, identifiedBy: 'disc' },
+          ],
+          x360: [
+            { path: '/sdcard/X360/Road Kings.iso', size: 7838695424, title: 'Road Kings', fileTitle: 'Road Kings', serial: '5A5A0001', volumeId: null, identifiedBy: 'disc' },
+            { path: '/sdcard/X360/Moon Base/default.xex', size: 9437184, title: 'Moon Base', fileTitle: 'Moon Base', serial: '5A5A0002', volumeId: null, identifiedBy: 'xex-folder' },
+          ],
+        } }),
     // demo: the TV box does not allow virtual controllers, the phone does
     'device:uhid': (serial) => ({ supported: !serial.includes('192.168') }),
     'emu:launch': (serial, spec) => ({ ok: true, component: spec.components[0], output: 'Starting: Intent' }),
