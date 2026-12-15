@@ -1,6 +1,6 @@
 # TT Desk Gaming — Known Limitations
 
-Last updated: 2026-12-15 (A3a). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
+Last updated: 2026-12-15 (A3b). Limits of the platforms and technologies found during the audit and research, plus limits of the features built so far.
 
 ## Gaming Center today (T01)
 
@@ -33,7 +33,14 @@ Last updated: 2026-12-15 (A3a). Limits of the platforms and technologies found d
 - Which controllers work, and in what button order, depends on the computer's system and drivers. Controllers the system does not map to the standard layout are shown by number, and their maker may be unknown.
 - Connection type (USB or Bluetooth), battery level and the DualSense touch surface and motion sensors are not available through this API.
 - Vibration tests only appear when the controller reports vibration; some controllers vibrate only with their maker's driver.
-- The controllers are not yet sent to the phone (A3b).
+
+## Controllers on the phone (A3b)
+
+- Not yet tested with a real phone and controller.
+- Needs the device to let the shell user open `/dev/uhid` (scrcpy notes that UHID may not work on old Android versions). TT Desk checks this first; some devices may still refuse when the controller is created, which ends that window's session once.
+- On Android 15 and newer the virtual controller is tied to the window's display (scrcpy's input-port association). On older Android it may act on whichever app has focus.
+- The phone sees an Xbox 360-type controller whatever the real controller is (PlayStation button labels are not passed on), and it cannot send vibration back to the controller.
+- Only standard-layout controllers, up to 8, one window at a time.
 
 ## Games and platforms
 

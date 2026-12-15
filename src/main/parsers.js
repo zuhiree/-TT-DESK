@@ -282,6 +282,21 @@ function parsePlayStoreIcon(html) {
 const CAPS_SEP = '__TT_CAPS__';
 const CAPS_KEYS = ['manufacturer', 'model', 'socManufacturer', 'socModel', 'platform', 'hardware', 'abilist', 'sdk', 'release', 'meminfo', 'gles', 'vulkan', 'cpuFeatures', 'df', 'packages'];
 
+// TT Desk Gaming A3b: can the shell user (the scrcpy server runs as it) open /dev/uhid? Opening and closing
+// the device creates nothing. scrcpy ends the whole session if creating a virtual controller fails, so
+// TT Desk checks first.
+const UHID_OK = 'TT_UHID_OK';
+const UHID_NO = 'TT_UHID_NO';
+function uhidCheckCommand() {
+  return `( exec 3<>/dev/uhid ) 2>/dev/null && echo ${UHID_OK} || echo ${UHID_NO}`;
+}
+function parseUhidCheck(out) {
+  const s = String(out || '');
+  if (s.includes(UHID_OK)) return { supported: true };
+  if (s.includes(UHID_NO)) return { supported: false };
+  return { supported: null };
+}
+
 function deviceCapsCommand() {
   const parts = [
     'getprop ro.product.manufacturer',
@@ -408,6 +423,8 @@ module.exports = {
   parseScrcpyVersion,
   parsePlayStoreIcon,
   deviceCapsCommand,
+  uhidCheckCommand,
+  parseUhidCheck,
   parseDeviceCaps,
   decodeVulkanVersion,
   parseGpu,

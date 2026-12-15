@@ -51,7 +51,14 @@ The **Android Gaming** page also shows the phone's gaming capabilities.
 5. **Test vibration** (and **Test trigger vibration** on controllers that have it) makes the controller vibrate briefly.
 6. If TT Desk says a stick **moves while untouched**, that stick may be drifting: recalibrate or clean it.
 
-Using the controller in games on your phone comes in the next update; until then, use TT Desk's keyboard controls in game windows.
+### Playing with your controller on the phone
+
+1. Connect the controller to the computer and press a button on it.
+2. Open a game in a TT Desk window. A **controller button** appears in the window's title bar.
+3. Click it. TT Desk checks once that your device allows virtual controllers, then the game sees a real game controller (an Xbox 360-type controller). If the game does not react, click inside its window once.
+4. Click the button again, or **Stop sending** in the Controller Center, to stop. Opening the controller in another window moves it there.
+
+The Controller Center's "Use with your Android device" box shows whether your device supports this, which window has the controllers, and a **Check again** button. Only controllers with the standard layout can be sent, and the phone cannot make the controller vibrate.
 
 Sections marked with a small dot (PC Gaming, Steam, Retro Gaming, TT Live Studio, Storage Manager, Performance Center) are **not available yet**. They describe what is planned and have no buttons.
 
@@ -67,7 +74,7 @@ The game runs on the Android device; the device encodes the video and TT Desk sh
 
 ## Coming next
 
-Controllers sent to the phone as real game controllers, Xbox 360 and PS3 games, and an external-drive library with verified copying to the phone. See `TT_DESK_GAMING_PROGRESS.md` for the order.
+Xbox 360 and PS3 games, and an external-drive library with verified copying to the phone. See `TT_DESK_GAMING_PROGRESS.md` for the order.
 
 ## Fair play
 

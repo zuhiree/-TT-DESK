@@ -430,6 +430,10 @@ export class StreamView {
     };
     draw();
     this.send = (bytes) => {
+      // demo: keep the last control messages (lets the controller forwarding be checked without a device)
+      const log = (window.__ttSent ||= []);
+      log.push([this.id, Array.from(bytes)]);
+      if (log.length > 2000) log.splice(0, log.length - 2000);
       if (bytes[0] === Proto.MSG.INJECT_TOUCH_EVENT && bytes[1] === Proto.ACTION.DOWN) {
         const dv = new DataView(bytes.buffer, bytes.byteOffset);
         this.ripples.push({ x: dv.getInt32(10), y: dv.getInt32(14), t: performance.now() });

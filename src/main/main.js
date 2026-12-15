@@ -202,6 +202,7 @@ function registerIpc() {
   handle('device:info', (serial) => adb.info(serial));
   handle('device:battery', (serial) => adb.battery(serial));
   handle('device:caps', (serial) => adb.caps(serial));
+  handle('device:uhid', (serial) => adb.uhidCheck(serial));
   // TT Desk Gaming: console games on the device (PS2 for now) and launching them in an emulator
   handle('games:scan', (serial, consoleId) => {
     if (consoleId !== 'ps2') throw new Error('unsupported-console');

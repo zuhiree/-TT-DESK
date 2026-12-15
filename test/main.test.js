@@ -91,6 +91,8 @@ test('main process boots and answers IPC', async () => {
   assert.strictEqual(s.error, 'server-missing');
 
   // TT Desk Gaming: capability scan goes through adb and the parser
+  const uhid = await call('device:uhid', 'FAKE1');
+  assert.deepStrictEqual(uhid.value, { supported: true });
   const caps = await call('device:caps', 'FAKE1');
   assert.strictEqual(caps.ok, true);
   assert.strictEqual(caps.value.arm64, true);

@@ -676,3 +676,12 @@ body.dark-wall .desk-icon-label { background: none; text-shadow: 0 1px 3px rgba(
 .g-pad-phone { margin-top: 12px; }
 .g-pad-phone h3 { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
 .g-pad-phone p { margin: 0; font-size: 12.5px; color: var(--g-soft); line-height: 1.5; }
+
+/* TT Desk Gaming A3b: controller sent to a window */
+.wtool-pad.on { background: rgba(123, 63, 228, 0.45); color: #fff; }
+.wtool[hidden] { display: none; }
+.g-pad-sup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.g-pad-sup .btn { margin: 0; }
+.g-pad-sent { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #c9b5ff; }
+.g-pad-sent .btn { margin: 0; }
+.g-pad-phone .g-note { align-self: stretch; }

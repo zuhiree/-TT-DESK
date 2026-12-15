@@ -86,6 +86,12 @@ class Adb {
     return P.parseDeviceCaps(out);
   }
 
+  // TT Desk Gaming: may a virtual game controller (UHID) be created on this device?
+  async uhidCheck(serial) {
+    const out = await this.shell(serial, P.uhidCheckCommand(), { timeout: 10000 });
+    return P.parseUhidCheck(out);
+  }
+
   async media(serial) {
     return P.parseMediaSessions(await this.shell(serial, 'dumpsys media_session', { timeout: 8000 }));
   }

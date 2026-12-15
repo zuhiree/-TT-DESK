@@ -18,6 +18,10 @@ if (cmd === 'push') {
     process.stdout.write('[server] INFO: List of apps:\n * Settings                       com.android.settings\n - Kodi                           org.xbmc.kodi\n');
     process.exit(0);
   }
+  if (/TT_UHID_OK/.test(args[1])) {
+    process.stdout.write('TT_UHID_OK\n');
+    process.exit(0);
+  }
   if (/__TT_CAPS__/.test(args[1])) {
     // TT Desk Gaming capability scan: one section per command, as a real device would print
     const S = '\n__TT_CAPS__\n';

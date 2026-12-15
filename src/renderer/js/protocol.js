@@ -154,6 +154,42 @@ export function startApp(name) {
   return buf;
 }
 
+// UHID: a virtual HID device on the device (scrcpy test_serialize_uhid_create / _input / _destroy)
+export function uhidCreate(id, vendorId, productId, name, reportDesc) {
+  let nameBytes = enc.encode(name || '');
+  if (nameBytes.length > 127) nameBytes = nameBytes.slice(0, 127);
+  const desc = reportDesc instanceof Uint8Array ? reportDesc : Uint8Array.from(reportDesc || []);
+  const buf = new Uint8Array(8 + nameBytes.length + 2 + desc.length);
+  const dv = new DataView(buf.buffer);
+  buf[0] = MSG.UHID_CREATE;
+  dv.setUint16(1, id);
+  dv.setUint16(3, vendorId);
+  dv.setUint16(5, productId);
+  buf[7] = nameBytes.length;
+  buf.set(nameBytes, 8);
+  dv.setUint16(8 + nameBytes.length, desc.length);
+  buf.set(desc, 10 + nameBytes.length);
+  return buf;
+}
+
+export function uhidInput(id, data) {
+  const d = data instanceof Uint8Array ? data : Uint8Array.from(data || []);
+  const buf = new Uint8Array(5 + d.length);
+  const dv = new DataView(buf.buffer);
+  buf[0] = MSG.UHID_INPUT;
+  dv.setUint16(1, id);
+  dv.setUint16(3, d.length);
+  buf.set(d, 5);
+  return buf;
+}
+
+export function uhidDestroy(id) {
+  const buf = new Uint8Array(3);
+  buf[0] = MSG.UHID_DESTROY;
+  new DataView(buf.buffer).setUint16(1, id);
+  return buf;
+}
+
 export function resizeDisplay(width, height) {
   const buf = new Uint8Array(5);
   const dv = new DataView(buf.buffer);

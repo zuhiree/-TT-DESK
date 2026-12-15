@@ -49,6 +49,8 @@ export function createMock() {
           { path: '/sdcard/Download/Sky Quest.iso', size: 734003200, title: 'Sky Quest', serial: 'SLES-99902', volumeId: 'SKY_QUEST', identifiedBy: 'disc' },
           { path: '/storage/1A2B-3C4D/ROMs/ps2/Castle Tale.chd', size: 1395864371, title: 'Castle Tale', serial: null, volumeId: null, identifiedBy: 'folder' },
         ] }),
+    // demo: the TV box does not allow virtual controllers, the phone does
+    'device:uhid': (serial) => ({ supported: !serial.includes('192.168') }),
     'emu:launch': (serial, spec) => ({ ok: true, component: spec.components[0], output: 'Starting: Intent' }),
     'device:notifications': () => [
       { key: 'n1', pkg: 'com.whatsapp', title: 'Ahmed', text: 'Salam! Are you coming tonight? 🙂', when: now - 60000 },

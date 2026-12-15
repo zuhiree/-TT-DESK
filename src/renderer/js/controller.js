@@ -1,6 +1,6 @@
 // Device controller: polling, app launching, sessions (windows, phone screen, audio).
 import { dd, isDemo } from './bridge.js';
-import { state, emit, appByPkg } from './store.js';
+import { state, emit, on, appByPkg } from './store.js';
 import { t } from './i18n.js';
 import { StreamView } from './stream.js';
 import { AudioPlayer } from './audio.js';
@@ -8,6 +8,7 @@ import { appIconHtml, fallbackIcon, icon } from './icons.js';
 import { toast } from './ui/toast.js';
 import * as Proto from './protocol.js';
 import { suggestTemplate } from './game.js';
+import * as PL from './padlink.js';
 
 const GAME_RE = /game|pubg|bgmi|krafton|callofduty|activision|tencent|garena|freefire|supercell|roblox|mojang|minecraft|moonton|mobilelegends|asphalt|gameloft|netmarble|mihoyo|hoyoverse|genshin|rockstar|epicgames|ubisoft|konami|ea\.gp|miniclip|kiloo|subway|imangi|codm|fortnite|racing|carx/i;
 
@@ -34,6 +35,36 @@ export function initController(windowManager) {
       emit('app-icon', { pkg, url });
     }
   });
+  on('padlink', refreshPadButtons);
+}
+
+// ------------------------------------------------------------------ controllers to the device (TT Desk Gaming A3b)
+
+// The controller button shows on device windows while a controller is connected to the computer (or in use)
+function refreshPadButtons() {
+  if (!wm) return;
+  const any = PL.hasControllers();
+  for (const w of wm.windows) {
+    if (!w.padBtn || w.closed) continue;
+    const held = PL.attachedFor(w.view);
+    w.padBtn.hidden = !any && !held;
+    w.padBtn.classList.toggle('on', held);
+    w.padBtn.title = held ? t('padStopTitle') : t('padSendTitle');
+  }
+}
+
+export async function togglePadLink(view) {
+  const r = await PL.toggle(view);
+  const dev = state.device ? state.device.model : state.serial;
+  if (r === 'ok') toast(t('padSent', view.name, dev), 'info', 6000);
+  else if (r === 'off') toast(t('padStopped', view.name));
+  else if (r === 'no-controller') toast(t('padNone'), 'error', 6000);
+  else if (r === 'non-standard') toast(t('padNonStandard'), 'error', 8000);
+  else if (r === 'unsupported') toast(t('padUnsupported', dev), 'error', 10000);
+  else if (r === 'unknown') toast(t('padUnknown', dev), 'error', 8000);
+  else if (r === 'not-ready') toast(t('padNotReady'), 'error');
+  refreshPadButtons();
+  return r;
 }
 
 // ------------------------------------------------------------------ polling
@@ -186,6 +217,8 @@ function streamWindow({ mode, pkg, name, iconHtml, width, height, aspect, isGame
   win.sessionId = id;
   win.body.appendChild(view.el);
   win.opts.onFocus = () => setTimeout(() => view.el.focus({ preventScroll: true }), 0);
+  win.padBtn = win.addTool(icon('joystick', 16), t('padSendTitle'), () => togglePadLink(view), 'wtool-pad');
+  win.padBtn.hidden = !PL.hasControllers();
   win.gameBtn = win.addTool(isGame ? `${icon('keyboard', 17)}<span>${t('keyboardBtn')}</span>` : icon('gamepad', 17), t('gameControls'), () => view.game.toggle(), isGame ? 'wtool-label' : '');
   win.editBtn = win.addTool(icon('pencil', 15), t('editControls'), () => (view.game.editing ? view.game.closeEditor() : view.game.openEditor()));
   if (mode === 'mirror') win.addTool(icon('rotate', 15), t('rotate'), () => view.send(Proto.simple(Proto.MSG.ROTATE_DEVICE)));
@@ -202,12 +235,22 @@ function streamWindow({ mode, pkg, name, iconHtml, width, height, aspect, isGame
   win.onClose = () => {
     userClosed = true;
     handlers.delete(id);
+    PL.release(view);
     view.destroy();
     dd.invoke('session:stop', id).catch(() => {});
   };
   handlers.set(id, (evt) => {
     if (evt.type === 'closed') {
       handlers.delete(id);
+      if (!userClosed && PL.justAttached(view)) {
+        // scrcpy ends the session when the device refuses the virtual controller
+        PL.markFailed(view.serial);
+        PL.release(view);
+        toast(t('padFailed', state.device ? state.device.model : view.serial), 'error', 12000);
+        wm.close(win);
+        return;
+      }
+      PL.release(view);
       if (!userClosed && !win.starting) {
         toast(view.ready ? t('sessionEnded', name) : t('failedStart', name, evt.error || evt.reason), 'error', 6000);
         wm.close(win);

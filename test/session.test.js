@@ -137,3 +137,23 @@ test('list apps through the server', async () => {
     { name: 'Kodi', pkg: 'org.xbmc.kodi', system: false },
   ]);
 });
+
+// TT Desk Gaming A3b: the virtual controller messages reach the device's control socket byte for byte
+test('virtual controller (UHID) messages go through the control socket unchanged', async () => {
+  const P = await import('../src/renderer/js/protocol.js');
+  const H = await import('../src/renderer/js/gaming/hidpad.js');
+  const dev = await fakeDevice({});
+  process.env.FAKE_PORT = String(dev.port);
+  process.env.FAKE_LOG = path.join(os.tmpdir(), `fakeadb-u-${Date.now()}.log`);
+  const adb = new Adb(() => FAKE);
+  const s = new Session({ id: 't-uhid', adb, serial: 'FAKE1', serverPath: __filename, options: { mode: 'app', width: 1280, height: 800, dpi: 160, flex: true } });
+  await s.start();
+  const msgs = [P.uhidCreate(3, H.VENDOR_ID, H.PRODUCT_ID, H.NAME, H.REPORT_DESC), P.uhidInput(3, H.neutralReport()), P.uhidDestroy(3)];
+  for (const m of msgs) s.sendControl(m);
+  await new Promise((res) => setTimeout(res, 300));
+  s.stop();
+  dev.server.close();
+  const expected = msgs.flatMap((m) => [...m]);
+  assert.strictEqual(expected.length, 1 + 2 + 2 + 2 + 1 + 23 + 2 + 80 + 5 + 15 + 3);
+  assert.deepStrictEqual(dev.received, expected);
+});

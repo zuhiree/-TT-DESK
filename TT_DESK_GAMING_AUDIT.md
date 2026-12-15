@@ -113,6 +113,7 @@ Added by TT Desk Gaming so far (A1–A2), with how each is kept safe:
 - `device:caps` runs one fixed read-only shell command (no renderer input in the command).
 - `games:scan` runs a fixed `find`/`stat` command and `dd` reads of the files it found; file paths are single-quoted and only read.
 - `emu:launch` builds `am start` in the main process from validated parts only: an allow-listed emulator package, the actions VIEW or MAIN, a path under `/sdcard/` or `/storage/` without `..` or control characters, and single-quoted arguments. Anything else is refused before adb runs.
+- `device:uhid` runs one fixed command that opens and closes `/dev/uhid` (creates nothing). Controller messages go over the existing scrcpy control socket of the window the user chose.
 - Gaming settings (`gamingTests`, `gamingEmulators`) are plain data and are never executed; they will be on the T07 allow-list.
 
 ## 5. Platform constraints that shape the gaming plan
@@ -141,7 +142,7 @@ Connect screen and components panel; USB/Wi-Fi/pairing; desktop, wallpapers, wid
 | Android connectivity | Yes | Whole adb layer |
 | Windows games on Android | No | adb push/launch of a compatibility app |
 | PC-to-phone streaming | No | — |
-| Controller Center | Partly since A3a: controllers on the computer detected and tested; not yet sent to the phone | `UHID_*` message IDs already in `protocol.js` |
+| Controller Center | Yes since A3a–A3b: controllers detected and tested on the computer, sent to the device as virtual controllers | `UHID_*` message IDs already in `protocol.js` |
 | Performance Center | Battery only | `dumpsys battery`, device info |
 | TT Live Studio | No | Device H.264 stream (could be sent to RTMP without re-encoding), audio stream, camera control IDs |
 | Secure credentials | No | — |

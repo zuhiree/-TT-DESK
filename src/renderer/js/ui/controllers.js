@@ -1,5 +1,7 @@
 // TT Desk Gaming — Controller Center page of the Gaming Center: controllers connected to the computer,
-// live input, a button test and a vibration test. Uses the browser Gamepad API only (no drivers, no IPC).
+// live input, a button test and a vibration test (Gamepad API), and sending them to the Android device (A3b).
+import { state, on } from '../store.js';
+import * as PL from '../padlink.js';
 import { t } from '../i18n.js';
 import { icon, escapeHtml } from '../icons.js';
 import { toast } from './toast.js';
@@ -15,6 +17,8 @@ const st = {
   selected: null, // key of the selected controller
   tests: new Map(), // key -> test
   drift: new Map(), // key -> frames off-centre
+  offs: [],
+  checking: false,
 };
 
 const keyOf = (s) => `${s.index}|${s.id}`;
@@ -44,8 +48,11 @@ export function mountControllers(body, { header, isActive }) {
   body.innerHTML = `${header(t('gNavControllers'), t('gPadsSub'))}
     <div class="g-pads"></div>
     <div class="g-pad-view"></div>
-    <div class="g-card-box g-pad-phone"><h3>${icon('phone', 16)}${escapeHtml(t('gPadPhoneTitle'))}</h3><p>${escapeHtml(t('gPadPhoneText'))}</p></div>`;
+    <div class="g-card-box g-pad-phone"></div>`;
   window.addEventListener('gamepadconnected', onConnectChange);
+  st.offs = ['padlink', 'device-selected', 'device-deselected', 'windows-changed'].map((ev) => on(ev, renderPhone));
+  renderPhone();
+  if (state.serial && PL.supportOf(state.serial).supported === null) checkSupport(false);
   window.addEventListener('gamepaddisconnected', onConnectChange);
   tick();
 }
@@ -55,11 +62,61 @@ export function stopControllers() {
   st.raf = 0;
   window.removeEventListener('gamepadconnected', onConnectChange);
   window.removeEventListener('gamepaddisconnected', onConnectChange);
+  st.offs.forEach((off) => off());
+  st.offs = [];
   st.body = null;
+}
+
+async function checkSupport(force) {
+  if (!state.serial || st.checking) return;
+  st.checking = true;
+  renderPhone();
+  await PL.checkDevice(state.serial, force);
+  st.checking = false;
+  renderPhone();
+}
+
+// "Use with your Android device": device support, which window has the controllers, how to send them
+function renderPhone() {
+  const host = st.body && st.body.querySelector('.g-pad-phone');
+  if (!host) return;
+  const head = `<h3>${icon('phone', 16)}${escapeHtml(t('gPadPhoneTitle'))}</h3>`;
+  if (!state.serial) {
+    host.innerHTML = `${head}<p>${escapeHtml(t('gPadPhoneConnect'))}</p>`;
+    return;
+  }
+  const d = state.device || {};
+  const dev = d.model || state.serial;
+  const sup = PL.supportOf(state.serial);
+  let supLine;
+  if (st.checking) supLine = `<span class="g-badge g-st-none">${escapeHtml(t('gPadChecking'))}</span>`;
+  else if (sup.supported === true) supLine = `<span class="g-badge g-st-ok">${escapeHtml(t('gPadSupported'))}</span>`;
+  else if (sup.supported === false) supLine = `<span class="g-badge g-st-bad">${escapeHtml(t('gPadNotSupported'))}</span>`;
+  else supLine = `<span class="g-badge g-st-none">${escapeHtml(t('gPadNotChecked'))}</span>`;
+  const why = sup.failed ? t('gPadFailedNote', dev) : sup.supported === false ? t('gPadUnsupportedNote', dev) : '';
+  const stt = PL.status();
+  let use = '';
+  if (sup.supported !== false) {
+    use = stt.view
+      ? `<div class="g-pad-sent">${icon('joystick', 15)}<span>${escapeHtml(t('gPadSentTo', stt.windowName, stt.pads.length))}</span><button class="btn btn-small g-pad-stop">${escapeHtml(t('gPadStop'))}</button></div>`
+      : `<p>${escapeHtml(t('gPadHowSend'))}</p>`;
+    use += `<p class="g-muted g-small">${escapeHtml(d.sdk >= 35 ? t('gPadScopeWindow', d.android || '15+') : t('gPadScopeFocus', d.android || '?'))}</p>`;
+  }
+  const nonStd = PL.readPads().filter((p) => !p.standard);
+  host.innerHTML = `${head}
+    <div class="g-pad-sup"><span>${escapeHtml(t('gPadVirtualOn', dev))}</span>${supLine}
+      <button class="btn btn-small g-pad-check"${st.checking ? ' disabled' : ''}>${icon('refresh', 13)}${escapeHtml(t('gPadCheck'))}</button></div>
+    ${why ? `<div class="g-note">${escapeHtml(why)}</div>` : ''}
+    ${use}
+    ${nonStd.length ? `<p class="g-muted g-small">${escapeHtml(t('gPadNonStdNote', nonStd.map((p) => p.name).join(', ')))}</p>` : ''}`;
+  host.querySelector('.g-pad-check').onclick = () => checkSupport(true);
+  const stop = host.querySelector('.g-pad-stop');
+  if (stop) stop.onclick = () => PL.detach();
 }
 
 function onConnectChange() {
   st.sig = null; // rebuild on the next frame
+  renderPhone();
 }
 
 function tick() {

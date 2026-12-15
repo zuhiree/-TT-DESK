@@ -71,3 +71,17 @@ test('codec strings', () => {
   const sps265 = Uint8Array.from([0, 0, 0, 1, 0x42, 0x01, 0x01, 0x01, 0x60, 0x00, 0x00, 0x03, 0x00, 0x90, 0x00, 0x00, 0x03, 0x00, 0x00, 0x03, 0x00, 0x7b, 0xa0]);
   assert.strictEqual(P.h265CodecString(sps265), 'hvc1.1.6.L123.90');
 });
+
+// TT Desk Gaming A3b: UHID messages (scrcpy test_serialize_uhid_create / _input / _destroy)
+test('uhid create', () => {
+  const b = P.uhidCreate(42, 0x1234, 0x5678, 'ABC', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepStrictEqual(arr(b), [12, 0, 42, 0x12, 0x34, 0x56, 0x78, 3, 65, 66, 67, 0, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+});
+
+test('uhid input', () => {
+  assert.deepStrictEqual(arr(P.uhidInput(42, Uint8Array.from([1, 2, 3, 4, 5]))), [13, 0, 42, 0, 5, 1, 2, 3, 4, 5]);
+});
+
+test('uhid destroy', () => {
+  assert.deepStrictEqual(arr(P.uhidDestroy(42)), [14, 0, 42]);
+});

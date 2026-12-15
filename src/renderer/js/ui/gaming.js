@@ -428,7 +428,7 @@ function renderDetails(host, g) {
       ${field(t('gFStorage'), `${escapeHtml(g.storage.deviceName)}<small>${escapeHtml(g.storage.location)}</small>`)}
       ${field(t('gFArch'), escapeHtml(g.cpuArch || t('gNotReported')))}
       ${field(t('gFKeyboard'), escapeHtml(g.controls.keyboardMouse === 'saved' ? t('gKbSaved') : t('gKbAvailable')))}
-      ${field(t('gFGamepad'), escapeHtml(t('gPadNotYet')))}
+      ${field(t('gFGamepad'), escapeHtml(t('gPadFromWindow')))}
     </dl>`;
   const btn = host.querySelector('.g-play');
   if (btn) btn.onclick = () => play(g);
@@ -478,7 +478,7 @@ function renderEmulatedDetails(host, g) {
       ${field(t('gFDisplay'), escapeHtml(g.display === 'window' ? t('gDispWindow') : t('gDispPhone', d.android || '?')))}
       ${field(t('gFStorage'), `${escapeHtml(g.storage.deviceName)}${g.storage.size ? ` · ${escapeHtml(fmtSize(g.storage.size))}` : ''}<small class="g-path">${escapeHtml(g.storage.location)}</small>`)}
       ${field(t('gFKeyboard'), escapeHtml(t('gKbEmu')))}
-      ${field(t('gFGamepad'), escapeHtml(t('gPadNotYet')))}
+      ${field(t('gFGamepad'), escapeHtml(t('gPadFromWindow')))}
     </dl>`;
   const btn = host.querySelector('.g-play');
   if (btn) btn.onclick = () => play(g);

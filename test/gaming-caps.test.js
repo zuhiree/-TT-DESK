@@ -104,3 +104,12 @@ test('scan command has one section per field', () => {
   assert.strictEqual(cmd.split('echo __TT_CAPS__').length, 15);
   assert.ok(!/[`$]/.test(cmd.replace(/\$\(/g, '')), 'no shell substitutions');
 });
+
+test('virtual controller (UHID) check: command and result', () => {
+  const P = require('../src/main/parsers');
+  assert.ok(P.uhidCheckCommand().includes('/dev/uhid'));
+  assert.ok(!/>\s*\/dev\/uhid|echo [^|&]*>/.test(P.uhidCheckCommand().replace('3<>/dev/uhid', ''))); // opens only, never writes
+  assert.deepStrictEqual(P.parseUhidCheck('TT_UHID_OK\n'), { supported: true });
+  assert.deepStrictEqual(P.parseUhidCheck('TT_UHID_NO\n'), { supported: false });
+  assert.deepStrictEqual(P.parseUhidCheck('/system/bin/sh: weird'), { supported: null });
+});

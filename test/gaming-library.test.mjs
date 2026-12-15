@@ -53,7 +53,7 @@ test('saved keyboard controls and running windows are reflected', () => {
   assert.strictEqual(by['com.activision.callofduty.shooter'].controls.keyboardMouse, 'available');
   assert.strictEqual(by['com.activision.callofduty.shooter'].running, true);
   assert.strictEqual(by['com.pubg.imobile'].running, false);
-  assert.strictEqual(by['com.pubg.imobile'].controls.gamepad, 'not-yet');
+  assert.strictEqual(by['com.pubg.imobile'].controls.gamepad, 'send-from-window');
 });
 
 test('system apps (game hubs) are left out unless asked for', () => {

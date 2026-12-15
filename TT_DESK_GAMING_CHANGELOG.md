@@ -2,6 +2,16 @@
 
 All changes made for the TT Desk Gaming project, newest first. The app's own release notes stay in `.github/release-notes.md`.
 
+## 2026-12-15 — A3b: Controllers sent to the phone
+
+- **Controller button** on every device window (visible while a controller is connected to the computer). Click it to send your controllers to that window; click again to stop. Only one window holds the controllers at a time; sending to another window moves them.
+- On the device, each standard-layout controller becomes a **real game controller**: the same virtual Xbox 360-compatible controller as scrcpy's `--gamepad=uhid` (HID descriptor identical to scrcpy 5.0.1). Buttons, triggers, both sticks and the D-pad are sent whenever they change; nothing is sent while idle. Up to 8 controllers.
+- Plugging a controller in or out while sending adds or removes its virtual controller. When TT Desk is hidden, every button is released on the device.
+- **Support check** (new IPC `device:uhid`): before the first use TT Desk checks over adb that the device lets it open `/dev/uhid`, because scrcpy ends the window's session if creating the controller fails. If that still happens, TT Desk turns sending off for that device and explains why; **Check again** in the Controller Center allows another try.
+- **Controller Center**: "Use with your Android device" shows the device's support, which window has the controllers and how many, a **Stop sending** button, and what Android does with them on that version.
+- Game Library: the "Game controller" field now points to the window button.
+- 11 new tests (report, protocol bytes, support check, messages through a real session socket). `npm test`: 88/88.
+
 ## 2026-12-15 — A3a: Controller Center (controllers on the computer)
 
 - **Controller Center is live.** It lists every game controller connected to the computer by USB or Bluetooth, with a tab per controller.
